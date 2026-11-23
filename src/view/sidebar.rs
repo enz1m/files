@@ -246,7 +246,7 @@ fn place_row<'a>(place: &Place, model: &Model, theme: &EnzTheme) -> Element<'a, 
     }
 }
 
-fn is_place_selected(place: &Place, model: &Model) -> bool {
+pub(crate) fn is_place_selected(place: &Place, model: &Model) -> bool {
     match Model::screen_for_place(place) {
         Screen::Directory => model.screen == Screen::Directory && model.cwd == place.path,
         screen => model.screen == screen,

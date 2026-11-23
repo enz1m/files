@@ -363,6 +363,71 @@ fn sidebar_titlebar<'a>(model: &'a Model) -> Element<'a, Msg> {
         .into_element()
 }
 
+/// Phone: the folder's name as the header (Back goes up), the list, and the main places in a
+/// bottom bar; while searching, the desktop titlebar's search field takes the header's place
+fn phone_composition<'a>(
+    model: &'a Model,
+    theme: &'a EnzTheme,
+    window_height: f32,
+    channel: DragHostChannel,
+    native_drop_enabled: bool,
+) -> Element<'a, Msg> {
+    use crate::model::PlaceKind;
+    use enzui_widgets::phone::{NavItem, enz_bottom_nav, enz_header_button, enz_page_header, enz_phone_frame};
+    let content_channel = channel.clone();
+    let content = enzui_widgets::responsive::enz_responsive(move |size| {
+        main_area(model, theme, size.width, window_height, &content_channel, native_drop_enabled)
+    })
+    .into();
+    let header: Element<'a, Msg> = if model.search_active {
+        enzui_widgets::responsive::enz_responsive(move |size| titlebar(model, theme, size.width, &channel))
+            .height(Length::Shrink)
+            .into()
+    } else {
+        let at_home = model.cwd == model.home;
+        let title = if model.screen == Screen::Directory {
+            if at_home {
+                crate::i18n::tr("Home").to_string()
+            } else {
+                model.cwd.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "/".into())
+            }
+        } else {
+            model.places.iter().find(|p| sidebar::is_place_selected(p, model)).map(|p| p.label.clone()).unwrap_or_default()
+        };
+        let back = (model.screen == Screen::Directory && !at_home && model.cwd.parent().is_some()).then_some(Msg::GoUp);
+        enz_page_header(
+            title,
+            back,
+            vec![enz_header_button("search", Msg::ToggleSearch), enz_header_button("folder-plus", Msg::NewFolder)],
+        )
+    };
+    // the places a phone reaches most: Home, Downloads, Pictures (folders under Home), Trash and
+    // the storage overview
+    let dirs = [("Downloads", "download"), ("Pictures", "image")];
+    let in_dir = |name: &str| model.screen == Screen::Directory && model.cwd.starts_with(model.home.join(name));
+    let mut items = vec![NavItem::new(
+        "house",
+        crate::i18n::tr("Home").to_string(),
+        model.screen == Screen::Directory && !dirs.iter().any(|(d, _)| in_dir(d)),
+        Msg::NavigateTo(model.home.clone()),
+    )];
+    for (dir, icon) in dirs {
+        if model.home.join(dir).is_dir() {
+            items.push(NavItem::new(icon, crate::i18n::tr(dir).to_string(), in_dir(dir), Msg::NavigateTo(model.home.join(dir))));
+        }
+    }
+    for (icon, kind, label) in [("trash-2", PlaceKind::Trash, "Trash"), ("hard-drive", PlaceKind::Computer, "Storage")] {
+        if let Some(place) = model.places.iter().find(|p| p.kind == kind) {
+            let msg = match Model::screen_for_place(place) {
+                Screen::Directory => Msg::NavigateTo(place.path.clone()),
+                screen => Msg::NavigateScreen(screen, place.path.clone()),
+            };
+            items.push(NavItem::new(icon, crate::i18n::tr(label).to_string(), sidebar::is_place_selected(place, model), msg));
+        }
+    }
+    enz_phone_frame(Some(header), content, Some(enz_bottom_nav(items)))
+}
+
 fn shell_composition<'a>(
     model: &'a Model,
     activity_center: &'a ActivityCenter,
@@ -371,6 +436,10 @@ fn shell_composition<'a>(
     channel: DragHostChannel,
     native_drop_enabled: bool,
 ) -> Element<'a, Msg> {
+    if enzui_widgets::phone::is_phone() {
+        let _ = activity_center;
+        return phone_composition(model, theme, window_height, channel, native_drop_enabled);
+    }
     let content_channel = channel.clone();
     let tokens = shell_tokens_for();
     let shell = enz_app_shell_with_geometry(move |geometry| {

@@ -85,6 +85,8 @@ fn cached_metadata_column_widths(model: &Model, theme: &EnzTheme) -> [f32; 3] {
 }
 // Row and header share the marquee coordinate scale and clear the 24px hit-target floor.
 pub(crate) const ROW_HEIGHT: f32 = 30.0;
+/// Phone list rows: room for two lines and a finger
+pub(crate) const PHONE_ROW_HEIGHT: f32 = 58.0;
 
 // The minimum readable Name column width; below it the trailing metadata
 // columns are dropped, so the columns yield before the name does.
@@ -154,6 +156,10 @@ pub(crate) fn resolved_visible_columns(
 // Hidden columns are not folded onto extra lines; their values remain in the
 // Details inspector and the Properties dialog.
 pub(crate) fn resolved_row_height(_requested: [bool; 3], _visible: [bool; 3]) -> f32 {
+    if enzui_widgets::phone::is_phone() {
+        // phone: a two-line row (name, then date · size) at touch height
+        return PHONE_ROW_HEIGHT;
+    }
     ROW_HEIGHT
 }
 
@@ -164,6 +170,9 @@ fn zoomed(model: &Model, base: f32) -> f32 {
 
 // The list's icon slot: the glyph size, or the larger theme artwork slot.
 pub(crate) fn list_icon_size(model: &Model) -> f32 {
+    if enzui_widgets::phone::is_phone() {
+        return zoomed(model, crate::icon::slot_size(model, 34.0));
+    }
     zoomed(model, crate::icon::slot_size(model, ICON_SIZE))
 }
 
@@ -209,7 +218,9 @@ pub(crate) fn view_hosted_by<'a>(
     ];
     let visible_cols = resolved_visible_columns(content_width, requested_cols, meta_widths, theme);
     let row_height = zoomed(model, resolved_row_height(requested_cols, visible_cols));
-    let compact = false; // framework priority folding drops columns one at a time
+    // framework priority folding drops columns one at a time; a phone shows none (the row's
+    // second line carries date and size)
+    let compact = enzui_widgets::phone::is_phone();
     let outer_gutter = ListRowSurfaceTokens::from_palette(&theme.palette).outer_gutter;
     let inner_width = (content_width - 2.0 * outer_gutter).max(0.0);
 
@@ -342,7 +353,11 @@ pub(crate) fn view_hosted_by<'a>(
     let body = enzui_widgets::track_bounds(body, &model.directory_view_bounds);
 
     let stack = column![
-        header(model, theme, compact, meta_widths, visible_cols),
+        if compact {
+            Element::from(iced::widget::Space::new().height(Length::Fixed(4.0)))
+        } else {
+            header(model, theme, compact, meta_widths, visible_cols)
+        },
         body
     ]
     .spacing(theme.spacing.space0)
@@ -562,6 +577,31 @@ fn entry_row<'a>(
 
     // Decorative: the row surface already announces the name. The reserved icon
     // slot keeps every name at one x-origin, and long names elide.
+    let name: Element<'a, Msg> = if compact {
+        let detail = if matches!(entry.kind, crate::model::EntryKind::Dir) {
+            services::format_modified(entry)
+        } else {
+            format!("{} · {}", services::format_modified(entry), services::format_size(entry))
+        };
+        iced::widget::column![
+            iced::widget::text(entry.name.clone())
+                .size(TextSize::Body.px() + 1.0)
+                .color(palette.text)
+                .wrapping(iced::widget::text::Wrapping::None),
+            iced::widget::text(detail).size(TextSize::Caption.px()).color(palette.text_muted),
+        ]
+        .spacing(2)
+        .width(Length::Fill)
+        .into()
+    } else {
+        enz_icon_label("", entry.name.clone())
+            .display(IconLabelDisplay::TitleOnly)
+            .size(TextSize::Body)
+            .text_color(palette.text)
+            .a11y(IconLabelA11y::Decorative)
+            .fill(true)
+            .into()
+    };
     let primary: Element<'a, Msg> = row![
         crate::icon::entry_element(
             model,
@@ -570,12 +610,7 @@ fn entry_row<'a>(
             crate::icon::list_row_backdrop(palette, selected),
             list_icon_size(model)
         ),
-        enz_icon_label("", entry.name.clone())
-            .display(IconLabelDisplay::TitleOnly)
-            .size(TextSize::Body)
-            .text_color(palette.text)
-            .a11y(IconLabelA11y::Decorative)
-            .fill(true),
+        name,
     ]
     .mirrored(crate::i18n::rtl())
     .spacing(icon_text_gap(theme))
@@ -654,11 +689,18 @@ fn entry_row<'a>(
     let content = enz_list_row_surface::<Msg>(row_el, Msg::Noop)
         .content_padding(0.0)
         .outer_gutter(ROW_GUTTER)
-        .on_activate_with_modifiers(move |m| Msg::RowClickPrimary {
-            path: path_for_click.clone(),
-            kind: kind_for_click,
-            command: m.command(),
-            shift: m.shift(),
+        .on_activate_with_modifiers(move |m| {
+            if enzui_widgets::phone::is_phone() && !m.command() && !m.shift() {
+                // touch: a tap opens (no double-click); long-press menus still select
+                Msg::OpenEntry(path_for_click.clone(), kind_for_click)
+            } else {
+                Msg::RowClickPrimary {
+                    path: path_for_click.clone(),
+                    kind: kind_for_click,
+                    command: m.command(),
+                    shift: m.shift(),
+                }
+            }
         })
         // Enter and the AT default action open directly, bypassing the latch.
         .on_enter(move || Msg::OpenEntry(path_for_enter.clone(), kind_for_enter))
