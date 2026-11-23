@@ -276,7 +276,9 @@ impl App {
             Msg::PhoneBack => {
                 // the top thing first, as Escape would: a menu, a delete confirmation, a dialog, a
                 // rename in progress; then the previous folder
-                if self.model.context_menu.is_some() {
+                if self.picker.fallback_is_open() {
+                    self.update(Msg::PickerFallback(enzui_widgets::file_chooser::FallbackEvent::Cancel))
+                } else if self.model.context_menu.is_some() {
                     self.model.context_menu = None;
                     Task::none()
                 } else if self.model.pending_permanent_delete.is_some() {

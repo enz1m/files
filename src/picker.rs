@@ -117,6 +117,11 @@ impl Picker {
         }
     }
 
+    /// The in-app (phone) chooser is on screen
+    pub(crate) fn fallback_is_open(&self) -> bool {
+        self.session.is_fallback_open()
+    }
+
     pub(crate) fn is_pending(&self) -> bool {
         self.active.is_some() || self.session.is_pending()
     }
