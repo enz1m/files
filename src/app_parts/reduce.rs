@@ -24,6 +24,10 @@ impl App {
             }
             other => other,
         };
+        // phone: picking a place leaves the places page for that folder
+        if matches!(message, Msg::NavigateTo(..) | Msg::NavigateScreen(..)) {
+            crate::phone_places::set_open(false);
+        }
         let dialog_before = self.active_generic_dialog();
         let opening_invoker = self.generic_dialog_invoker(&message);
         let dismissal_event = match &message {
@@ -273,6 +277,10 @@ impl App {
 
             Msg::NavigateScreen(..) => self.nav_navigate_screen(message),
             Msg::GoBack => self.nav_go_back(message),
+            Msg::PhonePlaces => {
+                crate::phone_places::set_open(true);
+                Task::none()
+            }
             Msg::PhoneBack => {
                 // the top thing first, as Escape would: a menu, a delete confirmation, a dialog, a
                 // rename in progress; then the previous folder
@@ -289,6 +297,11 @@ impl App {
                     )))
                 } else if self.model.inline_rename.is_some() {
                     self.update(Msg::CancelInlineRename)
+                } else if self.model.toolbar_overflow_open {
+                    self.update(Msg::CloseToolbarOverflow)
+                } else if crate::phone_places::open() {
+                    crate::phone_places::set_open(false);
+                    Task::none()
                 } else {
                     self.update(Msg::GoBack)
                 }

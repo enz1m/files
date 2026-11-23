@@ -367,6 +367,7 @@ fn sidebar_titlebar<'a>(model: &'a Model) -> Element<'a, Msg> {
 /// bottom bar; while searching, the desktop titlebar's search field takes the header's place
 fn phone_composition<'a>(
     model: &'a Model,
+    activity_center: &'a ActivityCenter,
     theme: &'a EnzTheme,
     window_height: f32,
     channel: DragHostChannel,
@@ -374,15 +375,22 @@ fn phone_composition<'a>(
 ) -> Element<'a, Msg> {
     use crate::model::PlaceKind;
     use enzui_widgets::phone::{NavItem, enz_bottom_nav, enz_header_button, enz_page_header, enz_phone_frame};
+    let places = crate::phone_places::open() && !model.search_active;
     let content_channel = channel.clone();
-    let content = enzui_widgets::responsive::enz_responsive(move |size| {
-        main_area(model, theme, size.width, window_height, &content_channel, native_drop_enabled)
-    })
-    .into();
+    let content: Element<'a, Msg> = if places {
+        sidebar::view(model, theme)
+    } else {
+        enzui_widgets::responsive::enz_responsive(move |size| {
+            main_area(model, theme, size.width, window_height, &content_channel, native_drop_enabled)
+        })
+        .into()
+    };
     let header: Element<'a, Msg> = if model.search_active {
         enzui_widgets::responsive::enz_responsive(move |size| titlebar(model, theme, size.width, &channel))
             .height(Length::Shrink)
             .into()
+    } else if places {
+        enz_page_header(crate::i18n::tr(SIDEBAR_HEADER_TITLE).to_string(), Some(Msg::PhoneBack), vec![])
     } else {
         let at_home = model.cwd == model.home;
         let title = if model.screen == Screen::Directory {
@@ -394,21 +402,41 @@ fn phone_composition<'a>(
         } else {
             model.places.iter().find(|p| sidebar::is_place_selected(p, model)).map(|p| p.label.clone()).unwrap_or_default()
         };
-        let back = (model.screen == Screen::Directory && !at_home && model.cwd.parent().is_some()).then_some(Msg::GoUp);
-        enz_page_header(
-            title,
-            back,
-            vec![enz_header_button("search", Msg::ToggleSearch), enz_header_button("folder-plus", Msg::NewFolder)],
-        )
+        let up = model.screen == Screen::Directory && !at_home && model.cwd.parent().is_some();
+        // the desktop titlebar's commands (search, list/grid, paste, view settings, details; the
+        // ones that don't fit go in its menu) with New folder, behind Up and the folder's name
+        let mut actions = vec![enzui_widgets::action_bar::ActionItem::icon(
+            "file.new-folder",
+            "folder-plus",
+            crate::i18n::tr("New Folder"),
+            Msg::NewFolder,
+        )];
+        actions.extend(toolbar_actions(model));
+        let mut bar = enz_title_bar()
+            .id("files-app-window")
+            .height(56.0)
+            .padding_x(4.0)
+            .title(title)
+            .actions(actions, Msg::ToggleToolbarOverflow)
+            .action_dismiss(Msg::CloseToolbarOverflow)
+            .overflow_open(model.toolbar_overflow_open)
+            .action_menu_id_prefix("files-app-titlebar-actions")
+            .action_overflow_trigger_id(iced::advanced::widget::Id::new("files-app-titlebar-overflow"));
+        bar = if up {
+            bar.leading(enz_header_button("arrow-left", Msg::GoUp))
+        } else {
+            bar.leading(iced::widget::Space::new().width(Length::Fixed(8.0)))
+        };
+        bar.into_element()
     };
-    // the places a phone reaches most: Home, Downloads, Pictures (folders under Home), Trash and
-    // the storage overview
+    // the places a phone reaches most: Home, Downloads, Pictures (folders under Home) and Trash;
+    // Places has the rest (the desktop sidebar: storage, bookmarks, network, ...)
     let dirs = [("Downloads", "download"), ("Pictures", "image")];
-    let in_dir = |name: &str| model.screen == Screen::Directory && model.cwd.starts_with(model.home.join(name));
+    let in_dir = |name: &str| !places && model.screen == Screen::Directory && model.cwd.starts_with(model.home.join(name));
     let mut items = vec![NavItem::new(
         "house",
         crate::i18n::tr("Home").to_string(),
-        model.screen == Screen::Directory && model.cwd.starts_with(&model.home) && !dirs.iter().any(|(d, _)| in_dir(d)),
+        !places && model.screen == Screen::Directory && model.cwd.starts_with(&model.home) && !dirs.iter().any(|(d, _)| in_dir(d)),
         Msg::NavigateTo(model.home.clone()),
     )];
     for (dir, icon) in dirs {
@@ -416,18 +444,31 @@ fn phone_composition<'a>(
             items.push(NavItem::new(icon, crate::i18n::tr(dir).to_string(), in_dir(dir), Msg::NavigateTo(model.home.join(dir))));
         }
     }
-    for (icon, kind, label) in [("trash-2", PlaceKind::Trash, "Trash"), ("hard-drive", PlaceKind::Computer, "Storage")] {
-        if let Some(place) = model.places.iter().find(|p| p.kind == kind) {
-            let msg = match Model::screen_for_place(place) {
-                Screen::Directory => Msg::NavigateTo(place.path.clone()),
-                screen => Msg::NavigateScreen(screen, place.path.clone()),
-            };
-            items.push(NavItem::new(icon, crate::i18n::tr(label).to_string(), sidebar::is_place_selected(place, model), msg));
-        }
+    if let Some(place) = model.places.iter().find(|p| p.kind == PlaceKind::Trash) {
+        let msg = match Model::screen_for_place(place) {
+            Screen::Directory => Msg::NavigateTo(place.path.clone()),
+            screen => Msg::NavigateScreen(screen, place.path.clone()),
+        };
+        items.push(NavItem::new("trash-2", crate::i18n::tr("Trash").to_string(), !places && sidebar::is_place_selected(place, model), msg));
     }
+    let elsewhere = !places
+        && !(model.screen == Screen::Directory && model.cwd.starts_with(&model.home))
+        && !model.places.iter().any(|p| p.kind == PlaceKind::Trash && sidebar::is_place_selected(p, model));
+    items.push(NavItem::new("map-pin", crate::i18n::tr("Places").to_string(), places || elsewhere, Msg::PhonePlaces));
     // the storage overview has its own large title (and no use for search or New folder)
-    let header = (model.screen != Screen::Computer || model.search_active).then_some(header);
-    enz_phone_frame(header, content, Some(enz_bottom_nav(items)))
+    let header = (places || model.screen != Screen::Computer || model.search_active).then_some(header);
+    // file operations in progress (copy, move, extract, ...), as on the desktop's sidebar foot
+    let mut bottom = iced::widget::column![].width(Length::Fill);
+    if !activity_center.is_empty() {
+        bottom = bottom.push(super::activity_status::view(
+            activity_center,
+            theme,
+            enzui_widgets::nav_split::SidebarPresentation::Hidden,
+            false,
+        ));
+    }
+    bottom = bottom.push(enz_bottom_nav(items));
+    enz_phone_frame(header, content, Some(bottom.into()))
 }
 
 fn shell_composition<'a>(
@@ -439,8 +480,7 @@ fn shell_composition<'a>(
     native_drop_enabled: bool,
 ) -> Element<'a, Msg> {
     if enzui_widgets::phone::is_phone() {
-        let _ = activity_center;
-        return phone_composition(model, theme, window_height, channel, native_drop_enabled);
+        return phone_composition(model, activity_center, theme, window_height, channel, native_drop_enabled);
     }
     let content_channel = channel.clone();
     let tokens = shell_tokens_for();

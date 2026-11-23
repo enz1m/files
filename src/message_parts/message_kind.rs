@@ -39,6 +39,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::NavigateScreen(..) => "NavigateScreen",
             Self::GoBack => "GoBack",
             Self::PhoneBack => "PhoneBack",
+            Self::PhonePlaces => "PhonePlaces",
             Self::GoForward => "GoForward",
             Self::GoUp => "GoUp",
             Self::OpenEntry(..) => "OpenEntry",

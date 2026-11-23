@@ -107,6 +107,8 @@ pub(crate) enum Msg {
     GoBack,
     /// Phone: the system Back (an open menu closes first, then history Back)
     PhoneBack,
+    /// Phone: open the places page (the desktop sidebar)
+    PhonePlaces,
     GoForward,
     GoUp,
     OpenEntry(PathBuf, crate::model::EntryKind),
