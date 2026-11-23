@@ -175,7 +175,11 @@ fn grid_for_geometry<'a>(
         .width(Length::Fill)
         .height(Length::Fill);
     // Rects are relative to the padded container, the tile grid's space.
-    let dragged: Element<'a, Msg> =
+    // Phone: dragging a finger scrolls (tile drag-and-drop would move files)
+    let phone = enzui_widgets::phone::is_phone();
+    let dragged: Element<'a, Msg> = if phone {
+        padded.into()
+    } else {
         enz_drag_item_surface(channel, padded, drag_drop::DIRECTORY_COLLECTION, drag_items)
             .selected(drag_selected)
             .accepts_background(true)
@@ -185,9 +189,13 @@ fn grid_for_geometry<'a>(
             .offering(drag_drop::files_payload())
             .accepting(drag_drop::files_payload())
             .destination_operations(vec![DragOperation::Move, DragOperation::Copy])
-            .into();
+            .into()
+    };
 
-    let body: Element<'a, Msg> = enz_marquee_area(dragged)
+    let body: Element<'a, Msg> = if phone {
+        dragged
+    } else {
+        enz_marquee_area(dragged)
         .items(item_rects)
         .ids(item_ids)
         .selected_ids(selected_ids)
@@ -198,7 +206,8 @@ fn grid_for_geometry<'a>(
         .tokens(MarqueeTokens::from_palette(&theme.palette))
         .width(Length::Fill)
         .height(Length::Fill)
-        .into();
+        .into()
+    };
     let body: Element<'a, Msg> = enz_drag_autoscroll_host(
         body,
         iced::widget::Id::new(GRID_SCROLLER_ID),

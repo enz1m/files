@@ -307,7 +307,13 @@ pub(crate) fn view_hosted_by<'a>(
     // highlight set stays realised-only.
     let drag_selected = drag_drop::selected_ids_in_order(model);
 
-    let dragged: Element<'a, Msg> = enz_drag_item_surface(
+    // Phone: a finger dragging over the list scrolls it. Row drag-and-drop (a Move by default)
+    // would turn a slow scroll that started on a folder into moving it into another folder.
+    let phone = enzui_widgets::phone::is_phone();
+    let dragged: Element<'a, Msg> = if phone {
+        virtual_rows
+    } else {
+        enz_drag_item_surface(
         channel,
         virtual_rows,
         drag_drop::DIRECTORY_COLLECTION,
@@ -321,9 +327,14 @@ pub(crate) fn view_hosted_by<'a>(
     .offering(drag_drop::files_payload())
     .accepting(drag_drop::files_payload())
     .destination_operations(vec![DragOperation::Move, DragOperation::Copy])
-    .into();
+    .into()
+    };
 
-    let body: Element<'a, Msg> = enz_marquee_area(dragged)
+    // (no drag-select rectangle on a phone either: the finger scrolls)
+    let body: Element<'a, Msg> = if phone {
+        dragged
+    } else {
+        enz_marquee_area(dragged)
         .items(item_rects)
         .ids(item_ids)
         .selected_ids(selected_ids)
@@ -334,7 +345,8 @@ pub(crate) fn view_hosted_by<'a>(
         .tokens(MarqueeTokens::from_palette(palette))
         .width(Length::Fill)
         .height(Length::Fill)
-        .into();
+        .into()
+    };
     // Autoscroll drives the existing scroller by id; the drag/drop host owns the
     // one `DragSession` and publishes the typed `ItemDropRequest`.
     let body: Element<'a, Msg> = enz_drag_autoscroll_host(

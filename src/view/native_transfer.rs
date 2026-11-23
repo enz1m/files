@@ -20,7 +20,9 @@ pub(super) fn target_if<'a>(
     content: Element<'a, Msg>,
     active: bool,
 ) -> Element<'a, Msg> {
+    // Phone: no drag-and-drop onto folders (a finger drag is a scroll; see `entry`)
     let enabled = active
+        && !enzui_widgets::phone::is_phone()
         && !crate::services::is_virtual(&path)
         && model.screen == crate::model::Screen::Directory
         && model.inline_rename.is_none();
@@ -58,6 +60,11 @@ pub(super) fn entry<'a>(
     entry: &FileEntry,
     content: Element<'a, Msg>,
 ) -> Element<'a, Msg> {
+    // Phone: rows are not drag sources. A finger dragging over the list is a scroll; as a native
+    // file drag (Move preferred onto folders) a slow scroll would move one folder into another.
+    if enzui_widgets::phone::is_phone() {
+        return content;
+    }
     let paths = if model.inline_rename.is_some() || model.screen != crate::model::Screen::Directory
     {
         Vec::new()
