@@ -274,9 +274,19 @@ impl App {
             Msg::NavigateScreen(..) => self.nav_navigate_screen(message),
             Msg::GoBack => self.nav_go_back(message),
             Msg::PhoneBack => {
+                // the top thing first, as Escape would: a menu, a delete confirmation, a dialog, a
+                // rename in progress; then the previous folder
                 if self.model.context_menu.is_some() {
                     self.model.context_menu = None;
                     Task::none()
+                } else if self.model.pending_permanent_delete.is_some() {
+                    self.update(Msg::CancelPermanentDelete)
+                } else if !self.dialogs.is_empty() || self.active_generic_dialog().is_some() {
+                    self.update(Msg::DialogEvent(ModalHostEvent::Dismissed(
+                        enzui_core::modal::DismissCause::Escape,
+                    )))
+                } else if self.model.inline_rename.is_some() {
+                    self.update(Msg::CancelInlineRename)
                 } else {
                     self.update(Msg::GoBack)
                 }
