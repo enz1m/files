@@ -81,7 +81,7 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Msg> {
         .collect();
     if !drives.is_empty() {
         sections.push(section(
-            crate::i18n::tr(DRIVES_SECTION_HEADER).to_owned(),
+            crate::i18n::tr(if enzui_widgets::phone::is_phone() { "This phone" } else { DRIVES_SECTION_HEADER }).to_owned(),
             drives,
         ));
     }
@@ -145,7 +145,12 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Msg> {
         .width(Length::Fill);
 
     // `enz_page_header` owns the title ramp and reflows against its own width.
-    let mut header_builder = enz_page_header(crate::i18n::tr("Computer"))
+    // a phone's bottom navigation calls this page "Storage"
+    let mut header_builder = enz_page_header(crate::i18n::tr(if enzui_widgets::phone::is_phone() {
+        "Storage"
+    } else {
+        "Computer"
+    }))
         .spacing_scale(theme.spacing)
         .primary_action_kind(enzui_widgets::button::ButtonKind::Quiet);
     if model.shared.features.enabled(crate::features::FeatureId::Network) {

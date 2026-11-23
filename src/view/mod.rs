@@ -21,6 +21,17 @@ pub(crate) use shell::{FILES_MENU_NEW_TAB, FILES_MENU_NEW_WINDOW, files_menu_mod
 pub(crate) const EMPTY_FOLDER_TITLE: &str = "This folder is empty";
 
 pub(crate) const EMPTY_FOLDER_DESCRIPTION: &str = "Drop files or create a new one to get started.";
+/// A phone has no file drag: [`EMPTY_FOLDER_DESCRIPTION`] without "Drop files"
+pub(crate) const EMPTY_FOLDER_DESCRIPTION_PHONE: &str = "Create a file or folder to get started.";
+
+/// The empty folder's description for this form factor
+pub(crate) fn empty_folder_description() -> &'static str {
+    if enzui_widgets::phone::is_phone() {
+        EMPTY_FOLDER_DESCRIPTION_PHONE
+    } else {
+        crate::i18n::tr(EMPTY_FOLDER_DESCRIPTION)
+    }
+}
 
 pub(crate) const NO_MATCHES_DESCRIPTION: &str = "Try a different search.";
 pub(crate) const FOLDER_ONLY_DESCRIPTION: &str = "Only this folder was searched.";
@@ -141,7 +152,7 @@ pub(crate) fn empty_directory_page(model: &Model) -> iced::Element<'static, crat
     }
 
     let mut page = enz_status_page(tr(EMPTY_FOLDER_TITLE))
-        .description(tr(EMPTY_FOLDER_DESCRIPTION))
+        .description(empty_folder_description())
         .icon("folder-open");
     if !crate::services::is_virtual(&model.cwd) {
         page = page

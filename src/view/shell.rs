@@ -408,7 +408,7 @@ fn phone_composition<'a>(
     let mut items = vec![NavItem::new(
         "house",
         crate::i18n::tr("Home").to_string(),
-        model.screen == Screen::Directory && !dirs.iter().any(|(d, _)| in_dir(d)),
+        model.screen == Screen::Directory && model.cwd.starts_with(&model.home) && !dirs.iter().any(|(d, _)| in_dir(d)),
         Msg::NavigateTo(model.home.clone()),
     )];
     for (dir, icon) in dirs {
@@ -425,7 +425,9 @@ fn phone_composition<'a>(
             items.push(NavItem::new(icon, crate::i18n::tr(label).to_string(), sidebar::is_place_selected(place, model), msg));
         }
     }
-    enz_phone_frame(Some(header), content, Some(enz_bottom_nav(items)))
+    // the storage overview has its own large title (and no use for search or New folder)
+    let header = (model.screen != Screen::Computer || model.search_active).then_some(header);
+    enz_phone_frame(header, content, Some(enz_bottom_nav(items)))
 }
 
 fn shell_composition<'a>(

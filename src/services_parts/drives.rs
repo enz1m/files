@@ -17,6 +17,8 @@ pub(crate) fn list_drives() -> Vec<Drive> {
     let uid = current_uid_or_zero();
     let gvfs_prefix = format!("/run/user/{uid}/gvfs");
 
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let root_dev = std::fs::metadata("/").ok().map(|m| std::os::unix::fs::MetadataExt::dev(&m));
     let mut seen: std::collections::HashSet<String> = Default::default();
     let mut out: Vec<Drive> = Vec::new();
 
@@ -37,7 +39,13 @@ pub(crate) fn list_drives() -> Vec<Drive> {
             continue;
         };
 
-        let mount_path = PathBuf::from(&mount);
+        let mut mount_path = PathBuf::from(&mount);
+        let phone = enzui_widgets::phone::is_phone();
+        // phone (enzimOS chroot): Android's shared folders (DCIM, …) are FUSE mounts inside home;
+        // they are folders there, not drives
+        if phone && fstype.starts_with("fuse") && home.as_ref().is_some_and(|h| mount_path.starts_with(h)) {
+            continue;
+        }
         let (total, free) = if kind == DriveKind::Network || fstype.starts_with("fuse") {
             (0, 0)
         } else {
@@ -45,7 +53,17 @@ pub(crate) fn list_drives() -> Vec<Drive> {
         };
         let used = total.saturating_sub(free);
 
-        let label = if mount == "/" {
+        // phone: "/" is a directory of Android's data partition, which is mounted elsewhere
+        // (e.g. /androidcache): that partition is the phone's storage, and opens at "/"
+        let phone_storage = phone
+            && root_dev.is_some()
+            && std::fs::metadata(&mount_path).ok().map(|m| std::os::unix::fs::MetadataExt::dev(&m)) == root_dev;
+        if phone_storage {
+            mount_path = PathBuf::from("/");
+        }
+        let label = if phone_storage {
+            crate::i18n::tr("Phone storage").to_owned()
+        } else if mount == "/" {
             crate::i18n::tr("System").to_owned()
         } else {
             let name = mount_path
