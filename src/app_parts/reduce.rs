@@ -273,6 +273,14 @@ impl App {
 
             Msg::NavigateScreen(..) => self.nav_navigate_screen(message),
             Msg::GoBack => self.nav_go_back(message),
+            Msg::PhoneBack => {
+                if self.model.context_menu.is_some() {
+                    self.model.context_menu = None;
+                    Task::none()
+                } else {
+                    self.update(Msg::GoBack)
+                }
+            }
             Msg::GoForward => self.nav_go_forward(message),
             Msg::GoUp => self.nav_go_up(message),
             Msg::OpenEntry(..) => self.nav_open_entry(message),

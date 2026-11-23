@@ -105,6 +105,8 @@ pub(crate) enum Msg {
 
     NavigateScreen(Screen, PathBuf),
     GoBack,
+    /// Phone: the system Back (an open menu closes first, then history Back)
+    PhoneBack,
     GoForward,
     GoUp,
     OpenEntry(PathBuf, crate::model::EntryKind),

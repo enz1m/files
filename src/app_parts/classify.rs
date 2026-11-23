@@ -38,6 +38,11 @@ pub(crate) fn classify_event_with_status(
         // press, and dialogs mounted above it receive Escape untouched.
         //
         // F1 is a navigation key like Tab, so it stays out of `keybindings`.
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. })
+            if enzui_widgets::phone::is_phone() && enzui_widgets::phone::is_back_key(key, *modifiers) =>
+        {
+            Some(Msg::PhoneBack)
+        }
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
             key: iced::keyboard::Key::Named(key),
             modifiers,
