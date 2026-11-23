@@ -12,7 +12,11 @@ pub(crate) fn menu_model(
 
     // Pin verbs are stateful and directory-only, so they are inserted per open
     // rather than living in the fixed `ALL` order.
-    let mut pin_row: Option<RowKind> = if is_dir && !crate::services::is_virtual(path) {
+    // (a phone has no sidebar to pin to)
+    let mut pin_row: Option<RowKind> = if is_dir
+        && !crate::services::is_virtual(path)
+        && !enzui_widgets::phone::is_phone()
+    {
         Some(if model.is_pinned(path) {
             RowKind::UnpinFromSidebar
         } else {
