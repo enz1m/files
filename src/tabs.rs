@@ -256,7 +256,11 @@ impl Model {
 
     // Keep unavailable absolute paths so that mounts can return after startup.
     pub(crate) fn restore_session(&mut self, locations: &[PathBuf], active: usize) {
-        let keep = |path: &&PathBuf| path.is_absolute() && !crate::services::is_virtual(path);
+        // a folder that has gone since (deleted, an unplugged drive) is not restored, so the
+        // window opens on Home rather than "Could not open this folder"
+        let keep = |path: &&PathBuf| {
+            path.is_absolute() && !crate::services::is_virtual(path) && path.is_dir()
+        };
         let kept: Vec<&PathBuf> = locations.iter().take(MAX_TABS).filter(keep).collect();
         if kept.is_empty() {
             return;

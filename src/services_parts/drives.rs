@@ -40,7 +40,8 @@ pub(crate) fn list_drives() -> Vec<Drive> {
         };
 
         let mut mount_path = PathBuf::from(&mount);
-        let phone = enzui_widgets::phone::is_phone();
+        // (the phone's facts, also while the window is on its desktop)
+        let phone = enzui_widgets::phone::phone_os();
         // phone (enzimOS chroot): Android's shared folders (DCIM, …) are FUSE mounts inside home;
         // they are folders there, not drives
         if phone && fstype.starts_with("fuse") && home.as_ref().is_some_and(|h| mount_path.starts_with(h)) {
