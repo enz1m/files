@@ -670,6 +670,12 @@ fn directory_body<'a>(
     };
     // Ctrl+wheel over the file view zooms it instead of scrolling it.
     let body = enz_zoom_wheel(body, Msg::Zoom).into_element();
+    // and on a phone two fingers do (pinch)
+    let body = if enzui_widgets::phone::is_phone() {
+        enzui_widgets::pinch::enz_pinch_area(body, Msg::Pinch)
+    } else {
+        body
+    };
     // The folder's repository, in a status strip below the list. A column
     // whose optional child comes after the list, so the list keeps its place
     // in the tree when the strip appears.

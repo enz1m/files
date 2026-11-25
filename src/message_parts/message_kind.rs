@@ -254,6 +254,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::MoveSelection { .. } => "MoveSelection",
             Self::TypeAhead(..) => "TypeAhead",
             Self::Zoom(..) => "Zoom",
+            Self::Pinch(..) => "Pinch",
             Self::OpenInTerminal(..) => "OpenInTerminal",
             Self::Project(..) => "Project",
             Self::History(..) => "History",

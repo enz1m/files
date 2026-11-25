@@ -741,6 +741,8 @@ pub(crate) enum Msg {
     // Step the current view's zoom level (Ctrl+plus/minus/0 or
     // Ctrl+wheel over the file view).
     Zoom(enzui_core::zoom_levels::ZoomStep),
+    // Phone: two fingers on the file view step its zoom (one step per ~30 % of spread).
+    Pinch(enzui_widgets::pinch::PinchEvent),
     // Deferred post-layout pass after resize; refreshes thumbnail scheduling
     // from the geometry published by the newly rendered grid.
     GridLayoutSettled,

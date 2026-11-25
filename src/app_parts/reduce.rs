@@ -542,6 +542,7 @@ impl App {
             Msg::MoveSelection { .. } => self.reduce_move_selection(message),
             Msg::TypeAhead(..) => self.reduce_type_ahead(message),
             Msg::Zoom(..) => self.view_zoom(message),
+            Msg::Pinch(event) => self.view_pinch(event),
             Msg::OpenInTerminal(..) => self.view_open_in_terminal(message),
             Msg::Project(message) => self.project_message(message),
             Msg::History(message) => self.history_message(message),
