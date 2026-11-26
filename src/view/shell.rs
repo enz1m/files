@@ -374,7 +374,7 @@ fn phone_composition<'a>(
     native_drop_enabled: bool,
 ) -> Element<'a, Msg> {
     use crate::model::PlaceKind;
-    use enzui_widgets::phone::{NavItem, enz_bottom_nav, enz_header_button, enz_page_header, enz_phone_frame};
+    use enzui_widgets::phone::{NavItem, enz_header_button, enz_page_header, enz_phone_frame};
     let places = crate::phone_places::open() && !model.search_active;
     let content_channel = channel.clone();
     let content: Element<'a, Msg> = if places {
@@ -457,21 +457,18 @@ fn phone_composition<'a>(
     items.push(NavItem::new("map-pin", crate::i18n::tr("Places").to_string(), places || elsewhere, Msg::PhonePlaces));
     // the storage overview has its own large title (and no use for search or New folder)
     let header = (places || model.screen != Screen::Computer || model.search_active).then_some(header);
-    // file operations in progress (copy, move, extract, ...), as on the desktop's sidebar foot
-    let mut bottom = iced::widget::column![].width(Length::Fill);
-    if !activity_center.is_empty() {
-        bottom = bottom.push(super::activity_status::view(
+    // file operations in progress (copy, move, extract, ...), as on the desktop's sidebar foot,
+    // just above the bottom bar (and floating with it when the bar floats)
+    let activity = (!activity_center.is_empty()).then(|| {
+        super::activity_status::view(
             activity_center,
             theme,
             enzui_widgets::nav_split::SidebarPresentation::Hidden,
             false,
-        ));
-    }
-    // the sections swipe sideways too
-    let (prev, next) = enzui_widgets::phone::nav_neighbours(&items);
-    let content = enzui_widgets::phone::enz_swipe_pages(content, prev, next);
-    bottom = bottom.push(enz_bottom_nav(items));
-    enz_phone_frame(header, content, Some(bottom.into()))
+        )
+    });
+    // the sections swipe sideways too; the bar is solid or floating as Settings says
+    enz_phone_frame(header, enzui_widgets::phone::enz_nav_frame(content, items, activity), None)
 }
 
 fn shell_composition<'a>(
