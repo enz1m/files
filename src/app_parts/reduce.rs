@@ -289,8 +289,18 @@ impl App {
                 } else if self.model.context_menu.is_some() {
                     self.model.context_menu = None;
                     Task::none()
+                } else if self.model.settings_menu.is_some() {
+                    self.update(Msg::CloseSettingsMenus)
+                } else if self.model.filters_open {
+                    self.update(Msg::SearchFiltersOpenChanged(false))
                 } else if self.model.pending_permanent_delete.is_some() {
                     self.update(Msg::CancelPermanentDelete)
+                } else if self.dialogs.is_empty()
+                    && matches!(self.active_generic_dialog(), Some(ActiveGenericDialog::ViewSettings))
+                    && self.model.settings_page_open
+                {
+                    // a View Settings page goes back to the page list first
+                    self.update(Msg::SettingsStackedBack)
                 } else if !self.dialogs.is_empty() || self.active_generic_dialog().is_some() {
                     self.update(Msg::DialogEvent(ModalHostEvent::Dismissed(
                         enzui_core::modal::DismissCause::Escape,
@@ -302,6 +312,11 @@ impl App {
                 } else if crate::phone_places::open() {
                     crate::phone_places::set_open(false);
                     Task::none()
+                } else if self.model.search_active {
+                    // a search ends before the folder history is walked
+                    self.update(Msg::ToggleSearch)
+                } else if self.model.details_open {
+                    self.update(Msg::ToggleDetails)
                 } else {
                     self.update(Msg::GoBack)
                 }
