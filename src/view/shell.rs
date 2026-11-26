@@ -467,6 +467,9 @@ fn phone_composition<'a>(
             false,
         ));
     }
+    // the sections swipe sideways too
+    let (prev, next) = enzui_widgets::phone::nav_neighbours(&items);
+    let content = enzui_widgets::phone::enz_swipe_pages(content, prev, next);
     bottom = bottom.push(enz_bottom_nav(items));
     enz_phone_frame(header, content, Some(bottom.into()))
 }
