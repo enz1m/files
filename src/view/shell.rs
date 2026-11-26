@@ -437,16 +437,16 @@ fn phone_composition<'a>(
         "house",
         crate::i18n::tr("Home").to_string(),
         !places && model.screen == Screen::Directory && model.cwd.starts_with(&model.home) && !dirs.iter().any(|(d, _)| in_dir(d)),
-        Msg::NavigateTo(model.home.clone()),
+        Msg::PhoneSection(model.home.clone()),
     )];
     for (dir, icon) in dirs {
         if model.home.join(dir).is_dir() {
-            items.push(NavItem::new(icon, crate::i18n::tr(dir).to_string(), in_dir(dir), Msg::NavigateTo(model.home.join(dir))));
+            items.push(NavItem::new(icon, crate::i18n::tr(dir).to_string(), in_dir(dir), Msg::PhoneSection(model.home.join(dir))));
         }
     }
     if let Some(place) = model.places.iter().find(|p| p.kind == PlaceKind::Trash) {
         let msg = match Model::screen_for_place(place) {
-            Screen::Directory => Msg::NavigateTo(place.path.clone()),
+            Screen::Directory => Msg::PhoneSection(place.path.clone()),
             screen => Msg::NavigateScreen(screen, place.path.clone()),
         };
         items.push(NavItem::new("trash-2", crate::i18n::tr("Trash").to_string(), !places && sidebar::is_place_selected(place, model), msg));

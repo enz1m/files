@@ -277,6 +277,12 @@ impl App {
 
             Msg::NavigateScreen(..) => self.nav_navigate_screen(message),
             Msg::GoBack => self.nav_go_back(message),
+            Msg::PhoneSection(path) => {
+                let task = self.update(Msg::NavigateTo(path));
+                self.model.back.clear();
+                self.model.forward.clear();
+                task
+            }
             Msg::PhonePlaces => {
                 crate::phone_places::set_open(true);
                 Task::none()

@@ -109,6 +109,9 @@ pub(crate) enum Msg {
     PhoneBack,
     /// Phone: open the places page (the desktop sidebar)
     PhonePlaces,
+    /// Phone: a bottom-bar section (a top-level folder): navigates there and starts a fresh back
+    /// history, so Back doesn't walk into the section the user left (Material's bottom bar)
+    PhoneSection(PathBuf),
     GoForward,
     GoUp,
     OpenEntry(PathBuf, crate::model::EntryKind),

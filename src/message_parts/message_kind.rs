@@ -40,6 +40,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::GoBack => "GoBack",
             Self::PhoneBack => "PhoneBack",
             Self::PhonePlaces => "PhonePlaces",
+            Self::PhoneSection(..) => "PhoneSection",
             Self::GoForward => "GoForward",
             Self::GoUp => "GoUp",
             Self::OpenEntry(..) => "OpenEntry",
