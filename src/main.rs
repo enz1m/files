@@ -530,6 +530,7 @@ struct App {
     toast_expiry: ToastExpirySchedule,
     // The download failure currently raised as a sticky error toast, so a new
     // failure posts once and a resolved one withdraws its toast.
+    trash_undo_toast: Option<(enzui_widgets::toast_host::ToastId, journal::JournalId)>,
     transfer_failure_toast: Option<(String, enzui_widgets::toast_host::ToastId)>,
 
     // The coalesced save gate for view settings; an unchanged token never

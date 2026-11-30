@@ -171,6 +171,16 @@ impl App {
         self.reconcile_folder_sizes();
         self.shell_activity.sync_downloads(&self.activity_center);
         self.reconcile_transfer_failure_toast();
+        if let Some((id, entry)) = self.trash_undo_toast
+            && self
+                .model
+                .journal
+                .peek_undo()
+                .is_none_or(|top| top.id != entry)
+        {
+            self.toasts.dismiss(id);
+            self.trash_undo_toast = None;
+        }
         // Arms only the earliest terminal expiry, so idle activity never polls.
         let now = self.activity_now_ms();
         let _ = self.activity_schedule.sync(&self.activity_center, now);

@@ -165,3 +165,55 @@ fn missing_original_directory_is_refused_while_an_ordinary_restore_works() {
     assert_eq!(fs::read(&normal_origin).unwrap(), b"ordinary payload");
     assert_eq!(trash::list_trash(&home_data).len(), 1);
 }
+
+#[test]
+fn undo_toast_restores_only_its_own_trash_operation() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir(&data).unwrap();
+    let source = root.path().join("report.txt");
+    fs::write(&source, b"report").unwrap();
+
+    let mut app = app_at(root.path());
+    app.home_data_dir = data.clone();
+    select(&mut app, std::slice::from_ref(&source));
+    dispatch(&mut app, Msg::TrashSelection);
+
+    let (id, _) = app
+        .trash_undo_toast
+        .expect("single trash action should offer Undo");
+    assert!(!source.exists());
+    dispatch(
+        &mut app,
+        Msg::Toast(ToastEvent::Action(id, crate::i18n::tr("Undo").into())),
+    );
+    assert_eq!(fs::read(&source).unwrap(), b"report");
+    assert!(trash::list_trash(&data).is_empty());
+
+    select(&mut app, std::slice::from_ref(&source));
+    dispatch(&mut app, Msg::TrashSelection);
+    let (stale_id, _) = app.trash_undo_toast.unwrap();
+    dispatch(&mut app, Msg::UndoLastOperation);
+    assert!(app.trash_undo_toast.is_none());
+
+    let renamed = root.path().join("renamed.txt");
+    fs::rename(&source, &renamed).unwrap();
+    let inode = journal::InodeIdent::of(&renamed).unwrap();
+    app.model
+        .journal
+        .record(
+            journal::OpRecord::Rename {
+                src: source.clone(),
+                dst: renamed.clone(),
+                dst_inode: inode,
+            },
+            journal::now_ms(),
+        )
+        .unwrap();
+    dispatch(
+        &mut app,
+        Msg::Toast(ToastEvent::Action(stale_id, crate::i18n::tr("Undo").into())),
+    );
+    assert_eq!(fs::read(&renamed).unwrap(), b"report");
+    assert!(!source.exists());
+}

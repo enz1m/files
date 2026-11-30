@@ -65,6 +65,7 @@ impl App {
         self.finish_file_activity(activity, outcome.trashed.len(), terminal, summary.clone());
         let now_ms = journal::now_ms();
         let mut tally = JournalAdmissionTally::default();
+        let mut latest = None;
         for (origin, trashed_path) in &outcome.trashed {
             let info_path = trashinfo_path_of(trashed_path);
             // A capture failure counts as unavailable Undo rather than
@@ -79,7 +80,7 @@ impl App {
                 tally.note_capture_unavailable();
                 continue;
             };
-            tally.observe(self.model.journal.record(
+            let admission = self.model.journal.record(
                 journal::OpRecord::Trash {
                     origin: origin.clone(),
                     trashed_path: trashed_path.clone(),
@@ -89,12 +90,30 @@ impl App {
                     info_bytes,
                 },
                 now_ms,
-            ));
+            );
+            latest = admission.as_ref().ok().copied();
+            tally.observe(admission);
         }
         self.sweep_journal_prompts();
-        // The Undo-availability warning goes last so the trailing status names
-        // the gap.
-        self.post_outcome(summary, terminal);
+        if terminal == TerminalOutcome::Completed && !outcome.trashed.is_empty() {
+            let text = self.note_status(summary);
+            let toast = ToastSpec::new(text).tone(ToastTone::Info);
+            if outcome.trashed.len() == 1
+                && let Some(entry) = latest
+            {
+                if let Some((id, _)) = self.trash_undo_toast.take() {
+                    self.toasts.dismiss(id);
+                }
+                let id = self
+                    .toasts
+                    .push(toast.action_label(crate::i18n::tr("Undo")));
+                self.trash_undo_toast = Some((id, entry));
+            } else {
+                self.toasts.push(toast);
+            }
+        } else {
+            self.post_outcome(summary, terminal);
+        }
         if let Some(msg) = tally.warning_for(crate::i18n::tr("Trash")) {
             self.post_status(msg, ToastTone::Warning);
         }

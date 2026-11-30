@@ -32,7 +32,7 @@ impl App {
             || "files-app-context-menu".to_owned(),
             |open| format!("files-app-context-menu-{}", open.generation),
         );
-        host = host.id_prefix(prefix);
+        host = host.id_prefix(prefix).menu_width(320.0);
         if let Some(label) = context_menu::menu_label(&self.model) {
             host = host.label(label);
         }

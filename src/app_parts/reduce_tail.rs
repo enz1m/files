@@ -126,7 +126,22 @@ impl App {
             // Disarm so the tail reconcile re-arms only the remaining dwell.
             self.toast_expiry = ToastExpirySchedule::default();
         }
-        self.toasts.update(event);
+        let action = matches!(event, ToastEvent::Action(..));
+        let receipts = self.toasts.update(event);
+        if let Some((id, entry)) = self.trash_undo_toast
+            && receipts.contains(&id)
+        {
+            self.trash_undo_toast = None;
+            if action
+                && self
+                    .model
+                    .journal
+                    .peek_undo()
+                    .is_some_and(|top| top.id == entry)
+            {
+                return self.begin_undo();
+            }
+        }
         Task::none()
     }
 

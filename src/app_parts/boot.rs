@@ -594,6 +594,7 @@ impl App {
             mount_activity: None,
             toasts: ToastHost::new().id_prefix("files-app-toast"),
             toast_expiry: ToastExpirySchedule::default(),
+            trash_undo_toast: None,
             transfer_failure_toast: None,
             view_settings_gate,
             view_settings_save_error: None,

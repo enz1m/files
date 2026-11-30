@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 — 2026-11-30
+
+- Show the local deletion time in Trash and offer Undo after moving one item to Trash.
+- Give context menu labels and keyboard shortcuts more room.
+
 ## 0.1.2
 
 - Video previews stay visible between frames while you browse.

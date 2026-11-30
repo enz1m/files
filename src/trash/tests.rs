@@ -30,6 +30,51 @@ fn workspace(tag: &str) -> (PathBuf, PathBuf) {
 }
 
 #[test]
+fn trashinfo_records_local_wall_time() {
+    const ZONE: &str = "Asia/Kathmandu";
+    if std::env::var("TZ").as_deref() != Ok(ZONE) {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "trash::tests::trashinfo_records_local_wall_time"])
+            .env("TZ", ZONE)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+        return;
+    }
+    let root = tempfile::tempdir().unwrap();
+    let home_data = root.path().join("data");
+    fs::create_dir(&home_data).unwrap();
+    let source = root.path().join("example.txt");
+    fs::write(&source, b"example").unwrap();
+    let zone = glib::TimeZone::new(Some(ZONE));
+    let expected = || {
+        glib::DateTime::now(&zone)
+            .unwrap()
+            .format("%Y-%m-%dT%H:%M:%S")
+            .unwrap()
+    };
+    let before = expected();
+    let trashed = move_to_trash_with(&source, &home_data).unwrap();
+    let after = expected();
+    let entries = list_trash(&home_data);
+    let entry = entries
+        .iter()
+        .find(|entry| entry.trashed_path == trashed)
+        .unwrap();
+    let date = entry.deletion_date.as_str();
+    assert_eq!(date.len(), 19);
+    assert!(
+        before.as_str() <= date && date <= after.as_str(),
+        "{before} <= {date} <= {after}"
+    );
+}
+
+#[test]
 fn unusual_names_round_trip_through_the_listing() {
     use std::os::unix::ffi::OsStrExt;
     let (root, home_data) = workspace("unusual-names");

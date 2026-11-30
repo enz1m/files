@@ -151,7 +151,7 @@ impl App {
         }
     }
 
-    fn note_status(&mut self, text: impl Into<String>) -> String {
+    pub(super) fn note_status(&mut self, text: impl Into<String>) -> String {
         let text = text.into();
         self.model.status_message = Some(text.clone());
         text
