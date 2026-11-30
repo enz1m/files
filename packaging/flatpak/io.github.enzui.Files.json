@@ -2,7 +2,7 @@
   "app-id": "io.github.enzui.Files",
   "branch": "stable",
   "runtime": "org.freedesktop.Platform",
-  "runtime-version": "26.08",
+  "runtime-version": "25.08",
   "sdk": "org.freedesktop.Sdk",
   "sdk-extensions": [
     "org.freedesktop.Sdk.Extension.rust-stable"
@@ -92,8 +92,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/files/releases/download/v0.1.5/files-cargo-vendor-0.1.5.tar.xz",
-          "sha256": "33511092eddabbbcaceee5fbdae597224a1727c4309d7ac62cd90cdab6b8ce44",
+          "url": "https://github.com/enz1m/files/releases/download/v0.1.6/files-cargo-vendor-0.1.6.tar.xz",
+          "sha256": "529727a4c34ffc2385dc59c8c8d32045839f03eaceae7c7b162375bddfdfc74f",
           "strip-components": 1
         },
         {
