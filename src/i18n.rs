@@ -11,12 +11,54 @@ static STATIC_MESSAGES: LazyLock<Vec<(String, String)>> = LazyLock::new(|| {
 });
 
 pub(crate) const ENGLISH: &str = include_str!("../assets/locales/en-US.ftl");
-const GERMAN: &str = include_str!("../assets/locales/de.ftl");
-const ARABIC: &str = include_str!("../assets/locales/ar.ftl");
+
+/// Bundled catalogs by language tag; English comes first and holds every message.
+const CATALOGS: [(&str, &str); 12] = [
+    ("en-US", ENGLISH),
+    ("en-GB", include_str!("../assets/locales/en-GB.ftl")),
+    ("ar", include_str!("../assets/locales/ar.ftl")),
+    ("de", include_str!("../assets/locales/de.ftl")),
+    ("es", include_str!("../assets/locales/es.ftl")),
+    ("fr", include_str!("../assets/locales/fr.ftl")),
+    ("hu", include_str!("../assets/locales/hu.ftl")),
+    ("it", include_str!("../assets/locales/it.ftl")),
+    ("nl", include_str!("../assets/locales/nl.ftl")),
+    ("pl", include_str!("../assets/locales/pl.ftl")),
+    ("pt-BR", include_str!("../assets/locales/pt-BR.ftl")),
+    ("sv", include_str!("../assets/locales/sv.ftl")),
+];
+
+/// Label caches: each bundled catalog, then the pseudo-locale.
+const LABEL_TAGS: [&str; CATALOGS.len() + 1] = {
+    let mut tags = ["en-XA"; CATALOGS.len() + 1];
+    let mut index = 0;
+    while index < CATALOGS.len() {
+        tags[index] = CATALOGS[index].0;
+        index += 1;
+    }
+    tags
+};
+
+/// The label cache serving the current language: its exact tag, else its language, else English.
+fn label_tag() -> &'static str {
+    let locale = localizer().locale().to_string();
+    let locale = locale.split("-u-").next().unwrap_or_default();
+    let language = locale.split('-').next().unwrap_or_default();
+    LABEL_TAGS
+        .iter()
+        .find(|tag| tag.eq_ignore_ascii_case(locale))
+        .or_else(|| {
+            LABEL_TAGS
+                .iter()
+                .find(|tag| **tag != "en-XA" && tag.split('-').next() == Some(language))
+        })
+        .copied()
+        .unwrap_or("en-US")
+}
 
 static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
     let mut builder = CatalogBuilder::new();
-    for (locale, resource) in [("en-US", ENGLISH), ("de", GERMAN), ("ar", ARABIC)] {
+    for (locale, resource) in CATALOGS {
         builder
             .add_resource(locale, resource)
             .expect("embedded Files catalogs must be valid Fluent");
@@ -32,10 +74,8 @@ pub(crate) fn app_localizer() -> Localizer {
     )
 }
 
-static ENGLISH_TEXT: OnceLock<Vec<String>> = OnceLock::new();
-static GERMAN_TEXT: OnceLock<Vec<String>> = OnceLock::new();
-static ARABIC_TEXT: OnceLock<Vec<String>> = OnceLock::new();
-static PSEUDO_TEXT: OnceLock<Vec<String>> = OnceLock::new();
+static TEXT: [OnceLock<Vec<String>>; LABEL_TAGS.len()] =
+    [const { OnceLock::new() }; LABEL_TAGS.len()];
 
 pub(crate) fn localizer() -> Localizer {
     localization::scoped().unwrap_or_else(app_localizer)
@@ -52,16 +92,11 @@ pub(crate) fn tr(source: &'static str) -> &'static str {
     else {
         return source;
     };
-    let locale = localizer().locale().to_string();
-    let (cache, tag) = if locale.eq_ignore_ascii_case("en-XA") {
-        (&PSEUDO_TEXT, "en-XA")
-    } else if locale == "de" || locale.starts_with("de-") {
-        (&GERMAN_TEXT, "de")
-    } else if locale == "ar" || locale.starts_with("ar-") {
-        (&ARABIC_TEXT, "ar")
-    } else {
-        (&ENGLISH_TEXT, "en-US")
-    };
+    let tag = label_tag();
+    let cache = &TEXT[LABEL_TAGS
+        .iter()
+        .position(|candidate| *candidate == tag)
+        .expect("a label tag")];
     &cache.get_or_init(|| {
         let localizer = for_locale(tag.parse().expect("fixed locale tag"));
         STATIC_MESSAGES
@@ -114,7 +149,7 @@ pub(crate) fn radio_labels(group: &'static str) -> &'static [&'static str] {
     static LABELS: LazyLock<std::collections::BTreeMap<(&str, &str), Vec<&'static str>>> =
         LazyLock::new(|| {
             let mut labels = std::collections::BTreeMap::new();
-            for tag in ["en-US", "de", "ar", "en-XA"] {
+            for tag in LABEL_TAGS {
                 for_locale(tag.parse().expect("fixed locale tag")).scope(|| {
                     labels.insert(
                         (tag, "rename"),
@@ -146,17 +181,9 @@ pub(crate) fn radio_labels(group: &'static str) -> &'static [&'static str] {
             }
             labels
         });
-    let locale = localizer().locale().to_string();
-    let tag = if locale.starts_with("de") {
-        "de"
-    } else if locale.starts_with("ar") {
-        "ar"
-    } else if locale == "en-XA" {
-        "en-XA"
-    } else {
-        "en-US"
-    };
-    LABELS.get(&(tag, group)).expect("known radio group")
+    LABELS
+        .get(&(label_tag(), group))
+        .expect("known radio group")
 }
 
 #[cfg(test)]
