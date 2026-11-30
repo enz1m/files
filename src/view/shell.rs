@@ -455,8 +455,15 @@ fn phone_composition<'a>(
         && !(model.screen == Screen::Directory && model.cwd.starts_with(&model.home))
         && !model.places.iter().any(|p| p.kind == PlaceKind::Trash && sidebar::is_place_selected(p, model));
     items.push(NavItem::new("map-pin", crate::i18n::tr("Places").to_string(), places || elsewhere, Msg::PhonePlaces));
-    // the storage overview has its own large title (and no use for search or New folder)
-    let header = (places || model.screen != Screen::Computer || model.search_active).then_some(header);
+    // the storage overview, Network, the Download Manager and a Trash with something in it draw
+    // their own large title and page action (and have no use for search or New folder): no app bar
+    // above them repeating the title
+    let own_title = match model.screen {
+        Screen::Computer | Screen::Network | Screen::Downloads => true,
+        Screen::Trash => !model.trash_entries.is_empty(),
+        _ => false,
+    };
+    let header = (places || !own_title || model.search_active).then_some(header);
     // file operations in progress (copy, move, extract, ...), as on the desktop's sidebar foot,
     // just above the bottom bar (and floating with it when the bar floats)
     let activity = (!activity_center.is_empty()).then(|| {
