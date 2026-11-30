@@ -331,8 +331,10 @@ pub(crate) fn home_dir() -> PathBuf {
 
 #[path = "services_parts/properties.rs"]
 mod properties;
+#[cfg(test)]
+pub(crate) use properties::MAX_SEARCH_HITS;
 pub(crate) use properties::{
-    MAX_SEARCH_HITS, apply_permissions, build_properties, recursive_folder_size, recursive_search,
+    apply_permissions, build_properties, recursive_folder_size, recursive_search,
 };
 
 // The executor consumes `RenamePlan::operations()`, the same plan the preview

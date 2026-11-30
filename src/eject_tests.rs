@@ -86,7 +86,7 @@ fn ejecting_a_usb_drive_reports_safe_removal_and_hides_its_volume() {
         );
         assert!(!app.model.cwd.starts_with(&mount));
 
-        let activity = app.start_file_activity(crate::activity::ActivityKind::Unmount, "Eject", 1);
+        let activity = app.start_file_activity(enzui_core::operation_activity::ActivityKind::Unmount, "Eject", 1);
         let toasts = app.toasts.len();
         let _ = app.update(Msg::DeviceActionFinished {
             id: ID.into(),
