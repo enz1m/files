@@ -149,8 +149,11 @@ pub(crate) fn pick_trash_root(source: &Path, home_data_dir: &Path) -> io::Result
     let home_dev = existing_ancestor(home_data_dir)
         .and_then(|home_ref| fs::metadata(&home_ref).ok())
         .map(|home_meta| home_meta.dev());
+    // (and the same mount: two bind mounts of one filesystem share a device, but a rename between
+    // them fails with EXDEV, e.g. a phone's shared folders bound into the home)
     if let Some(home_dev) = home_dev
         && src_meta.dev() == home_dev
+        && same_mount(source, home_data_dir)
     {
         return Ok(home_data_dir.join("Trash"));
     }
@@ -174,9 +177,77 @@ fn existing_ancestor(p: &Path) -> Option<PathBuf> {
     }
 }
 
+// Where `path` is, its folder resolved (a symlink itself is not followed)
+fn resolved_location(path: &Path) -> Option<PathBuf> {
+    match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name)) if !parent.as_os_str().is_empty() => {
+            fs::canonicalize(parent).ok().map(|p| p.join(name))
+        }
+        _ => fs::canonicalize(path).ok(),
+    }
+}
+
+// The mount point `path` lies under, from this process's mount table: bind
+// mounts of one filesystem share a device, so `st_dev` alone can't tell them
+// apart. A path under no listed mount is on the root's (in a chroot the
+// filesystem it lives on isn't listed). `None` when the table can't be read.
+fn mount_point_from_table(path: &Path) -> Option<PathBuf> {
+    let path = resolved_location(path)?;
+    let table = fs::read_to_string("/proc/self/mountinfo").ok()?;
+    let found = table
+        .lines()
+        .filter_map(|line| line.split(' ').nth(4))
+        .map(unescape_mount_field)
+        .filter(|mount| path.starts_with(mount))
+        .max_by_key(|mount| mount.as_os_str().len());
+    Some(found.unwrap_or_else(|| PathBuf::from("/")))
+}
+
+// mountinfo escapes space, tab, newline and backslash as `\ooo` octal
+fn unescape_mount_field(field: &str) -> PathBuf {
+    use std::os::unix::ffi::OsStringExt;
+    let bytes = field.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let octal = bytes
+            .get(i + 1..i + 4)
+            .filter(|d| d.iter().all(|b| (b'0'..=b'7').contains(b)))
+            .and_then(|d| u8::try_from(d.iter().fold(0u32, |v, b| v * 8 + u32::from(b - b'0'))).ok());
+        if bytes[i] == b'\\'
+            && let Some(v) = octal
+        {
+            out.push(v);
+            i += 4;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    PathBuf::from(std::ffi::OsString::from_vec(out))
+}
+
+// `a` and `b` are on the same mount (assumed so when the table can't tell)
+fn same_mount(a: &Path, b: &Path) -> bool {
+    let b = existing_ancestor(b).unwrap_or_else(|| b.to_path_buf());
+    match (mount_point_from_table(a), mount_point_from_table(&b)) {
+        (Some(x), Some(y)) => x == y,
+        _ => true,
+    }
+}
+
 // The mount point of the filesystem `source` is on — the highest ancestor
-// whose `st_dev` still equals `source_dev`.
+// whose `st_dev` still equals `source_dev`, or a bind mount below it (from
+// the mount table) when `source` is in one.
 pub(crate) fn mount_root_of(source: &Path, source_dev: u64) -> io::Result<PathBuf> {
+    let by_device = mount_root_by_device(source, source_dev)?;
+    Ok(match mount_point_from_table(source) {
+        Some(bind) if bind.starts_with(&by_device) && bind != by_device => bind,
+        _ => by_device,
+    })
+}
+
+fn mount_root_by_device(source: &Path, source_dev: u64) -> io::Result<PathBuf> {
     use std::os::unix::fs::MetadataExt;
     let mut cur = if source.is_dir() {
         source.to_path_buf()

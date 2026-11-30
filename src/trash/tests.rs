@@ -273,3 +273,13 @@ fn cross_filesystem_fallback_refuses_a_fifo_without_blocking_or_touching_the_sou
     }
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn mount_table_fields_are_unescaped() {
+    assert_eq!(unescape_mount_field("/media/My\\040Disk"), PathBuf::from("/media/My Disk"));
+    assert_eq!(unescape_mount_field("/a\\134b"), PathBuf::from("/a\\b"));
+    // not an escape: left as it is (and never more than a byte)
+    assert_eq!(unescape_mount_field("/x\\9yz"), PathBuf::from("/x\\9yz"));
+    assert_eq!(unescape_mount_field("/x\\777"), PathBuf::from("/x\\777"));
+    assert_eq!(unescape_mount_field("/é\\040"), PathBuf::from("/é "));
+}
