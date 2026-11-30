@@ -254,9 +254,12 @@ pub(crate) fn load_trash(
     home_data_dir: PathBuf,
     authority: Option<private_data::TrashRootAuthority>,
 ) -> impl std::future::Future<Output = crate::trash::TrashListing> + Send + 'static {
-    crate::shell_work::run(move || match authority {
-        Some(auth) => crate::trash::list_trash_admitted_with_authority(&home_data_dir, auth),
-        None => crate::trash::list_trash_admitted(&home_data_dir),
+    crate::shell_work::run(move || {
+        let home = match authority {
+            Some(auth) => crate::trash::list_trash_admitted_with_authority(&home_data_dir, auth),
+            None => crate::trash::list_trash_admitted(&home_data_dir),
+        };
+        crate::trash::with_mount_trashes(home, &home_data_dir)
     })
 }
 

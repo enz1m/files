@@ -227,6 +227,32 @@ fn unescape_mount_field(field: &str) -> PathBuf {
     PathBuf::from(std::ffi::OsString::from_vec(out))
 }
 
+// The other mounts' own trashes (`<mount>/.Trash-$uid`, where items trashed on
+// them go), for the Trash page: a phone's shared folders are bind mounts in the
+// home, each with its trash. Bounded; the home's own mount is left out.
+#[allow(unsafe_code, reason = "libc getuid FFI")]
+pub(crate) fn mount_trash_dirs(home_data_dir: &Path) -> Vec<PathBuf> {
+    const MAX_MOUNT_TRASHES: usize = 32;
+    let Ok(table) = fs::read_to_string("/proc/self/mountinfo") else {
+        return Vec::new();
+    };
+    // SAFETY: getuid takes no pointers and has no memory preconditions.
+    let uid = unsafe { libc::getuid() };
+    let name = format!(".Trash-{uid}");
+    let mut out: Vec<PathBuf> = Vec::new();
+    for mount in table.lines().filter_map(|line| line.split(' ').nth(4)).map(unescape_mount_field) {
+        if out.len() >= MAX_MOUNT_TRASHES {
+            break;
+        }
+        let trash = mount.join(&name);
+        let is_dir = fs::symlink_metadata(&trash).is_ok_and(|m| m.is_dir());
+        if is_dir && !out.contains(&trash) && !same_mount(&mount, home_data_dir) {
+            out.push(trash);
+        }
+    }
+    out
+}
+
 // `a` and `b` are on the same mount (assumed so when the table can't tell)
 fn same_mount(a: &Path, b: &Path) -> bool {
     let b = existing_ancestor(b).unwrap_or_else(|| b.to_path_buf());
@@ -370,8 +396,9 @@ pub(crate) fn move_to_trash_with(
     // checks the payload through retained fds, so nothing re-resolves a path
     // between checks. Admission failure (hostile mode, symlink, non-directory)
     // falls through to pathname publication.
-    let trash_parent = trash.parent().unwrap_or(&trash).to_path_buf();
-    if let Some(authority) = try_admit_home_trash(&trash_parent) {
+    // (the trash `pick_trash_root` chose itself: a mount's `.Trash-$uid`, not a `Trash`
+    // folder beside it)
+    if let Some(authority) = admit_trash_dir(&trash) {
         return publish_trash_move_descriptor_bound(
             &authority,
             &trash,
@@ -819,7 +846,14 @@ pub(crate) fn permanent_delete_batch_descriptor_bound(
                 continue;
             }
         };
-        match files_root.unlink_entry_if_identity(payload_name, payload_ident) {
+        // A folder goes with everything in it, each name still the one observed.
+        let removed = match files_root.unlink_entry_if_identity(payload_name, payload_ident) {
+            Err(err) if err.raw_os_error() == Some(libc::EISDIR) => files_root
+                .ordinary_directory()
+                .and_then(|dir| dir.remove_tree_if_identity(payload_name, payload_ident)),
+            other => other,
+        };
+        match removed {
             Ok(true) => {
                 // Best effort: an orphan info surfaces as `refused_metadata`.
                 let _ = info_root.unlink_entry(info_name);
@@ -853,11 +887,11 @@ mod restore;
 
 #[cfg(test)]
 pub(crate) use listing::scan_fault;
-use listing::try_admit_home_trash;
+use listing::admit_trash_dir;
 pub(crate) use listing::{
     DeleteItem, DeleteRequest, MAX_CANDIDATES_SCANNED, MAX_RETAINED_TRASH_ENTRIES, TrashEntry,
     TrashListing, TrashPayload, delete_trash_entries, list_trash, list_trash_admitted,
-    list_trash_admitted_with_authority,
+    list_trash_admitted_with_authority, with_mount_trashes,
 };
 pub(crate) use restore::{PublishError, RestoreError, RetireError, restore_without_replacing};
 pub(crate) use restore::{

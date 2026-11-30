@@ -470,18 +470,64 @@ fn list_trash_admitted_descriptor_relative(
 // scan, which reports the admission error.
 #[must_use]
 pub(crate) fn list_trash(home_data_dir: &Path) -> Vec<TrashEntry> {
-    if let Some(authority) = try_admit_home_trash(home_data_dir) {
-        return list_trash_admitted_with_authority(home_data_dir, authority).entries;
+    let listing = match try_admit_home_trash(home_data_dir) {
+        Some(authority) => list_trash_admitted_with_authority(home_data_dir, authority),
+        None => list_trash_admitted(home_data_dir),
+    };
+    with_mount_trashes(listing, home_data_dir).entries
+}
+
+// Adds the entries of the other mounts' trashes (`super::mount_trash_dirs`),
+// each admitted under its own authority, so restore and delete act on the
+// right one. A trash that can't be admitted is left out.
+#[must_use]
+pub(crate) fn with_mount_trashes(mut listing: TrashListing, home_data_dir: &Path) -> TrashListing {
+    let mut added = false;
+    for trash in super::mount_trash_dirs(home_data_dir) {
+        let Some(authority) = admit_trash_dir(&trash) else {
+            continue;
+        };
+        let room = MAX_RETAINED_TRASH_ENTRIES.saturating_sub(listing.entries.len());
+        if room == 0 {
+            listing.entry_cap_reached = true;
+            break;
+        }
+        let more = list_trash_admitted_descriptor_relative(
+            &authority,
+            &trash.join("files"),
+            &trash.join("info"),
+            room,
+            MAX_CANDIDATES_SCANNED,
+        );
+        listing.iterator_failed |= more.iterator_failed;
+        listing.entry_cap_reached |= more.entry_cap_reached;
+        listing.candidate_cap_reached |= more.candidate_cap_reached;
+        listing.refused_metadata = listing.refused_metadata.saturating_add(more.refused_metadata);
+        listing.payloads.extend(more.payloads);
+        listing.entries.extend(more.entries);
+        added = true;
     }
-    list_trash_admitted(home_data_dir).entries
+    if added {
+        listing.entries.sort_by(|a, b| {
+            b.deletion_date
+                .cmp(&a.deletion_date)
+                .then_with(|| b.trashed_path.cmp(&a.trashed_path))
+        });
+    }
+    listing
 }
 
 // Best-effort; never mutates process state, and failure yields `None`.
 pub(super) fn try_admit_home_trash(
     home_data_dir: &Path,
 ) -> Option<crate::private_data::TrashRootAuthority> {
-    let trash_path = home_data_dir.join("Trash");
-    let trash = enzui_security::secure_dir::SecureRoot::open(&trash_path).ok()?;
+    admit_trash_dir(&home_data_dir.join("Trash"))
+}
+
+// Descriptor-bound admission of one trash directory (the home's, or a mount's
+// `.Trash-$uid`); `None` when it is missing or hostile.
+pub(super) fn admit_trash_dir(trash_path: &Path) -> Option<crate::private_data::TrashRootAuthority> {
+    let trash = enzui_security::secure_dir::SecureRoot::open(trash_path).ok()?;
     let handles =
         crate::private_data::TrashRootHandles::from_trash(std::sync::Arc::new(trash)).ok()?;
     Some(crate::private_data::TrashRootAuthority::Home(handles))

@@ -94,6 +94,20 @@ fn unusual_names_round_trip_through_the_listing() {
     }
 }
 
+#[test]
+fn a_trashed_folder_is_deleted_for_good_with_its_contents() {
+    let (root, home_data) = workspace("folder-delete");
+    let folder = root.join("album");
+    fs::create_dir_all(folder.join("inner")).unwrap();
+    fs::write(folder.join("inner").join("a.jpg"), b"x").unwrap();
+    let trashed = move_to_trash_with(&folder, &home_data).unwrap();
+    let entries: Vec<_> = list_trash(&home_data).into_iter().filter(|e| e.trashed_path == trashed).collect();
+    assert_eq!(entries.len(), 1);
+    let out = delete_trash_entries(&entries);
+    assert_eq!(out.deleted, vec![trashed.clone()], "{out:?}");
+    assert!(!trashed.exists() && !entries[0].info_path.exists());
+}
+
 use enzui_core::tempstage as core_tempstage;
 use enzui_security::durable as security_durable;
 
@@ -282,4 +296,42 @@ fn mount_table_fields_are_unescaped() {
     assert_eq!(unescape_mount_field("/x\\9yz"), PathBuf::from("/x\\9yz"));
     assert_eq!(unescape_mount_field("/x\\777"), PathBuf::from("/x\\777"));
     assert_eq!(unescape_mount_field("/é\\040"), PathBuf::from("/é "));
+}
+
+// On a machine with a bind mount outside the home (a phone's shared folder),
+// `ENZ_MOUNT_TRASH_DIR=<scratch dir on it>`: a file and a folder trashed there go
+// to that mount's `.Trash-$uid` (no `Trash` folder beside it), the Trash listing
+// shows them, and deleting them from the Trash removes them.
+#[test]
+#[ignore = "needs a scratch folder on another mount (ENZ_MOUNT_TRASH_DIR)"]
+fn a_bind_mounts_trash_is_used_and_listed() {
+    let Some(dir) = std::env::var_os("ENZ_MOUNT_TRASH_DIR").map(PathBuf::from) else {
+        return;
+    };
+    let (_root, home_data) = workspace("mount");
+    let mount = mount_point_from_table(&dir).unwrap();
+    assert!(!same_mount(&dir, &home_data), "{} is on the home's mount", dir.display());
+    let file = dir.join("mount-trash-probe.txt");
+    let folder = dir.join("mount-trash-probe-folder");
+    fs::write(&file, b"x").unwrap();
+    fs::create_dir_all(folder.join("inner")).unwrap();
+    let a = move_to_trash_with(&file, &home_data).unwrap();
+    let b = move_to_trash_with(&folder, &home_data).unwrap();
+    let trash = mount_trash_dirs(&home_data).into_iter().find(|t| t.parent() == Some(mount.as_path())).unwrap();
+    assert!(a.starts_with(&trash) && b.starts_with(&trash), "{} {}", a.display(), b.display());
+    assert!(!mount.join("Trash").exists());
+    let listed: Vec<_> = list_trash(&home_data)
+        .into_iter()
+        .filter(|e| e.trashed_path == a || e.trashed_path == b)
+        .collect();
+    assert_eq!(listed.len(), 2);
+    assert!(listed.iter().all(|e| e.retained_root.is_some()));
+    // the file comes back where it was; the folder is deleted for good
+    let (back, gone): (Vec<_>, Vec<_>) = listed.into_iter().partition(|e| e.trashed_path == a);
+    restore_without_replacing(&back[0]).unwrap();
+    assert!(file.is_file() && !a.exists());
+    let out = delete_trash_entries(&gone);
+    assert_eq!(out.deleted.len(), 1, "{out:?}");
+    assert!(!b.exists());
+    fs::remove_file(&file).unwrap();
 }
