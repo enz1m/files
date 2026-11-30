@@ -42,9 +42,15 @@ pub(crate) fn list_drives() -> Vec<Drive> {
         let mut mount_path = PathBuf::from(&mount);
         // (the phone's facts, also while the window is on its desktop)
         let phone = enzui_widgets::phone::phone_os();
-        // phone (enzimOS chroot): Android's shared folders (DCIM, …) are FUSE mounts inside home;
-        // they are folders there, not drives
-        if phone && fstype.starts_with("fuse") && home.as_ref().is_some_and(|h| mount_path.starts_with(h)) {
+        // phone (a Linux chroot on Android): Android's shared folders (DCIM, …) are mounts inside home (root's
+        // of the FUSE view, the apps' user's of the folder behind it); they are folders there, not
+        // drives
+        if phone && home.as_ref().is_some_and(|h| mount_path.starts_with(h)) {
+            continue;
+        }
+        // phone: a mount this user can't open isn't one of its drives (the apps run as an ordinary
+        // user: root's folders, the FUSE view that answers only root, a socket bound into place)
+        if phone && std::fs::read_dir(&mount_path).is_err() {
             continue;
         }
         let (total, free) = if kind == DriveKind::Network || fstype.starts_with("fuse") {
