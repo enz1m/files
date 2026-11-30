@@ -89,6 +89,7 @@ fn same_root_same_query_supersession_drops_stale_walk() {
         root: folder.clone(),
         query: "match".into(),
         hits: matches,
+        finished: true,
     });
     let expected = BTreeSet::from(["match-a.txt".to_owned(), "match-b.txt".to_owned()]);
     assert_eq!(visible_names(&app), expected);
@@ -100,6 +101,7 @@ fn same_root_same_query_supersession_drops_stale_walk() {
         root: folder,
         query: "match".into(),
         hits: Vec::new(),
+        finished: true,
     });
     assert_eq!(visible_names(&app), expected);
 }

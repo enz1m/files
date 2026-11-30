@@ -329,8 +329,9 @@ impl Model {
         // Navigation ends the recursive session and supersedes every walk
         // dispatched for the previous folder, including a repeated query.
         self.begin_search();
-        self.search_scope = SearchScope::Folder;
+        self.search_scope = SearchScope::default();
         self.search_results.clear();
+        self.search_walking = false;
         self.path_edit_active = false;
         // Realised rows derive from these offsets, so a folder opened after a
         // deep scroll would otherwise realise no rows and look empty.

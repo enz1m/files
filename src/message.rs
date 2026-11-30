@@ -284,6 +284,12 @@ pub(crate) enum Msg {
     DeviceActionFinished {
         id: String,
         op: crate::devices::DeviceOp,
+        // Named when the operation started: an ejected drive can be gone
+        // from the device list by the time it finishes.
+        label: String,
+        // An optical drive, whose Eject opens the tray rather than taking the
+        // drive out.
+        optical: bool,
         activity: crate::activity::FileActivity,
         result: Result<Option<PathBuf>, crate::devices::DeviceError>,
     },
@@ -585,14 +591,18 @@ pub(crate) enum Msg {
     // Search subfolders too (`true`, starting the background walk) or only
     // the loaded folder.
     SetSearchScope(bool),
-    // A recursive search walk finished. The generation tells repeated walks
-    // of the same root and query apart.
+    // The next batch of a recursive search walk's hits; `finished` marks its
+    // last reply. The generation tells repeated walks of the same root and
+    // query apart.
     SearchResultsReady {
         generation: u64,
         root: PathBuf,
         query: String,
         hits: Vec<crate::model::FileEntry>,
+        finished: bool,
     },
+    // Reset the search's type and date facets to Any.
+    ClearSearchFilters,
     ToggleFilters,
     // Synchronize the framework-owned anchored search surface state.
     SearchFiltersOpenChanged(bool),

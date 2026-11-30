@@ -40,6 +40,7 @@ impl App {
                 | Msg::BeginPathEdit
                 | Msg::SearchChanged(_)
                 | Msg::SetSearchScope(_)
+                | Msg::ClearSearchFilters
                 | Msg::SearchResultsReady { .. }
                 | Msg::SetFilterType(_)
                 | Msg::SetFilterDate(_)
@@ -89,6 +90,13 @@ impl App {
             }
             other => self.update_inner(other),
         };
+        // A message that ended the search (navigation, closing the field,
+        // narrowing it to the folder) also stops its walk.
+        if !self.model.search_walking
+            && let Some(walk) = self.search_walk.take()
+        {
+            walk.abort();
+        }
         // Runs after every message: a peer overlay opened during the settings exit
         // would otherwise stay painted behind the outgoing surface until a stale
         // `ViewSettingsExitSettled`.
@@ -461,6 +469,7 @@ impl App {
             Msg::SearchChanged(..) => self.reduce_search_changed(message),
             Msg::SetSearchScope(..) => self.reduce_set_search_scope(message),
             Msg::SearchResultsReady { .. } => self.reduce_search_results_ready(message),
+            Msg::ClearSearchFilters => self.reduce_clear_search_filters(message),
             Msg::ToggleFilters => self.reduce_toggle_filters(message),
             Msg::SearchFiltersOpenChanged(..) => self.reduce_search_filters_open_changed(message),
             Msg::SetFilterType(..) => self.reduce_set_filter_type(message),

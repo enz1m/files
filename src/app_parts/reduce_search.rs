@@ -15,8 +15,9 @@ impl App {
             self.model.search_filter_type = model::SearchFilterType::Any;
             self.model.search_filter_date = model::SearchFilterDate::Any;
             self.model.filters_open = false;
-            self.model.search_scope = model::SearchScope::Folder;
+            self.model.search_scope = model::SearchScope::default();
             self.model.search_results.clear();
+            self.model.search_walking = false;
             self.model.begin_search();
             // Closing edge: do not steal focus onto a field that is no
             // longer rendered.
@@ -59,6 +60,7 @@ impl App {
             // `visible_entries` reads the current folder again.
             self.model.begin_search();
             self.model.search_results.clear();
+            self.model.search_walking = false;
             Task::none()
         }
     }
@@ -69,6 +71,7 @@ impl App {
             root,
             query,
             hits,
+            finished,
         } = message
         else {
             unreachable!("misrouted message in reduce_search_results_ready");
@@ -85,8 +88,26 @@ impl App {
                 self.model.search_query, query,
                 "current search generation must retain its query"
             );
-            self.model.search_results = hits;
+            // The previous walk's hits stay on screen until the current one
+            // replies, so refining a query does not flash an empty view.
+            if self.model.search_results_generation != generation {
+                self.model.search_results_generation = generation;
+                self.model.search_results.clear();
+            }
+            self.model.search_results.extend(hits);
+            if finished {
+                self.model.search_walking = false;
+            }
         }
+        Task::none()
+    }
+
+    pub(crate) fn reduce_clear_search_filters(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::ClearSearchFilters = message else {
+            unreachable!("misrouted message in reduce_clear_search_filters");
+        };
+        self.model.search_filter_type = model::SearchFilterType::Any;
+        self.model.search_filter_date = model::SearchFilterDate::Any;
         Task::none()
     }
 
@@ -426,9 +447,9 @@ impl App {
         if self.model.screen != Screen::Directory || self.modal_owns_keyboard() {
             return Task::none();
         }
-        // Typing in a folder filters it, as a search of this folder: the
-        // first character opens the search with itself as the query, and the
-        // field, focused as it mounts, takes the rest.
+        // Typing in a folder starts a search from it: the first character
+        // opens the search with itself as the query, and the field, focused
+        // as it mounts, takes the rest.
         self.model.search_active = true;
         let mut query = self.model.search_query.clone();
         query.push(ch);

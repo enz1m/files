@@ -677,6 +677,12 @@ mod view_mod;
 mod stale_recursive_search_tests;
 
 #[cfg(test)]
+mod search_scope_tests;
+
+#[cfg(test)]
+mod eject_tests;
+
+#[cfg(test)]
 mod bulk_rename_tests;
 
 #[cfg(test)]

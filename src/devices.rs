@@ -47,6 +47,85 @@ impl RemovableDevice {
     }
 }
 
+// Every volume on the drive holding `device`, `device` included.
+pub(crate) fn drive_volumes(devices: &[RemovableDevice], device: &Path) -> Vec<PathBuf> {
+    let mut volumes = vec![device.to_path_buf()];
+    if let Some(drive) = devices
+        .iter()
+        .find(|d| d.device == device)
+        .map(|d| &d.drive)
+    {
+        volumes.extend(
+            devices
+                .iter()
+                .filter(|d| &d.drive == drive && d.device != device)
+                .map(|d| d.device.clone()),
+        );
+    }
+    volumes
+}
+
+// Drives this window is taking out, by the block devices of their volumes.
+//
+// While an Unmount, Eject or Safely Remove runs, its volumes leaving the
+// inventory are the operation's own result rather than news. After an Eject
+// or Safely Remove, a volume the system still lists unmounted (media that
+// ignored the eject, a drive that cannot power off) is left out of the lists
+// until it is mounted again or disappears.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Removals {
+    pending: HashMap<String, Vec<PathBuf>>,
+    removed: std::collections::HashSet<PathBuf>,
+}
+
+impl Removals {
+    // Records the volumes an operation keyed by `key` is taking out.
+    pub(crate) fn begin(&mut self, key: &str, volumes: Vec<PathBuf>) {
+        self.pending.insert(key.to_owned(), volumes);
+    }
+
+    // Ends the operation keyed by `key`; `removed` when its drive was
+    // ejected or powered off.
+    pub(crate) fn finish(&mut self, key: &str, removed: bool) {
+        if let Some(volumes) = self.pending.remove(key)
+            && removed
+        {
+            self.removed.extend(volumes);
+        }
+    }
+
+    pub(crate) fn is_pending(&self, device: &Path) -> bool {
+        self.pending
+            .values()
+            .any(|volumes| volumes.iter().any(|volume| volume == device))
+    }
+
+    // Whether the lists leave `location` out. Optical drives stay, showing
+    // that no disc is inserted.
+    pub(crate) fn hides(&self, location: &crate::storage::Location) -> bool {
+        location.kind != crate::storage::Kind::Optical
+            && location.mount.is_none()
+            && location
+                .device
+                .as_ref()
+                .is_some_and(|device| self.removed.contains(device))
+    }
+
+    pub(crate) fn hide_removed(&self, locations: &mut Vec<crate::storage::Location>) {
+        locations.retain(|location| !self.hides(location));
+    }
+
+    // Forgets removed volumes that `inventory` shows mounted again or no
+    // longer lists, so a drive plugged back in reappears.
+    pub(crate) fn settle(&mut self, inventory: &[crate::storage::Location]) {
+        self.removed.retain(|device| {
+            inventory.iter().any(|location| {
+                location.device.as_ref() == Some(device) && location.mount.is_none()
+            })
+        });
+    }
+}
+
 // What the user asked a removable device to do.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub(crate) enum DeviceOp {

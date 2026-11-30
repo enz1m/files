@@ -154,6 +154,23 @@ impl App {
             .filter(|other| other.drive == device.drive && other.mount.is_some())
             .map(|other| other.device.clone())
             .collect();
+        let location = self
+            .model
+            .storage_locations
+            .iter()
+            .find(|location| location.device.as_ref() == Some(&device.device));
+        let optical = location.map_or(device.ejectable && !device.can_power_off, |location| {
+            location.kind == crate::storage::Kind::Optical
+        });
+        let label = device.label.clone();
+        match op {
+            DeviceOp::Mount => {}
+            DeviceOp::Unmount => self.model.removals.begin(&id, vec![device.device.clone()]),
+            DeviceOp::Eject | DeviceOp::PowerOff => self.model.removals.begin(
+                &id,
+                crate::devices::drive_volumes(&self.model.removable_devices, &device.device),
+            ),
+        }
         let kind = match op {
             DeviceOp::Mount => ActivityKind::Other("Mount"),
             DeviceOp::Unmount | DeviceOp::Eject | DeviceOp::PowerOff => ActivityKind::Unmount,
@@ -185,6 +202,8 @@ impl App {
             return Task::perform(operation, move |result| Msg::DeviceActionFinished {
                 id: id.clone(),
                 op,
+                label: label.clone(),
+                optical,
                 activity,
                 result,
             });
@@ -193,6 +212,8 @@ impl App {
         Task::perform(task, move |settlement| Msg::DeviceActionFinished {
             id: id.clone(),
             op,
+            label: label.clone(),
+            optical,
             activity,
             result: settlement
                 .into_result()
@@ -204,21 +225,23 @@ impl App {
         let Msg::DeviceActionFinished {
             id,
             op,
+            label,
+            optical,
             activity,
             result,
         } = message
         else {
             unreachable!("misrouted message in reduce_device_action_finished");
         };
-        let label = self
-            .model
-            .removable_devices
-            .iter()
-            .find(|d| d.id == id)
-            .map_or_else(
-                || crate::i18n::tr("the device").to_owned(),
-                |d| d.label.clone(),
-            );
+        // A drive taken out leaves the lists even if the system still
+        // reports its volumes.
+        let removed = result.is_ok() && matches!(op, DeviceOp::Eject | DeviceOp::PowerOff);
+        self.model.removals.finish(&id, removed);
+        if removed {
+            self.model
+                .removals
+                .hide_removed(&mut self.model.storage_locations);
+        }
         let (outcome, detail) = match &result {
             Ok(mounted_at) => (
                 TerminalOutcome::Completed,
@@ -233,10 +256,10 @@ impl App {
                     (DeviceOp::Unmount, _) => {
                         crate::i18n::format("files-unmounted-label-54c76ccf", &[("label", (label))])
                     }
-                    (DeviceOp::Eject, _) => {
+                    (DeviceOp::Eject, _) if optical => {
                         crate::i18n::format("files-ejected-label-c8574644", &[("label", (label))])
                     }
-                    (DeviceOp::PowerOff, _) => crate::i18n::format(
+                    (DeviceOp::Eject | DeviceOp::PowerOff, _) => crate::i18n::format(
                         "files-label-can-be-removed-safely-38536d65",
                         &[("label", (label))],
                     ),
@@ -264,7 +287,12 @@ impl App {
             outcome,
             detail.clone(),
         );
-        self.post_outcome(detail, outcome);
+        if removed && !optical {
+            // Whether it is safe to unplug is the news, not a log line.
+            self.post_status(detail, ToastTone::Success);
+        } else {
+            self.post_outcome(detail, outcome);
+        }
         if let Err(DeviceError::InUse(message)) = result {
             self.offer_forced_removal(&id, op, message);
         }
@@ -279,8 +307,13 @@ impl App {
             unreachable!("storage inventory message")
         };
         match result {
-            Ok(crate::storage::Inventory { locations, cloud }) => {
+            Ok(crate::storage::Inventory {
+                mut locations,
+                cloud,
+            }) => {
                 self.model.cloud_providers = cloud;
+                self.model.removals.settle(&locations);
+                self.model.removals.hide_removed(&mut locations);
                 if self.model.storage_ready
                     && self.model.storage_locations == locations
                     && self.model.storage_error.is_none()
@@ -316,7 +349,16 @@ impl App {
                                 .as_ref()
                                 .map_or(0, |root| root.components().count())
                         })
-                        .map(|location| location.name.clone())
+                        .map(|location| {
+                            // Unmounting or taking out a drive here reports
+                            // its own outcome.
+                            let expected = self.model.storage_busy.contains(&location.id)
+                                || location
+                                    .device
+                                    .as_ref()
+                                    .is_some_and(|device| self.model.removals.is_pending(device));
+                            (location.name.clone(), expected)
+                        })
                 } else {
                     None
                 };
@@ -334,14 +376,16 @@ impl App {
                 self.model.storage_locations = locations;
                 self.follow_cloud_sign_in();
                 let refresh = Task::perform(load_drives(), Msg::DrivesLoaded);
-                if let Some(name) = departed {
-                    self.post_status(
-                        crate::i18n::format(
-                            "files-name-is-no-longer-available-f4d93a33",
-                            &[("name", (name))],
-                        ),
-                        ToastTone::Info,
-                    );
+                if let Some((name, expected)) = departed {
+                    if !expected {
+                        self.post_status(
+                            crate::i18n::format(
+                                "files-name-is-no-longer-available-f4d93a33",
+                                &[("name", (name))],
+                            ),
+                            ToastTone::Info,
+                        );
+                    }
                     let navigate = self.nav_navigate_to(Msg::NavigateTo(self.model.home.clone()));
                     Task::batch([refresh, navigate])
                 } else if mounted_here {

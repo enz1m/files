@@ -3,7 +3,9 @@
 use enzui_core::decode_limits::DecodeLimits;
 use std::{io::Read, path::Path, sync::Mutex};
 
-const MAX_BYTES: u64 = 64 * 1024 * 1024;
+pub(crate) const MAX_BYTES: u64 = 64 * 1024 * 1024;
+// The width preview pages are rasterised at.
+const PREVIEW_WIDTH: u32 = 1000;
 static POPPLER: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, PartialEq)]
@@ -14,6 +16,12 @@ pub(crate) struct Page {
 }
 
 pub(crate) fn render(path: &Path, index: u32) -> Result<Page, String> {
+    render_at_width(path, index, PREVIEW_WIDTH)
+}
+
+// Renders page `index` no wider than `width`; thumbnails use this too, since
+// Poppler ships with the app and Pdfium does not.
+pub(crate) fn render_at_width(path: &Path, index: u32, width: u32) -> Result<Page, String> {
     let file = crate::services::open_regular_file(path).map_err(|e| e.to_string())?;
     let meta = file.metadata().map_err(|e| e.to_string())?;
     if meta.len() > MAX_BYTES {
@@ -46,7 +54,7 @@ pub(crate) fn render(path: &Path, index: u32) -> Result<Page, String> {
         return Err(crate::i18n::tr("Invalid PDF page dimensions").into());
     }
     let target = enzui_services::document_preview::plan_raster_target(
-        1000,
+        width,
         (w * 1024.0).round().max(1.0) as u64,
         (h * 1024.0).round().max(1.0) as u64,
         &DecodeLimits::DEFAULT,

@@ -301,12 +301,14 @@ impl SearchFilterDate {
 //
 // `Folder` filters the loaded entries without I/O. `Everywhere` walks the subtree
 // rooted at `cwd` off the reducer and draws hits from [`Model::search_results`].
+// Every search starts as `Everywhere`, as in other file managers; the scope is
+// never persisted, so no stored preference carries the old folder default.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 pub(crate) enum SearchScope {
     // Filter the current folder's loaded entries only.
-    #[default]
     Folder,
     // Recursive walk of the subtree rooted at `cwd`.
+    #[default]
     Everywhere,
 }
 
@@ -505,11 +507,16 @@ pub(crate) struct Model {
     // Whether the query targets the current folder or its subtree; meaningful only
     // while `search_active`.
     pub(crate) search_scope: SearchScope,
-    // Subtree search hits remain empty until the current walk finishes.
+    // Subtree search hits, filled batch by batch as the current walk replies.
     pub(crate) search_results: Vec<FileEntry>,
+    // The generation `search_results` came from; the first batch of a newer
+    // walk replaces them.
+    pub(crate) search_results_generation: u64,
     // Monotonic identity of the latest recursive search request or
     // invalidation. Replies apply only while their generation is current.
     pub(crate) search_generation: u64,
+    // A recursive walk for the current query is still running.
+    pub(crate) search_walking: bool,
 
     // The search Filters type facet, applied only while `search_active`.
     pub(crate) search_filter_type: SearchFilterType,
@@ -587,6 +594,8 @@ pub(crate) struct Model {
 
     // Removable filesystems for the Computer view.
     pub(crate) removable_devices: Vec<crate::devices::RemovableDevice>,
+    // Drives being taken out or already taken out this session.
+    pub(crate) removals: crate::devices::Removals,
     // Phones and cameras that share files over MTP.
     pub(crate) phones: Vec<crate::devices::phones::Phone>,
     // An Eject or Safely Remove awaiting confirmation, by device id.

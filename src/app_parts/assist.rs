@@ -66,23 +66,23 @@ impl App {
         let query = self.model.search_query.clone();
         if query.is_empty() {
             self.model.search_results.clear();
+            self.model.search_walking = false;
             return Task::none();
         }
+        self.model.search_walking = true;
         let root = self.model.cwd.clone();
         let stamp_root = root.clone();
         let stamp_query = query.clone();
         // Typing settles before a walk starts, so a word is one walk, not one
         // per letter.
-        let (task, handle) = Task::perform(
-            async move {
-                crate::shell_work::delay(SEARCH_SETTLE).await;
-                recursive_search(root, query).await
-            },
-            move |hits| Msg::SearchResultsReady {
+        let (task, handle) = Task::run(
+            recursive_search(root, query, self.model.show_hidden, SEARCH_SETTLE),
+            move |batch| Msg::SearchResultsReady {
                 generation,
                 root: stamp_root.clone(),
-                query: stamp_query,
-                hits,
+                query: stamp_query.clone(),
+                finished: batch.is_none(),
+                hits: batch.unwrap_or_default(),
             },
         )
         .abortable();

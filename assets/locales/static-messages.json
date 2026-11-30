@@ -396,6 +396,10 @@
     "files-cleanup-worker-state-is-unknown-after-1cd74680"
   ],
   [
+    "Clear filters",
+    "files-clear-filters"
+  ],
+  [
     "Click to mount and open",
     "files-click-to-mount-and-open-c01652b2"
   ],
@@ -1620,10 +1624,6 @@
     "files-no-file-chooser-on-this-system-ec4e5806"
   ],
   [
-    "No matches",
-    "files-no-matches-17fb6b74"
-  ],
-  [
     "No media inserted",
     "files-no-media-inserted-8e2444ac"
   ],
@@ -1762,6 +1762,10 @@
   [
     "Only the name Files shows changes, not the server.",
     "files-only-the-name-files-shows-changes-not-baa10ecd"
+  ],
+  [
+    "Only this folder was searched.",
+    "files-only-this-folder-was-searched"
   ],
   [
     "Open",
@@ -2306,6 +2310,10 @@
   [
     "Searching for shares…",
     "files-searching-for-shares-b4415066"
+  ],
+  [
+    "Searching…",
+    "files-searching"
   ],
   [
     "Seeding",

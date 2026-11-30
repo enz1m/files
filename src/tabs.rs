@@ -53,7 +53,7 @@ impl TabSnapshot {
             load_error: None,
             search_active: false,
             search_query: String::new(),
-            search_scope: SearchScope::Folder,
+            search_scope: SearchScope::default(),
             search_results: Vec::new(),
             search_filter_type: SearchFilterType::Any,
             search_filter_date: SearchFilterDate::Any,
@@ -141,6 +141,7 @@ impl Model {
         self.path_edit_active = false;
         // Bumping the generation drops the left tab's late search results.
         self.search_generation = self.search_generation.wrapping_add(1);
+        self.search_walking = false;
         self.refresh_path_display();
         self.apply_resolved_folder_sort();
         self.refresh_visible_provider();

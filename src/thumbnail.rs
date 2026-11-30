@@ -17,9 +17,10 @@ use crate::private_data::ThumbnailNestedRoots;
 
 // Maximum encoded image bytes accepted before the static decoder runs.
 pub(crate) const MAX_SOURCE_BYTES: u64 = 16 * 1024 * 1024;
-// Encoded-size ceiling for PDFs, whose parsing can scale with the document.
-// Videos have none: preroll deadlines and decoded-pixel limits bound them.
-pub(crate) const MAX_PDF_SOURCE_BYTES: u64 = 256 * 1024 * 1024;
+// Encoded-size ceiling for PDFs, the preview's: Poppler parses the whole
+// document in memory. Videos have none: preroll deadlines and decoded-pixel
+// limits bound them.
+pub(crate) const MAX_PDF_SOURCE_BYTES: u64 = crate::preview_pdf::MAX_BYTES;
 // Memory budget for decoded previews, about four hundred 128-pixel previews;
 // evicted ones reload from the disk cache.
 pub(crate) const PREVIEW_CACHE_BYTES: usize = 24 * 1024 * 1024;
@@ -32,7 +33,7 @@ pub(crate) const NORMAL_SIZE: u32 = 128;
 pub(crate) const MAX_CONCURRENT_DECODES: usize = 3;
 // Failure-cache generation; bump when eligibility or decoder support changes so
 // old failure markers cannot suppress a newly supported format.
-pub(crate) const FAILURE_CACHE_NAMESPACE: &str = "files-app-3";
+pub(crate) const FAILURE_CACHE_NAMESPACE: &str = "files-app-4";
 
 const MAX_CACHE_BYTES: u64 = DecodeLimits::DEFAULT.max_encoded_bytes;
 
@@ -396,10 +397,12 @@ fn decode_image_bytes(bytes: &[u8]) -> Result<Handle, String> {
 
 fn decode_source(path: &Path, mime: &str) -> Result<Handle, String> {
     let mut limits = DecodeLimits::DEFAULT;
-    let rendered = if mime == "application/pdf" {
-        limits.max_encoded_bytes = MAX_PDF_SOURCE_BYTES;
-        enzui_services::document_preview::render_pdf_page(path, 0, &limits)
-    } else if mime.starts_with("video/") {
+    if mime == "application/pdf" {
+        // Twice the thumbnail size, so the downscale stays sharp.
+        return crate::preview_pdf::render_at_width(path, 0, NORMAL_SIZE * 2)
+            .map(|page| page.image);
+    }
+    let rendered = if mime.starts_with("video/") {
         // Encoded film size does not predict preroll memory; the deadline and
         // decoded-pixel limits bound it.
         limits.max_encoded_bytes = u64::MAX;

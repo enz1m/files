@@ -218,6 +218,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::SearchChanged(..) => "SearchChanged",
             Self::SetSearchScope(..) => "SetSearchScope",
             Self::SearchResultsReady { .. } => "SearchResultsReady",
+            Self::ClearSearchFilters => "ClearSearchFilters",
             Self::ToggleFilters => "ToggleFilters",
             Self::SearchFiltersOpenChanged(..) => "SearchFiltersOpenChanged",
             Self::SetFilterType(..) => "SetFilterType",

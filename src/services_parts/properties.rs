@@ -167,58 +167,105 @@ pub(crate) fn recursive_folder_size(path: &Path) -> (u64, usize) {
     )
 }
 
-// Collects every entry under `root` whose name contains `needle`,
-// case-insensitively; the `SearchScope::Everywhere` walk.
+// The most hits one recursive search reports; the walk stops there.
+pub(crate) const MAX_SEARCH_HITS: usize = 5000;
+// Hits are handed over in batches of this size, or sooner once
+// `SEARCH_BATCH_INTERVAL` has passed, so the first matches show while the
+// walk continues.
+const SEARCH_BATCH: usize = 64;
+const SEARCH_BATCH_INTERVAL: std::time::Duration = std::time::Duration::from_millis(120);
+
+// The mount a path is on, without following a final symlink or triggering an
+// automount. `None` on kernels without `STATX_MNT_ID`.
+fn mount_id(path: &Path) -> Option<u64> {
+    use rustix::fs::{AtFlags, StatxFlags};
+    let stat = rustix::fs::statx(
+        rustix::fs::CWD,
+        path,
+        AtFlags::SYMLINK_NOFOLLOW | AtFlags::NO_AUTOMOUNT,
+        StatxFlags::MNT_ID,
+    )
+    .ok()?;
+    (StatxFlags::from_bits_retain(stat.stx_mask) & StatxFlags::MNT_ID == StatxFlags::MNT_ID)
+        .then_some(stat.stx_mnt_id)
+}
+
+// Walks the subtree under `root` breadth-first, handing every entry whose name
+// contains `needle` (case-insensitively) to `emit` in batches; the
+// `SearchScope::Everywhere` walk. Returns how many hits it reported.
 //
-// Does not follow symlinks and stays on `root`'s filesystem: a mount below it
-// (`/proc` under `/`, a network share under `$HOME`) is matched by name but
-// not entered. Must run off the reducer; returns early once `cancelled` turns
-// true. An empty `needle` returns nothing, and `MAX_HITS` bounds the result.
+// Symlinks are matched by name but never followed, so link cycles cannot
+// loop. The walk stays on `root`'s mount: a filesystem mounted below it
+// (`/proc` under `/`, a share or a USB drive under `$HOME`) is matched by name
+// but not entered, while Btrfs subvolumes of the same mount are. Hidden
+// entries are skipped, and hidden folders not entered, unless
+// `include_hidden`. Stops after [`MAX_SEARCH_HITS`], once `cancelled` turns
+// true, or when `emit` returns false. An empty `needle` reports nothing. Must
+// run off the reducer.
 pub(crate) fn recursive_search(
     root: &Path,
     needle: &str,
+    include_hidden: bool,
     cancelled: &dyn Fn() -> bool,
-) -> Vec<FileEntry> {
+    emit: &mut dyn FnMut(Vec<FileEntry>) -> bool,
+) -> usize {
     use std::os::unix::fs::MetadataExt;
-    const MAX_HITS: usize = 5000;
     let needle = needle.to_lowercase();
-    let mut hits: Vec<FileEntry> = Vec::new();
     if needle.is_empty() {
-        return hits;
+        return 0;
     }
+    let root_mount = mount_id(root);
     let root_device = root.metadata().map(|metadata| metadata.dev()).ok();
-    let mut stack: Vec<PathBuf> = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        if hits.len() >= MAX_HITS || cancelled() {
-            break;
+    let same_mount = |path: &Path, md: &std::fs::Metadata| match root_mount {
+        Some(root_mount) => mount_id(path) == Some(root_mount),
+        None => root_device.is_none_or(|device| md.dev() == device),
+    };
+    let mut reported = 0;
+    let mut batch: Vec<FileEntry> = Vec::new();
+    let mut last_emit = std::time::Instant::now();
+    let mut queue = std::collections::VecDeque::from([root.to_path_buf()]);
+    'walk: while let Some(dir) = queue.pop_front() {
+        if cancelled() {
+            return reported;
         }
         let Ok(rd) = std::fs::read_dir(&dir) else {
             continue;
         };
         for dent in rd.flatten() {
+            let name = dent.file_name().to_string_lossy().into_owned();
+            if !include_hidden && name.starts_with('.') {
+                continue;
+            }
             let path = dent.path();
-            // Never follow links, so cycles cannot loop.
             let Ok(md) = path.symlink_metadata() else {
                 continue;
             };
-            if md.file_type().is_dir() && root_device.is_none_or(|device| md.dev() == device) {
-                stack.push(path.clone());
+            if md.file_type().is_dir() && same_mount(&path, &md) {
+                queue.push_back(path.clone());
             }
-            let name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
             if name.to_lowercase().contains(&needle)
                 && let Ok(entry) = entry_from_path(path)
             {
-                hits.push(entry);
-                if hits.len() >= MAX_HITS {
-                    break;
+                batch.push(entry);
+                reported += 1;
+                if reported >= MAX_SEARCH_HITS {
+                    break 'walk;
                 }
+            }
+            if !batch.is_empty()
+                && (batch.len() >= SEARCH_BATCH || last_emit.elapsed() >= SEARCH_BATCH_INTERVAL)
+            {
+                if !emit(std::mem::take(&mut batch)) {
+                    return reported;
+                }
+                last_emit = std::time::Instant::now();
             }
         }
     }
-    hits
+    if !batch.is_empty() && !cancelled() {
+        emit(batch);
+    }
+    reported
 }
 
 #[allow(unsafe_code, reason = "libc getpwuid_r FFI")]

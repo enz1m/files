@@ -603,14 +603,45 @@ pub(crate) fn recursive_size(
     crate::shell_work::run(move || services::recursive_folder_size(&path))
 }
 
-// Walks a subtree off the render thread for `SearchScope::Everywhere`.
+// Walks a subtree on the background pool for `SearchScope::Everywhere` after
+// `settle`, streaming batches of hits and then `None` once the walk ends.
+// Dropping the stream (an aborted task, a superseded search) cancels the walk.
 pub(crate) fn recursive_search(
     root: PathBuf,
     needle: String,
-) -> impl std::future::Future<Output = Vec<model::FileEntry>> + Send + 'static {
-    crate::shell_work::run_cancellable(crate::shell_work::Pool::Background, move |cancelled| {
-        services::recursive_search(&root, &needle, cancelled)
-    })
+    include_hidden: bool,
+    settle: std::time::Duration,
+) -> impl iced::futures::Stream<Item = Option<Vec<model::FileEntry>>> + Send + 'static {
+    use iced::futures::{SinkExt, StreamExt};
+    iced::stream::channel(
+        2,
+        move |mut output: iced::futures::channel::mpsc::Sender<Option<Vec<model::FileEntry>>>| async move {
+            crate::shell_work::delay(settle).await;
+            let (hits, mut received) = iced::futures::channel::mpsc::unbounded();
+            let walk = crate::shell_work::run_cancellable(
+                crate::shell_work::Pool::Background,
+                move |cancelled| {
+                    services::recursive_search(
+                        &root,
+                        &needle,
+                        include_hidden,
+                        cancelled,
+                        &mut |batch| hits.unbounded_send(batch).is_ok(),
+                    )
+                },
+            );
+            let mut forwarded = output.clone();
+            let forward = async move {
+                while let Some(batch) = received.next().await {
+                    if forwarded.send(Some(batch)).await.is_err() {
+                        break;
+                    }
+                }
+            };
+            iced::futures::future::join(walk, forward).await;
+            let _ = output.send(None).await;
+        },
+    )
 }
 
 // Applies a bulk-rename batch off the render thread.

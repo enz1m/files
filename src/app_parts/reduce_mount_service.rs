@@ -705,6 +705,14 @@ impl App {
                 let power_off = self
                     .storage_service(&id)
                     .is_some_and(|service| service.can_power_off);
+                if let Some(device) = self
+                    .storage_location(&id)
+                    .and_then(|location| location.device.clone())
+                {
+                    let volumes =
+                        crate::devices::drive_volumes(&self.model.removable_devices, &device);
+                    self.model.removals.begin(&id, volumes);
+                }
                 self.model.storage_busy.insert(id.clone());
                 self.location_update(id, action, service::remove_drive(target, power_off))
             }
@@ -786,6 +794,13 @@ impl App {
         result: Result<(), ServiceError>,
     ) {
         self.model.storage_busy.remove(id);
+        let removed = action == LocationAction::SafelyRemove && result.is_ok();
+        self.model.removals.finish(id, removed);
+        if removed {
+            self.model
+                .removals
+                .hide_removed(&mut self.model.storage_locations);
+        }
         match result {
             Ok(()) => {
                 let key = match action {
