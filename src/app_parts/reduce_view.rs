@@ -157,6 +157,10 @@ impl App {
         }
         self.model.view_mode = mode;
         self.model.default_view_mode = mode;
+        if mode == model::ViewMode::Grid {
+            // The update schedules thumbnails before the grid's first layout.
+            self.zoom_geometry();
+        }
         self.persist_view_settings()
     }
 

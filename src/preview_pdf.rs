@@ -132,6 +132,28 @@ mod tests {
     }
 
     #[test]
+    fn switching_from_list_to_grid_loads_the_pdf_thumbnail() {
+        use crate::model::{ThumbnailState, ViewMode};
+
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("notes.pdf");
+        two_pages(&path);
+        let (mut app, _) = crate::App::new_with_start_directory(
+            crate::PersistenceRoots::disarmed(),
+            false,
+            Some(temp.path().to_path_buf()),
+        );
+        app.model.set_entries(crate::services::read_directory(temp.path()).unwrap());
+        assert_eq!(app.model.view_mode, ViewMode::List);
+
+        crate::file_clipboard_tests::dispatch(&mut app, crate::Msg::SetViewMode(ViewMode::Grid));
+        assert!(matches!(
+            app.model.thumbnails.get(&path),
+            Some(ThumbnailState::Ready { .. })
+        ));
+    }
+
+    #[test]
     fn pdf_renders_distinct_pages_and_rejects_invalid_or_oversized_sources() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("notes.pdf");
