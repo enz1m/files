@@ -677,6 +677,8 @@ mod reduce_tail;
 mod reduce_trash;
 #[path = "app_parts/reduce_view.rs"]
 mod reduce_view;
+#[path = "app_parts/phone.rs"]
+mod phone_reduce;
 #[path = "app_parts/shell_helpers.rs"]
 mod shell_helpers;
 #[path = "app_parts/tasks.rs"]

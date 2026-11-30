@@ -7,6 +7,7 @@ pub(crate) mod grid;
 pub(crate) mod journal_prompt;
 pub(crate) mod list;
 pub(crate) mod network;
+pub(crate) mod phone;
 pub(crate) mod preview;
 pub(crate) mod project_strip;
 pub(crate) mod shell;

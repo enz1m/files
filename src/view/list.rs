@@ -590,21 +590,7 @@ fn entry_row<'a>(
     // Decorative: the row surface already announces the name. The reserved icon
     // slot keeps every name at one x-origin, and long names elide.
     let name: Element<'a, Msg> = if compact {
-        let detail = if matches!(entry.kind, crate::model::EntryKind::Dir) {
-            services::format_modified(entry)
-        } else {
-            format!("{} · {}", services::format_modified(entry), services::format_size(entry))
-        };
-        iced::widget::column![
-            iced::widget::text(entry.name.clone())
-                .size(TextSize::Body.px() + 1.0)
-                .color(palette.text)
-                .wrapping(iced::widget::text::Wrapping::None),
-            iced::widget::text(detail).size(TextSize::Caption.px()).color(palette.text_muted),
-        ]
-        .spacing(2)
-        .width(Length::Fill)
-        .into()
+        super::phone::list_row_name(entry, palette)
     } else {
         enz_icon_label("", entry.name.clone())
             .display(IconLabelDisplay::TitleOnly)

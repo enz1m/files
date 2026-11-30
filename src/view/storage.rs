@@ -268,42 +268,8 @@ pub(crate) fn device_row<'a>(
             }
         }
     };
-    // Phone: the fixed usage and actions columns left the name no width at all; the bar goes
-    // under the name instead, and the actions take only their own width
     if enzui_widgets::phone::is_phone() {
-        let body = iced::widget::row![
-            leading,
-            column![text, usage].spacing(sp.xs()).width(Length::Fill),
-            actions.mirrored(crate::i18n::rtl()),
-        ]
-        .mirrored(crate::i18n::rtl())
-        .spacing(sp.md())
-        .align_y(iced::Alignment::Center)
-        .width(Length::Fill);
-        let content = container(body).padding(iced::Padding::from([sp.sm(), sp.md()])).width(Length::Fill);
-        let id = enzui_core::identity::derive_id("files-device-row", &row.key);
-        let label = crate::i18n::format("files-open-de7585f8", &[("arg0", row.name.clone())]);
-        let selected = model.device_row_selected.as_deref() == Some(row.key.as_str());
-        let mut surface = match row.open {
-            Some(open) => {
-                let enter = open.clone();
-                enz_list_row_surface(content, Msg::DeviceRowPressed { key: row.key.clone(), open: Box::new(open) })
-                    .on_enter(move || enter.clone())
-                    .selectable(true)
-                    .selected(selected)
-            }
-            None => enzui_widgets::list_row_surface::enz_list_row_surface_lazy(content),
-        };
-        if let Some(menu) = row.menu {
-            surface = surface.on_context(move |at| Msg::OpenLocationContextMenu(menu.clone(), at));
-        }
-        return surface
-            .id(id)
-            .label(label)
-            .content_height(true)
-            .content_padding(0.0)
-            .width(Length::Fill)
-            .into();
+        return super::phone::device_row(model, theme, leading, text, usage, actions, row.key, row.name, row.open, row.menu);
     }
     let body = iced::widget::row![
         leading,

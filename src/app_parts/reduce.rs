@@ -287,46 +287,7 @@ impl App {
                 crate::phone_places::set_open(true);
                 Task::none()
             }
-            Msg::PhoneBack => {
-                // the top thing first, as Escape would: a menu, a delete confirmation, a dialog, a
-                // rename in progress; then the previous folder
-                if self.picker.fallback_is_open() {
-                    self.update(Msg::PickerFallback(enzui_widgets::file_chooser::FallbackEvent::Cancel))
-                } else if self.model.context_menu.is_some() {
-                    self.model.context_menu = None;
-                    Task::none()
-                } else if self.model.settings_menu.is_some() {
-                    self.update(Msg::CloseSettingsMenus)
-                } else if self.model.filters_open {
-                    self.update(Msg::SearchFiltersOpenChanged(false))
-                } else if self.model.pending_permanent_delete.is_some() {
-                    self.update(Msg::CancelPermanentDelete)
-                } else if self.dialogs.is_empty()
-                    && matches!(self.active_generic_dialog(), Some(ActiveGenericDialog::ViewSettings))
-                    && self.model.settings_page_open
-                {
-                    // a View Settings page goes back to the page list first
-                    self.update(Msg::SettingsStackedBack)
-                } else if !self.dialogs.is_empty() || self.active_generic_dialog().is_some() {
-                    self.update(Msg::DialogEvent(ModalHostEvent::Dismissed(
-                        enzui_core::modal::DismissCause::Escape,
-                    )))
-                } else if self.model.inline_rename.is_some() {
-                    self.update(Msg::CancelInlineRename)
-                } else if self.model.toolbar_overflow_open {
-                    self.update(Msg::CloseToolbarOverflow)
-                } else if crate::phone_places::open() {
-                    crate::phone_places::set_open(false);
-                    Task::none()
-                } else if self.model.search_active {
-                    // a search ends before the folder history is walked
-                    self.update(Msg::ToggleSearch)
-                } else if self.model.details_open {
-                    self.update(Msg::ToggleDetails)
-                } else {
-                    self.update(Msg::GoBack)
-                }
-            }
+            Msg::PhoneBack => self.phone_back(),
             Msg::GoForward => self.nav_go_forward(message),
             Msg::GoUp => self.nav_go_up(message),
             Msg::OpenEntry(..) => self.nav_open_entry(message),
