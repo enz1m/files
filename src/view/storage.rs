@@ -189,7 +189,10 @@ pub(crate) fn device_row<'a>(
             .tooltip(tip)
             .into_element()
     };
-    let empty = || -> Element<'a, Msg> { iced::widget::Space::new().width(slot).into() };
+    // (a phone has one column of rows to line up and no width to spare: an empty slot takes none;
+    // one would cut the drive's name and size short)
+    let empty_width = if enzui_widgets::phone::is_phone() { 0.0 } else { slot };
+    let empty = || -> Element<'a, Msg> { iced::widget::Space::new().width(empty_width).into() };
     let mut actions = iced::widget::row![]
         .spacing(gap)
         .align_y(iced::Alignment::Center);
