@@ -1397,7 +1397,7 @@ dependencies = [
 
 [[package]]
 name = "files-app"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "cairo-rs",
  "dirs",

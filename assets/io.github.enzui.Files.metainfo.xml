@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.9" date="2026-12-01">
+      <description><p>Update the text rendering and graphics stack for faster font fallback and graphics stability fixes.</p></description>
+    </release>
     <release version="0.1.8" date="2026-11-30">
       <description><p>Search subfolders by default, show PDF thumbnails, and clarify safe removal.</p></description>
     </release>
