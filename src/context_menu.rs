@@ -230,6 +230,7 @@ pub(crate) fn message_for(row: RowKind, path: &Path, kind: EntryKind) -> Msg {
         RowKind::Copy => Msg::CopySelection,
         // The right-clicked path, not the selection.
         RowKind::CopyPath => Msg::CopyRowPath(path.to_path_buf()),
+        RowKind::CopyImageText => Msg::CopyImageText(path.to_path_buf()),
         RowKind::CopyTo => Msg::BeginCopySelectionToFolder,
         RowKind::MoveTo => Msg::BeginMoveSelectionToFolder,
         RowKind::Duplicate => Msg::DuplicateSelection,

@@ -22,6 +22,7 @@ pub(crate) enum RowKind {
     // Copy the row's absolute path to the system text clipboard, unlike
     // [`Self::Copy`], which fills the file-operation paste buffer.
     CopyPath,
+    CopyImageText,
     // Choose a folder, then copy the selection into it.
     CopyTo,
     // Choose a folder, then move the selection into it.
@@ -89,7 +90,7 @@ impl RowKind {
     // cursor. Pin and Unpin are excluded: only one applies, so [`menu_model`]
     // inserts it in the Navigate group. Groups must stay monotonic for the
     // separator renderer.
-    pub(crate) const ALL: [RowKind; 24] = [
+    pub(crate) const ALL: [RowKind; 25] = [
         RowKind::Open,
         RowKind::OpenWith,
         RowKind::OpenPreview,
@@ -99,6 +100,7 @@ impl RowKind {
         RowKind::Cut,
         RowKind::Copy,
         RowKind::CopyPath,
+        RowKind::CopyImageText,
         RowKind::CopyTo,
         RowKind::MoveTo,
         RowKind::Duplicate,
@@ -136,6 +138,7 @@ impl RowKind {
             RowKind::Cut
             | RowKind::Copy
             | RowKind::CopyPath
+            | RowKind::CopyImageText
             | RowKind::CopyTo
             | RowKind::MoveTo
             | RowKind::Duplicate
@@ -167,6 +170,7 @@ impl RowKind {
             RowKind::Copy => "copy",
             // Distinct from `copy`, so the path copy is told apart from the file copy.
             RowKind::CopyPath => "clipboard-copy",
+            RowKind::CopyImageText => "scan-text",
             RowKind::CopyTo => "folder-input",
             RowKind::MoveTo => "folder-output",
             RowKind::Duplicate => "copy-plus",
@@ -200,6 +204,7 @@ impl RowKind {
             RowKind::Cut => crate::i18n::tr("Cut"),
             RowKind::Copy => crate::i18n::tr("Copy"),
             RowKind::CopyPath => crate::i18n::tr("Copy Path"),
+            RowKind::CopyImageText => crate::i18n::tr("Copy text from image"),
             RowKind::CopyTo => crate::i18n::tr("Copy to\u{2026}"),
             RowKind::MoveTo => crate::i18n::tr("Move to\u{2026}"),
             RowKind::Duplicate => crate::i18n::tr("Duplicate"),
@@ -291,6 +296,14 @@ impl RowKind {
             RowKind::UnpinFromSidebar => is_dir && !crate::services::is_virtual(path),
             // Always meaningful: the right-clicked path is a concrete entry.
             RowKind::CopyPath => true,
+            RowKind::CopyImageText => {
+                !is_dir
+                    && !crate::services::is_virtual(path)
+                    && matches!(
+                        preview_mime_of(model, path),
+                        "image/png" | "image/jpeg" | "image/webp"
+                    )
+            }
             RowKind::Open | RowKind::Cut | RowKind::Copy | RowKind::Properties => true,
         }
     }

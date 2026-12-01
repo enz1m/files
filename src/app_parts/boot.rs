@@ -621,6 +621,7 @@ impl App {
             verify_after_listing: false,
             listings_in_flight: std::collections::HashMap::new(),
             search_walk: None,
+            image_text: Default::default(),
             dir_watch_vanished: false,
         };
         app.publish_downloads();

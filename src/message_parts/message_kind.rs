@@ -172,6 +172,8 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::BeginMoveSelectionToFolder => "BeginMoveSelectionToFolder",
             Self::BeginCopySelectionToFolder => "BeginCopySelectionToFolder",
             Self::CopyRowPath(..) => "CopyRowPath",
+            Self::CopyImageText(..) => "CopyImageText",
+            Self::ImageTextReady(..) => "ImageTextReady",
             Self::BeginPaste { .. } => "BeginPaste",
             Self::PastePlanned { .. } => "PastePlanned",
             Self::PasteProgress(..) => "PasteProgress",

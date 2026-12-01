@@ -1,5 +1,6 @@
 // The single message enum driving the elm loop.
 
+use crate::image_text::ImageTextError;
 use std::path::PathBuf;
 
 use enzui_core::drag::{DropRequest, ItemDropRequest, ItemId};
@@ -485,6 +486,8 @@ pub(crate) enum Msg {
     // Copy the row's absolute path as text. Unlike [`Self::CopySelection`]
     // it leaves the file clipboard alone.
     CopyRowPath(PathBuf),
+    CopyImageText(PathBuf),
+    ImageTextReady(u64, Result<String, ImageTextError>),
 
     // Paste `sources` into `dest_dir`; planning runs on a worker and arrives
     // as `PastePlanned`.

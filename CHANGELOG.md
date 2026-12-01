@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Copy recognized text from PNG, JPEG and WebP files through the image context menu.
+
 ## 0.1.6 — 2026-11-30
 
 - Translate the app into the supported desktop languages.

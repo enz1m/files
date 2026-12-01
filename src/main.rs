@@ -12,6 +12,7 @@ mod bulk_rename;
 mod center;
 mod conflict;
 mod context_menu;
+mod image_text;
 
 mod desktop_launch;
 mod desktop_storage;
@@ -586,6 +587,7 @@ struct App {
     listings_in_flight: std::collections::HashMap<PathBuf, u64>,
     // The running Everywhere search walk, aborted when a newer query starts.
     search_walk: Option<iced::task::Handle>,
+    image_text: image_text::State,
     dir_watch_vanished: bool,
     // Bumped by every event that starts or invalidates a scan, so older replies
     // are dropped.

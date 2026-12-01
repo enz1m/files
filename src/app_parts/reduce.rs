@@ -484,6 +484,8 @@ impl App {
             Msg::DismissPathEdit => self.reduce_dismiss_path_edit(message),
             Msg::CopyCwdPath => self.reduce_copy_cwd_path(message),
             Msg::CopyRowPath(..) => self.reduce_copy_row_path(message),
+            Msg::CopyImageText(path) => self.copy_image_text(path),
+            Msg::ImageTextReady(generation, result) => self.image_text_ready(generation, result),
 
             Msg::RowClickPrimary { .. } => self.reduce_row_click_primary(message),
             Msg::SelectOnly(..) => self.reduce_select_only(message),
