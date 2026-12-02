@@ -52,6 +52,7 @@ pub(crate) enum Context {
 }
 
 struct Pending {
+    owner: u64,
     generation: u64,
     context: Context,
     _abort: iced::task::Handle,
@@ -93,6 +94,7 @@ impl Runtime {
 
     pub(crate) fn offer(
         &mut self,
+        owner: u64,
         paths: Vec<PathBuf>,
         intent: FileIntent,
     ) -> Result<Task<Receipt>, &'static str> {
@@ -105,6 +107,7 @@ impl Runtime {
         })
         .abortable();
         self.pending = Some(Pending {
+            owner,
             generation,
             context: Context::Offer,
             _abort: abort.abort_on_drop(),
@@ -114,6 +117,7 @@ impl Runtime {
 
     pub(crate) fn paste(
         &mut self,
+        owner: u64,
         folder: PathBuf,
         load_generation: u64,
         as_link: bool,
@@ -125,6 +129,7 @@ impl Runtime {
         })
         .abortable();
         self.pending = Some(Pending {
+            owner,
             generation,
             context: Context::Paste {
                 folder,
@@ -151,8 +156,16 @@ impl Runtime {
         Some((pending.context, receipt.response))
     }
 
-    pub(crate) fn cancel(&mut self) {
-        self.pending.take();
+    pub(crate) fn cancel_for(&mut self, owner: u64) -> bool {
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.owner == owner)
+        {
+            self.pending.take();
+            return true;
+        }
+        false
     }
 
     #[cfg(test)]
@@ -193,7 +206,7 @@ pub(crate) fn failure(
 
 impl crate::App {
     pub(super) fn begin_file_copy(&mut self, copy: bool) -> Task<crate::Msg> {
-        if self.shared.close_pending.is_some() || self.modal_owns_keyboard() {
+        if self.detaching_window || self.shared.close_pending.is_some() || self.modal_owns_keyboard() {
             return Task::none();
         }
         let paths = self.model.clipboard_sources();
@@ -205,7 +218,7 @@ impl crate::App {
         } else {
             FileIntent::Cut
         };
-        match self.shared.file_clipboard.offer(paths, intent) {
+        match self.shared.file_clipboard.offer(self.slot, paths, intent) {
             Ok(task) => {
                 self.model.shared.clipboard_pending = true;
                 task.map(crate::Msg::FileClipboardFinished)
@@ -219,6 +232,7 @@ impl crate::App {
 
     pub(super) fn begin_file_paste(&mut self, as_link: bool) -> Task<crate::Msg> {
         if !self.model.can_paste()
+            || self.detaching_window
             || self.shared.close_pending.is_some()
             || self.modal_owns_keyboard()
             || self.native_drop.busy()
@@ -227,7 +241,12 @@ impl crate::App {
         }
         match self
             .shared.file_clipboard
-            .paste(self.model.cwd.clone(), self.model.load_generation, as_link)
+            .paste(
+                self.slot,
+                self.model.cwd.clone(),
+                self.model.load_generation,
+                as_link,
+            )
         {
             Ok(task) => {
                 self.model.shared.clipboard_pending = true;
@@ -237,6 +256,12 @@ impl crate::App {
                 self.post_status(error, crate::ToastTone::Warning);
                 Task::none()
             }
+        }
+    }
+
+    pub(crate) fn cancel_window_clipboard(&mut self) {
+        if self.shared.file_clipboard.cancel_for(self.slot) {
+            self.model.shared.clipboard_pending = false;
         }
     }
 

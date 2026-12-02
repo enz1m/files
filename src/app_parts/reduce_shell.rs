@@ -298,6 +298,7 @@ impl App {
             self.picker.cancel();
             self.pending_extract = None;
             self.native_drop.cancel();
+            self.cancel_window_clipboard();
             if let Some(cancel) = &self.extension_cancel {
                 cancel.cancel(enzui_core::cancellation::CancelCause::Shutdown);
             }
@@ -310,8 +311,6 @@ impl App {
                 }
                 return iced::window::close(id);
             }
-            self.shared.file_clipboard.cancel();
-            self.model.shared.clipboard_pending = false;
         }
         if self.main_window == Some(id) && self.shared.close_pending.is_none() {
             #[cfg(feature = "center")]
@@ -425,6 +424,7 @@ impl App {
         // finds no presenter and is ignored.
         self.preview_frames.remove(&id);
         if self.main_window == Some(id) {
+            self.cancel_window_clipboard();
             self.main_window = None;
         }
 

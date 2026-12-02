@@ -407,6 +407,61 @@ mod tests {
     use enzui_core::activation::{ApplicationIntent, launch_request};
 
     #[test]
+    fn closing_a_window_discards_its_pending_paste() {
+        use enzui_clipboard::{FileIntent, FileTransfer};
+        use iced::futures::{StreamExt as _, executor::block_on};
+
+        let home = tempfile::tempdir().unwrap();
+        let source_dir = tempfile::tempdir().unwrap();
+        let source = source_dir.path().join("source.txt");
+        std::fs::write(&source, "clipboard fixture").unwrap();
+        let (mut app, _) = App::new_with_start_directory(
+            crate::PersistenceRoots::disarmed(),
+            false,
+            Some(home.path().to_owned()),
+        );
+        let clipboard = crate::file_clipboard_tests::Clipboard::install(&mut app);
+        clipboard.set(FileTransfer::new(FileIntent::Cut, vec![source]));
+        let first = Id::unique();
+        app.main_window = Some(first);
+        app.ledger.opened_primary(first);
+        let (mut desktop, _) = Desktop::new(app, Task::none());
+        let _ = desktop.update(Message::Window(first, Msg::NewWindow(None)));
+        let second = desktop.windows[&1].app.main_window.unwrap();
+
+        let paste = desktop.update(Message::Window(first, Msg::PasteHere));
+        let mut actions = iced_runtime::task::into_stream(paste).unwrap();
+        let receipt = block_on(async {
+            while let Some(action) = actions.next().await {
+                if let iced_runtime::Action::Output(
+                    receipt @ Message::Work(_, _, Msg::FileClipboardFinished(_)),
+                ) = action
+                {
+                    return receipt;
+                }
+            }
+            panic!("paste did not return a clipboard receipt");
+        });
+
+        let _ = desktop.update(Message::Window(second, Msg::CloseRequested(second)));
+        assert!(desktop.app_for(first).model.shared.clipboard_pending);
+        let _ = desktop.update(Message::Window(first, Msg::NewWindow(None)));
+        let survivor = desktop.windows[&2].app.main_window.unwrap();
+
+        let _ = desktop.update(Message::Window(first, Msg::CloseRequested(first)));
+        let _ = desktop.update(Message::Window(first, Msg::WindowClosed(first)));
+        assert!(!desktop.app_for(survivor).model.shared.clipboard_pending);
+        let _ = desktop.update(Message::Window(survivor, Msg::PasteHere));
+        assert!(desktop.app_for(survivor).model.shared.clipboard_pending);
+
+        let _ = desktop.update(receipt);
+        assert!(desktop.app_for(survivor).model.shared.clipboard_pending);
+        assert!(desktop.app_for(survivor).shared.activity_center.iter().all(|row| {
+            row.kind != enzui_core::operation_activity::ActivityKind::Move
+        }));
+    }
+
+    #[test]
     fn new_window_owns_its_tabs_and_shares_preferences() {
         let home = tempfile::tempdir().unwrap();
         let other_dir = home.path().join("other");
