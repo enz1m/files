@@ -1843,3 +1843,13 @@ files-share-timing = { "Connect this share" }
 files-share-startup-help = { "System startup connects before anyone signs in and requires administrator approval." }
 files-share-display-name = { "Display name" }
 files-share-sign-in-open = { "Sign In and Open" }
+
+files-image-text-copy = Copy text from image
+files-image-text-copied = Image text copied
+files-image-text-empty = No text found in the image
+files-image-text-install = Install text recognition in Settings to copy image text
+files-image-text-disabled = Text recognition is disabled in Settings
+files-image-text-denied = Text recognition access was denied
+files-image-text-busy = Local AI is busy. Try again in a moment.
+files-image-text-prompt = The AI permission prompt could not open
+files-image-text-failed = Could not read text from the image

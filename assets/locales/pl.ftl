@@ -1899,3 +1899,13 @@ files-share-timing = { "Połącz z tym udziałem" }
 files-share-startup-help = { "Połączenie przy uruchomieniu następuje przed zalogowaniem i wymaga zgody administratora." }
 files-share-display-name = { "Nazwa wyświetlana" }
 files-share-sign-in-open = { "Zaloguj się i otwórz" }
+
+files-image-text-copy = Skopiuj tekst z obrazu
+files-image-text-copied = Skopiowano tekst z obrazu
+files-image-text-empty = Nie znaleziono tekstu na obrazie
+files-image-text-install = Zainstaluj rozpoznawanie tekstu w Ustawieniach, aby kopiować tekst z obrazów
+files-image-text-disabled = Rozpoznawanie tekstu jest wyłączone w Ustawieniach
+files-image-text-denied = Odmówiono dostępu do rozpoznawania tekstu
+files-image-text-busy = Lokalna AI jest zajęta. Spróbuj ponownie za chwilę.
+files-image-text-prompt = Nie udało się otworzyć monitu o uprawnienia dla AI
+files-image-text-failed = Nie udało się odczytać tekstu z obrazu

@@ -1841,3 +1841,13 @@ files-share-timing = { "Anslut den här resursen" }
 files-share-startup-help = { "Systemstart ansluter innan någon loggar in och kräver administratörsgodkännande." }
 files-share-display-name = { "Visningsnamn" }
 files-share-sign-in-open = { "Logga in och öppna" }
+
+files-image-text-copy = Kopiera text från bilden
+files-image-text-copied = Bildtexten kopierades
+files-image-text-empty = Ingen text hittades i bilden
+files-image-text-install = Installera textigenkänning i Inställningar för att kopiera text från bilder
+files-image-text-disabled = Textigenkänning är avstängd i Inställningar
+files-image-text-denied = Åtkomst till textigenkänning nekades
+files-image-text-busy = Lokal AI är upptagen. Försök igen om en stund.
+files-image-text-prompt = Det gick inte att öppna AI:s behörighetsfråga
+files-image-text-failed = Det gick inte att läsa texten i bilden

@@ -1957,3 +1957,13 @@ files-share-timing = { "الاتصال بهذه المشاركة" }
 files-share-startup-help = { "يتم الاتصال عند بدء تشغيل النظام قبل تسجيل دخول أي شخص ويتطلب موافقة المسؤول." }
 files-share-display-name = { "اسم العرض" }
 files-share-sign-in-open = { "تسجيل الدخول والفتح" }
+
+files-image-text-copy = نسخ النص من الصورة
+files-image-text-copied = تم نسخ نص الصورة
+files-image-text-empty = لم يُعثر على نص في الصورة
+files-image-text-install = ثبّت ميزة التعرّف على النصوص في الإعدادات لنسخ نص الصورة
+files-image-text-disabled = ميزة التعرّف على النصوص معطّلة في الإعدادات
+files-image-text-denied = رُفض السماح باستخدام ميزة التعرّف على النصوص
+files-image-text-busy = الذكاء الاصطناعي المحلي مشغول. حاول مرة أخرى بعد قليل.
+files-image-text-prompt = تعذّر فتح طلب إذن الذكاء الاصطناعي
+files-image-text-failed = تعذّرت قراءة النص من الصورة

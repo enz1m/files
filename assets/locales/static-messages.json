@@ -568,6 +568,10 @@
     "files-copy-selection-to-folder-921911b2"
   ],
   [
+    "Copy text from image",
+    "files-image-text-copy"
+  ],
+  [
     "Copy to…",
     "files-copy-to-1282143d"
   ],
@@ -622,6 +626,10 @@
   [
     "Could not read image preview",
     "files-could-not-read-image-preview-281cb348"
+  ],
+  [
+    "Could not read text from the image",
+    "files-image-text-failed"
   ],
   [
     "Could not read text preview",
@@ -1212,6 +1220,10 @@
     "files-image-exceeds-preview-byte-limit-8ed306d0"
   ],
   [
+    "Image text copied",
+    "files-image-text-copied"
+  ],
+  [
     "Image, video, and PDF thumbnails in the grid and details inspector.",
     "files-label-bb98d55943d7"
   ],
@@ -1262,6 +1274,10 @@
   [
     "Install it with `pacman -S aria2` or `apt install aria2` to enable magnet links and .torrent files. HTTP/HTTPS downloads remain available.",
     "files-install-it-with-pacman-s-aria2-0d8d319e"
+  ],
+  [
+    "Install text recognition in Settings to copy image text",
+    "files-image-text-install"
   ],
   [
     "Installed",
@@ -1398,6 +1414,10 @@
   [
     "Loading…",
     "files-loading-ba3bbbe1"
+  ],
+  [
+    "Local AI is busy. Try again in a moment.",
+    "files-image-text-busy"
   ],
   [
     "Location bar",
@@ -1654,6 +1674,10 @@
   [
     "No terminal was found. Install one, or set a terminal command in Settings.",
     "files-no-terminal-was-found-install-one-9e497c0d"
+  ],
+  [
+    "No text found in the image",
+    "files-image-text-empty"
   ],
   [
     "Noop",
@@ -2512,6 +2536,14 @@
     "files-text-file-preview-6807a814"
   ],
   [
+    "Text recognition access was denied",
+    "files-image-text-denied"
+  ],
+  [
+    "Text recognition is disabled in Settings",
+    "files-image-text-disabled"
+  ],
+  [
     "That cannot be done in this location",
     "files-that-cannot-be-done-in-this-53598ffc"
   ],
@@ -2558,6 +2590,10 @@
   [
     "That version is no longer kept.",
     "files-that-version-is-no-longer-kept-4e2d49c0"
+  ],
+  [
+    "The AI permission prompt could not open",
+    "files-image-text-prompt"
   ],
   [
     "The Save dialog could not be attached to this window.",

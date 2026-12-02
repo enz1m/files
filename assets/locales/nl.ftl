@@ -1841,3 +1841,13 @@ files-share-timing = { "Verbinding maken met deze share" }
 files-share-startup-help = { "Bij opstarten van het systeem wordt verbinding gemaakt voordat iemand zich aanmeldt; hiervoor is goedkeuring van een beheerder nodig." }
 files-share-display-name = { "Weergavenaam" }
 files-share-sign-in-open = { "Aanmelden en openen" }
+
+files-image-text-copy = Tekst uit afbeelding kopiëren
+files-image-text-copied = Afbeeldingstekst gekopieerd
+files-image-text-empty = Geen tekst in de afbeelding gevonden
+files-image-text-install = Installeer tekstherkenning in Instellingen om tekst uit afbeeldingen te kopiëren
+files-image-text-disabled = Tekstherkenning is uitgeschakeld in Instellingen
+files-image-text-denied = Toegang tot tekstherkenning is geweigerd
+files-image-text-busy = De lokale AI is bezig. Probeer het zo opnieuw.
+files-image-text-prompt = Het AI-toestemmingsvenster kon niet worden geopend
+files-image-text-failed = De tekst in de afbeelding kon niet worden gelezen

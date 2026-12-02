@@ -1846,3 +1846,13 @@ files-share-timing = { "Mit dieser Freigabe verbinden" }
 files-share-startup-help = { "Beim Systemstart wird die Verbindung vor der Anmeldung hergestellt. Dafür ist eine Administratorfreigabe nötig." }
 files-share-display-name = { "Anzeigename" }
 files-share-sign-in-open = { "Anmelden und öffnen" }
+
+files-image-text-copy = Text aus Bild kopieren
+files-image-text-copied = Bildtext kopiert
+files-image-text-empty = Kein Text im Bild gefunden
+files-image-text-install = Installieren Sie die Texterkennung in den Einstellungen, um Text aus Bildern zu kopieren
+files-image-text-disabled = Die Texterkennung ist in den Einstellungen deaktiviert
+files-image-text-denied = Der Zugriff auf die Texterkennung wurde verweigert
+files-image-text-busy = Die lokale KI ist ausgelastet. Versuchen Sie es gleich noch einmal.
+files-image-text-prompt = Die KI-Berechtigungsabfrage konnte nicht geöffnet werden
+files-image-text-failed = Der Text im Bild konnte nicht gelesen werden

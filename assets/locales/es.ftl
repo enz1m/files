@@ -1841,3 +1841,13 @@ files-share-timing = { "Conectar este recurso compartido" }
 files-share-startup-help = { "La conexión al arrancar el sistema se hace antes de que nadie inicie sesión y requiere aprobación de administrador." }
 files-share-display-name = { "Nombre visible" }
 files-share-sign-in-open = { "Iniciar sesión y abrir" }
+
+files-image-text-copy = Copiar texto de la imagen
+files-image-text-copied = Texto de la imagen copiado
+files-image-text-empty = No se encontró texto en la imagen
+files-image-text-install = Instala el reconocimiento de texto en Ajustes para copiar texto de imágenes
+files-image-text-disabled = El reconocimiento de texto está desactivado en Ajustes
+files-image-text-denied = Se denegó el acceso al reconocimiento de texto
+files-image-text-busy = La IA local está ocupada. Inténtalo de nuevo en un momento.
+files-image-text-prompt = No se pudo abrir la solicitud de permiso de IA
+files-image-text-failed = No se pudo leer el texto de la imagen

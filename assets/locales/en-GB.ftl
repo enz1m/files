@@ -11,3 +11,13 @@ files-open-behavior-0171b6f6 = { "Open Behaviour" }
 files-serialized-view-settings-body-is-bytes-bf5d3def = { "serialised view settings body is " }{ $arg0 }{ " bytes; frame cap is " }{ $arg1 }
 files-the-torrent-policy-is-not-recognized-7e978334 = { "the torrent policy is not recognised" }
 files-use-familiar-colors-to-make-file-364e4be4 = { "Use familiar colours to make file formats easier to scan." }
+
+files-image-text-copy = Copy text from image
+files-image-text-copied = Image text copied
+files-image-text-empty = No text found in the image
+files-image-text-install = Install text recognition in Settings to copy image text
+files-image-text-disabled = Text recognition is disabled in Settings
+files-image-text-denied = Text recognition access was denied
+files-image-text-busy = Local AI is busy. Try again in a moment.
+files-image-text-prompt = The AI permission prompt could not open
+files-image-text-failed = Could not read text from the image

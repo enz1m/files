@@ -1841,3 +1841,13 @@ files-share-timing = { "Csatlakozás ehhez a megosztáshoz" }
 files-share-startup-help = { "A rendszerindításkori csatlakozás bárki bejelentkezése előtt történik, és rendszergazdai jóváhagyást igényel." }
 files-share-display-name = { "Megjelenítendő név" }
 files-share-sign-in-open = { "Bejelentkezés és megnyitás" }
+
+files-image-text-copy = Szöveg másolása képről
+files-image-text-copied = A kép szövege másolva
+files-image-text-empty = Nem található szöveg a képen
+files-image-text-install = A képek szövegének másolásához telepítse a szövegfelismerést a Beállításokban
+files-image-text-disabled = A szövegfelismerés ki van kapcsolva a Beállításokban
+files-image-text-denied = A szövegfelismeréshez való hozzáférés megtagadva
+files-image-text-busy = A helyi MI foglalt. Próbálkozzon újra egy kis idő múlva.
+files-image-text-prompt = Nem sikerült megnyitni az MI engedélykérését
+files-image-text-failed = Nem sikerült beolvasni a kép szövegét

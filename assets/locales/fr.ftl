@@ -1841,3 +1841,13 @@ files-share-timing = { "Connecter ce partage" }
 files-share-startup-help = { "La connexion au démarrage du système a lieu avant toute ouverture de session et nécessite l’approbation d’un administrateur." }
 files-share-display-name = { "Nom d’affichage" }
 files-share-sign-in-open = { "Se connecter et ouvrir" }
+
+files-image-text-copy = Copier le texte de l’image
+files-image-text-copied = Texte de l’image copié
+files-image-text-empty = Aucun texte trouvé dans l’image
+files-image-text-install = Installez la reconnaissance de texte dans les paramètres pour copier le texte des images
+files-image-text-disabled = La reconnaissance de texte est désactivée dans les paramètres
+files-image-text-denied = L’accès à la reconnaissance de texte a été refusé
+files-image-text-busy = L’IA locale est occupée. Réessayez dans un instant.
+files-image-text-prompt = Impossible d’ouvrir la demande d’autorisation de l’IA
+files-image-text-failed = Impossible de lire le texte de l’image

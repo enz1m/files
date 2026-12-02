@@ -192,3 +192,34 @@ pub(crate) fn unisolated(text: &str) -> String {
         .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
         .collect()
 }
+
+#[cfg(test)]
+#[test]
+fn image_text_messages_are_registered_in_every_locale() {
+    for source in [
+        "Copy text from image",
+        "Image text copied",
+        "No text found in the image",
+        "Install text recognition in Settings to copy image text",
+        "Text recognition is disabled in Settings",
+        "Text recognition access was denied",
+        "Local AI is busy. Try again in a moment.",
+        "The AI permission prompt could not open",
+        "Could not read text from the image",
+    ] {
+        let index = STATIC_MESSAGES
+            .binary_search_by(|(candidate, _)| candidate.as_str().cmp(source))
+            .expect(source);
+        let id = &STATIC_MESSAGES[index].1;
+        let definition = format!("{id} =");
+        for (locale, resource) in CATALOGS {
+            assert!(
+                resource.lines().any(|line| line.starts_with(&definition)),
+                "{locale} is missing {id}"
+            );
+        }
+    }
+    for_locale("de".parse().expect("locale")).scope(|| {
+        assert_eq!(tr("Copy text from image"), "Text aus Bild kopieren");
+    });
+}
