@@ -296,8 +296,14 @@ impl Desktop {
         let origin = &mut self.windows.get_mut(&source).expect("source window").app;
         let shared_model = SharedSlot(origin.model.shared.0.take());
         let mut model = Model::with_shared(origin.model.home.clone(), shared_model);
-        // Default places were promoted to the shared bookmark list at boot.
-        model.places.clear();
+        // Home and the XDG folders were promoted to the shared bookmark list at
+        // boot; each window keeps its own Locations rows.
+        model.places.retain(|place| {
+            !matches!(
+                place.kind,
+                crate::model::PlaceKind::Home | crate::model::PlaceKind::XdgDir
+            )
+        });
         model.cwd = if origin.model.screen == crate::Screen::Directory {
             origin.model.cwd.clone()
         } else {
@@ -609,6 +615,17 @@ mod tests {
         assert!(desktop.app_for(first).model.shared.show_hidden);
         assert_eq!(desktop.app_for(second).model.cwd, other_dir);
         assert_eq!(desktop.app_for(second).model.tabs().len(), 2);
+        let kinds = |slot: Id| -> Vec<crate::model::PlaceKind> {
+            desktop
+                .app_for(slot)
+                .model
+                .places
+                .iter()
+                .map(|place| place.kind)
+                .collect()
+        };
+        assert_eq!(kinds(second), kinds(first));
+        assert!(kinds(second).contains(&crate::model::PlaceKind::Trash));
 
         let _ = desktop.update(Message::Window(first, Msg::CloseRequested(first)));
         let _ = desktop.update(Message::Window(first, Msg::WindowClosed(first)));
