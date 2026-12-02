@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.13" date="2026-12-02">
+      <description><p>Folder searches and file type lookups are faster. Paste explains when the destination runs out of space. Use touch to scroll, hold to drag files, and pinch to zoom previews.</p></description>
+    </release>
     <release version="0.1.12" date="2026-12-02">
       <description><p>Copying text from an image uses the app's selected language.</p></description>
     </release>

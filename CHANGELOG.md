@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.13 — 2026-12-02
+
+- Folder searches and file type lookups are faster. Paste explains when the destination runs out of space. Use touch to scroll, hold to drag files, and pinch to zoom previews.
+
 ## 0.1.12 — 2026-12-02
 
 - Copying text from an image uses the app's selected language.
