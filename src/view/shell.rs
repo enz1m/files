@@ -101,10 +101,15 @@ fn titlebar<'a>(
     model: &'a Model,
     theme: &'a EnzTheme,
     window_width: f32,
+    sidebar_inline: bool,
     channel: &DragHostChannel,
 ) -> Element<'a, Msg> {
     enz_title_bar()
         .id("files-app-window")
+        // The bar's edge padding also separates the last command from the
+        // window controls; the other apps' narrow inset keeps that gap at
+        // one icon step.
+        .padding_x(theme.spacing.xs())
         .leading(
             enz_toolbar_icon("navigation.back", Msg::GoBack)
                 .label(crate::i18n::tr("Back"))
@@ -138,7 +143,10 @@ fn titlebar<'a>(
         // into the overflow before it shrinks below a readable trail.
         .push(centre_region(model, theme, window_width, channel))
         .fluid_content(location_run_min_width(theme))
-        .actions(toolbar_actions(model), Msg::ToggleToolbarOverflow)
+        .actions(
+            toolbar_actions(model, sidebar_inline),
+            Msg::ToggleToolbarOverflow,
+        )
         .action_dismiss(Msg::CloseToolbarOverflow)
         .overflow_open(model.toolbar_overflow_open)
         .action_menu_id_prefix("files-app-titlebar-actions")
@@ -318,10 +326,38 @@ use toolbar::{titlebar_mode_band, toolbar_actions};
 
 pub(crate) const SIDEBAR_HEADER_TITLE: &str = "Files";
 
-fn sidebar_titlebar<'a>() -> Element<'a, Msg> {
+pub(crate) const FILES_MENU_NEW_TAB: &str = "files.new-tab";
+
+pub(crate) fn files_menu_model() -> enzui_core::menu_model::MenuModel {
+    enzui_core::menu_model::MenuModel::new(vec![enzui_core::menu_model::MenuEntryModel::command(
+        FILES_MENU_NEW_TAB,
+        crate::i18n::tr("New tab"),
+    )])
+}
+
+// The pane header: the title, then View settings and the app menu one icon
+// gap before the sidebar toggle, as in the other enzUI apps.
+fn sidebar_titlebar<'a>(model: &'a Model) -> Element<'a, Msg> {
     enz_title_bar()
         .title(crate::i18n::tr(SIDEBAR_HEADER_TITLE))
         .id("files-app-sidebar-header")
+        // One icon step between the header's icons and the sidebar toggle.
+        .spacing(enzui_widgets::title_bar::PANE_HEADER_ICON_GAP)
+        // Settings restores focus to this stable invoker when its dialog closes.
+        .push(
+            enz_toolbar_icon("settings", Msg::ToggleViewSettings)
+                .label(crate::i18n::tr("View settings"))
+                .active(model.view_settings_open)
+                .id(view_settings_invoker_id()),
+        )
+        .push(
+            enzui_widgets::menu_button::enz_kebab_menu_button(
+                &model.files_menu_model,
+                &model.files_menu,
+                Msg::FilesMenu,
+            )
+            .menu_id(iced::advanced::widget::Id::new("files-app-menu")),
+        )
         .into_element()
 }
 
@@ -351,11 +387,17 @@ fn shell_composition<'a>(
     .state(model.nav)
     .on_window_gesture(Msg::Window)
     .titlebar_with_geometry(move |geometry| {
-        titlebar(model, theme, geometry.content_width, &channel)
+        titlebar(
+            model,
+            theme,
+            geometry.content_width,
+            geometry.sidebar.is_inline(),
+            &channel,
+        )
     });
 
     shell
-        .sidebar_titlebar(sidebar_titlebar)
+        .sidebar_titlebar(move || sidebar_titlebar(model))
         .sidebar_label(crate::i18n::tr(SIDEBAR_HEADER_TITLE))
         .sidebar(move || sidebar::view(model, theme))
         .on_sidebar_state(Msg::SidebarState)

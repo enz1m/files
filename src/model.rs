@@ -556,6 +556,10 @@ pub(crate) struct Model {
     // Geometry remains view-derived; this is only the controlled popup state.
     pub(crate) toolbar_overflow_open: bool,
 
+    // The sidebar header's kebab menu: its rows and open state.
+    pub(crate) files_menu: enzui_core::menu_model::MenuState,
+    pub(crate) files_menu_model: enzui_core::menu_model::MenuModel,
+
     pub(crate) view_settings_open: bool,
 
     pub(crate) settings_page: SettingsSection,

@@ -40,8 +40,13 @@ pub(crate) fn claim_for_gui() -> Result<DesktopClaim, enzui_agent_app::Applicati
         .filter_map(|path| enzui_core::portal::open_uri::OpenUri::from_file_path(&path).ok())
         .map(|uri| uri.as_str().to_owned())
         .collect();
+    let new_tab =
+        crate::desktop_launch::launch_intent(enzui_core::activation::launch_request_from_env());
     let intent = if locations.is_empty() {
-        ApplicationIntent::Activate
+        match new_tab {
+            ApplicationIntent::ActivateAction { .. } => new_tab,
+            _ => ApplicationIntent::Activate,
+        }
     } else {
         ApplicationIntent::Open(locations)
     };

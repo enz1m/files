@@ -79,6 +79,8 @@ impl Model {
             properties_perms_expanded: false,
             settings_menu: None,
             toolbar_overflow_open: false,
+            files_menu: enzui_core::menu_model::MenuState::closed(),
+            files_menu_model: crate::view::files_menu_model(),
             view_settings_open: false,
             settings_page: SettingsSection::default(),
             settings_page_open: false,

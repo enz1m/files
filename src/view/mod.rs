@@ -16,6 +16,8 @@ pub(crate) mod widgets;
 
 use crate::model::Model;
 
+pub(crate) use shell::{FILES_MENU_NEW_TAB, files_menu_model};
+
 pub(crate) const EMPTY_FOLDER_TITLE: &str = "This folder is empty";
 
 pub(crate) const EMPTY_FOLDER_DESCRIPTION: &str = "Drop files or create a new one to get started.";

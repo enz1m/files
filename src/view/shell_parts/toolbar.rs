@@ -15,7 +15,12 @@ pub(crate) fn titlebar_mode_band<'a>(
 
 pub(crate) const MIN_TRAIL_CRUMB_WIDTH: f32 = 120.0;
 
-pub(crate) fn toolbar_actions<'a>(model: &'a Model) -> Vec<ActionItem<'a, Msg>> {
+// View settings and New tab live in the sidebar header; while the sidebar is
+// not beside the content they fold into the titlebar overflow instead.
+pub(crate) fn toolbar_actions<'a>(
+    model: &'a Model,
+    sidebar_inline: bool,
+) -> Vec<ActionItem<'a, Msg>> {
     let (view_icon, view_label, next_view) = if model.view_mode == ViewMode::List {
         (
             "list",
@@ -36,7 +41,7 @@ pub(crate) fn toolbar_actions<'a>(model: &'a Model) -> Vec<ActionItem<'a, Msg>> 
             enzui_core::menu_model::CheckState::Unchecked
         }
     };
-    vec![
+    let mut actions = vec![
         ActionItem::icon(
             "view.search",
             "search",
@@ -60,22 +65,6 @@ pub(crate) fn toolbar_actions<'a>(model: &'a Model) -> Vec<ActionItem<'a, Msg>> 
                 .with_enabled(model.can_paste()),
         )
         .group("view"),
-        // Settings restores focus to this stable inline invoker when its dialog closes.
-        ActionItem::with_inline(
-            Descriptor::new("view.settings").with_presentation(Presentation::Compact),
-            Action::new("view.settings", Msg::ToggleViewSettings)
-                .with_label(crate::i18n::tr("View settings"))
-                .with_icon(Icon::named("settings")),
-            move |action, _| {
-                enz_toolbar_icon("settings", Msg::ToggleViewSettings)
-                    .label(action.label())
-                    .active(model.view_settings_open)
-                    .id(view_settings_invoker_id())
-                    .into_element()
-            },
-        )
-        .check(checked(model.view_settings_open))
-        .group("panels"),
         ActionItem::icon(
             "view.details",
             "panel-right",
@@ -84,7 +73,25 @@ pub(crate) fn toolbar_actions<'a>(model: &'a Model) -> Vec<ActionItem<'a, Msg>> 
         )
         .check(checked(model.details_open))
         .group("panels"),
-    ]
+    ];
+    if !sidebar_inline {
+        actions.push(ActionItem::command(
+            Descriptor::new("file.new-tab").always_overflow(),
+            Action::new("file.new-tab", Msg::NewTab)
+                .with_label(crate::i18n::tr("New tab"))
+                .with_icon(Icon::named("plus")),
+        ));
+        actions.push(
+            ActionItem::command(
+                Descriptor::new("view.settings").always_overflow(),
+                Action::new("view.settings", Msg::ToggleViewSettings)
+                    .with_label(crate::i18n::tr("View settings"))
+                    .with_icon(Icon::named("settings")),
+            )
+            .check(checked(model.view_settings_open)),
+        );
+    }
+    actions
 }
 
 pub(crate) fn shell_tokens_for() -> ShellTokens {

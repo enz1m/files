@@ -419,6 +419,24 @@ impl App {
         Task::none()
     }
 
+    pub(crate) fn view_files_menu(
+        &mut self,
+        event: &enzui_widgets::menu_button::MenuButtonEvent,
+    ) -> Task<Msg> {
+        let activated = enzui_widgets::menu_button::apply_event(
+            &mut self.model.files_menu_model,
+            &mut self.model.files_menu,
+            event,
+        );
+        match activated
+            .as_ref()
+            .map(enzui_core::menu_model::EntryId::as_str)
+        {
+            Some(crate::view::FILES_MENU_NEW_TAB) => self.update(Msg::NewTab),
+            _ => Task::none(),
+        }
+    }
+
     pub(crate) fn view_close_toolbar_overflow(&mut self, message: Msg) -> Task<Msg> {
         let Msg::CloseToolbarOverflow = message else {
             unreachable!("misrouted message in view_close_toolbar_overflow");

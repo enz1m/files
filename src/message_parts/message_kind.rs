@@ -81,6 +81,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::ViewSettingsExitSettled(..) => "ViewSettingsExitSettled",
             Self::ToggleToolbarOverflow => "ToggleToolbarOverflow",
             Self::CloseToolbarOverflow => "CloseToolbarOverflow",
+            Self::FilesMenu(_) => "FilesMenu",
             Self::ShowProperties(..) => "ShowProperties",
             Self::PropertiesShortcut => "PropertiesShortcut",
 

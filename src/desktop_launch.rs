@@ -8,6 +8,27 @@ use std::time::Instant;
 
 pub(crate) type DesktopLaunch = SingleInstance;
 
+/// The desktop entry action and launch option that open a new tab.
+pub(crate) const NEW_TAB_ACTION: &str = "new-tab";
+const NEW_TAB_OPTION: &str = "--new-tab";
+
+/// A launch with `--new-tab` asks the running instance for a new tab; other
+/// launches keep the intent their arguments name.
+pub(crate) fn launch_intent(request: enzui_core::activation::LaunchRequest) -> ApplicationIntent {
+    if matches!(request.intent, ApplicationIntent::Activate)
+        && request
+            .options
+            .iter()
+            .any(|option| option == NEW_TAB_OPTION)
+    {
+        ApplicationIntent::ActivateAction {
+            name: NEW_TAB_ACTION.to_owned(),
+        }
+    } else {
+        request.intent
+    }
+}
+
 #[cfg(not(feature = "center"))]
 pub(crate) enum Claim {
     Owner(DesktopLaunch),
@@ -17,7 +38,8 @@ pub(crate) enum Claim {
 #[cfg(not(feature = "center"))]
 pub(crate) fn claim() -> Result<Claim, String> {
     use enzui_widgets::single_instance::InstanceStart;
-    match SingleInstance::start(crate::APP_ID) {
+    let intent = launch_intent(enzui_core::activation::launch_request_from_env());
+    match SingleInstance::start_with_intent(crate::APP_ID, &intent) {
         InstanceStart::Forwarded => Ok(Claim::Forwarded),
         InstanceStart::Owner(instance, _) if instance.is_shared() => Ok(Claim::Owner(instance)),
         InstanceStart::Owner(_, _) => {
@@ -38,9 +60,7 @@ impl App {
         let (intents, raise) = owner.drain(Some(window));
         let mut tasks = vec![raise];
         for intent in intents {
-            if let ApplicationIntent::Open(uris) = intent {
-                tasks.push(self.open_forwarded(&uris));
-            }
+            tasks.push(self.apply_forwarded(intent));
         }
         Task::batch(tasks)
     }
@@ -61,9 +81,7 @@ impl App {
         }
         let mut tasks = Vec::new();
         for call in calls {
-            if let ApplicationIntent::Open(uris) = call.intent {
-                tasks.push(self.open_forwarded(&uris));
-            }
+            tasks.push(self.apply_forwarded(call.intent));
             if let (Some(window), Some(context)) = (self.main_window, call.context) {
                 tasks.push(
                     context
@@ -73,6 +91,16 @@ impl App {
             }
         }
         Task::batch(tasks)
+    }
+
+    fn apply_forwarded(&mut self, intent: ApplicationIntent) -> Task<Msg> {
+        match intent {
+            ApplicationIntent::Open(uris) => self.open_forwarded(&uris),
+            ApplicationIntent::ActivateAction { name } if name == NEW_TAB_ACTION => {
+                self.update(Msg::NewTab)
+            }
+            ApplicationIntent::Activate | ApplicationIntent::ActivateAction { .. } => Task::none(),
+        }
     }
 
     pub(crate) fn pending_desktop_launches(&mut self) -> Task<Msg> {
@@ -107,6 +135,27 @@ mod tests {
             context: None,
             context_error: None,
         }
+    }
+
+    #[test]
+    fn new_tab_action_adds_a_tab_to_the_running_window() {
+        let (mut app, _) = App::new();
+        app.main_window = Some(iced::window::Id::unique());
+        let request = enzui_core::activation::launch_request(
+            [std::ffi::OsString::from("--new-tab")],
+            std::path::Path::new("/tmp"),
+        );
+        let intent = launch_intent(request);
+        assert_eq!(
+            intent,
+            ApplicationIntent::ActivateAction {
+                name: NEW_TAB_ACTION.into()
+            }
+        );
+        let tabs = app.model.tabs().len();
+        let task = app.route_desktop_calls(vec![call(intent)]);
+        crate::file_clipboard_tests::drive(&mut app, task);
+        assert_eq!(app.model.tabs().len(), tabs + 1);
     }
 
     #[test]

@@ -241,6 +241,8 @@ pub(crate) enum Msg {
     // press, so a toggle here would reopen the menu
     // ([`enzui_widgets::title_bar::EnzTitleBar::action_dismiss`]).
     CloseToolbarOverflow,
+    // The sidebar header's kebab menu.
+    FilesMenu(enzui_widgets::menu_button::MenuButtonEvent),
 
     // Open the Properties dialog on `path`; for a folder, its total size is
     // counted on a worker.

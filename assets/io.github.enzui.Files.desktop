@@ -23,6 +23,7 @@ Comment[pl]=Przeglądaj pliki i zarządzaj pobranymi
 Comment[pt_BR]=Navegue pelos arquivos e gerencie downloads
 Comment[sv]=Bläddra bland filer och hantera hämtningar
 Exec=files-app %U
+Actions=new-tab;
 Icon=io.github.enzui.Files
 Terminal=false
 StartupNotify=true
@@ -41,3 +42,16 @@ Keywords[pl]=pliki;foldery;pobrane;files;
 Keywords[pt_BR]=arquivos;pastas;downloads;files;
 Keywords[sv]=filer;mappar;hämtningar;files;
 StartupWMClass=io.github.enzui.Files
+
+[Desktop Action new-tab]
+Name=New Tab
+Name[de]=Neuer Tab
+Name[es]=Nueva pestaña
+Name[fr]=Nouvel onglet
+Name[hu]=Új lap
+Name[it]=Nuova scheda
+Name[nl]=Nieuw tabblad
+Name[pl]=Nowa karta
+Name[pt_BR]=Nova aba
+Name[sv]=Ny flik
+Exec=files-app --new-tab
