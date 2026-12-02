@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.12 — 2026-12-02
+
+- Copying text from an image uses the app's selected language.
+
 ## 0.1.11 — 2026-12-02
 
 - Folders with many items sort and lay out faster.

@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.12" date="2026-12-02">
+      <description><p>Copying text from an image uses the app's selected language.</p></description>
+    </release>
     <release version="0.1.11" date="2026-12-02">
       <description><p>Folders with many items sort and lay out faster.</p></description>
     </release>
