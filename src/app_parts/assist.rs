@@ -42,6 +42,17 @@ impl App {
         self.shared.themes.iced_theme()
     }
 
+    pub(crate) fn restart_active_recursive_search(&mut self) -> Task<Msg> {
+        if self.model.search_active
+            && self.model.search_scope == model::SearchScope::Everywhere
+            && !self.model.search_query.is_empty()
+        {
+            self.recursive_search_task()
+        } else {
+            Task::none()
+        }
+    }
+
     pub(crate) fn recursive_search_task(&mut self) -> Task<Msg> {
         // Bumped first, so clearing the query still invalidates an in-flight walk.
         let generation = self.model.begin_search();

@@ -209,15 +209,10 @@ impl App {
         self.model.shared.show_hidden = !self.model.shared.show_hidden;
         // The walk skips hidden folders unless they are shown, so a running
         // subfolder search starts again with the new choice.
-        let search = if self.model.search_active
-            && self.model.search_scope == model::SearchScope::Everywhere
-            && !self.model.search_query.is_empty()
-        {
-            self.recursive_search_task()
-        } else {
-            Task::none()
-        };
-        Task::batch([self.persist_view_settings(), search])
+        Task::batch([
+            self.persist_view_settings(),
+            self.restart_active_recursive_search(),
+        ])
     }
 
     pub(crate) fn view_toggle_folders_first(&mut self, message: Msg) -> Task<Msg> {

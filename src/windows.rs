@@ -255,24 +255,38 @@ impl Desktop {
         };
         let primary_session = (slot != primary).then(|| self.windows[&primary].app.model.session());
         let before = self.windows[&slot].app.model.projection_settings();
+        let hidden_before = self.windows[&slot].app.model.shared.show_hidden;
         self.detach_other_shared_state(slot);
         let app = &mut self.windows.get_mut(&slot).expect("source window").app;
         app.shared.primary_slot = primary;
         app.shared.primary_session = primary_session;
         let task = app.update(message);
         let after = app.model.projection_settings();
+        let hidden_changed = hidden_before != app.model.shared.show_hidden;
         self.sync_shared_state(slot);
+        let mut searches = Vec::new();
         if before != after {
             for (&other, lane) in &mut self.windows {
                 if other != slot && lane.live() {
                     lane.app.model.apply_resolved_folder_sort();
                     lane.app.model.refresh_visible_provider();
+                    if hidden_changed {
+                        let task = lane.app.restart_active_recursive_search();
+                        if task.units() > 0 {
+                            searches.push((other, lane.app.main_window, task));
+                        }
+                    }
                 }
             }
         }
         let task = self.track(slot, source.or(main), task);
         self.reap(slot);
-        task
+        if searches.is_empty() {
+            return task;
+        }
+        Task::batch(std::iter::once(task).chain(
+            searches.into_iter().map(|(slot, id, task)| self.track(slot, id, task)),
+        ))
     }
 
     fn open(&mut self, source: u64, activation: Option<Activation>) -> Task<Message> {
@@ -405,6 +419,33 @@ fn scoped_task(task: Task<Msg>, id: Id, slot: u64) -> Task<Message> {
 mod tests {
     use super::*;
     use enzui_core::activation::{ApplicationIntent, launch_request};
+
+    #[test]
+    fn showing_hidden_files_restarts_searches_in_other_windows() {
+        let home = tempfile::tempdir().unwrap();
+        let (mut app, _) = App::new_with_start_directory(
+            crate::PersistenceRoots::disarmed(),
+            false,
+            Some(home.path().to_owned()),
+        );
+        let first = Id::unique();
+        app.main_window = Some(first);
+        let (mut desktop, _) = Desktop::new(app, Task::none());
+        let _ = desktop.update(Message::Window(first, Msg::NewWindow(None)));
+        let second = desktop.windows[&1].app.main_window.unwrap();
+        let _ = desktop.update(Message::Window(second, Msg::ToggleSearch));
+        let _ = desktop.update(Message::Window(second, Msg::SearchChanged("notes".into())));
+        let _ = desktop.update(Message::Window(second, Msg::SetSearchScope(true)));
+        let old_generation = desktop.app_for(second).model.search_generation;
+
+        let _ = desktop.update(Message::Window(first, Msg::ToggleHidden));
+
+        assert!(desktop.app_for(second).model.shared.show_hidden);
+        assert_eq!(
+            desktop.app_for(second).model.search_generation,
+            old_generation + 1,
+        );
+    }
 
     #[test]
     fn closing_a_window_discards_its_pending_paste() {
