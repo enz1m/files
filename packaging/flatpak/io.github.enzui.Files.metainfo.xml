@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.15" date="2026-12-02">
+      <description><p>Open multiple Files windows, open a tab from the menu, and find view settings in the sidebar header. The Flatpak follows your system theme.</p></description>
+    </release>
     <release version="0.1.14" date="2026-12-02">
       <description><p>Folder searches and file type lookups are faster. Paste explains when the destination runs out of space. Use touch to scroll, hold to drag files, and pinch to zoom the folder list and grid.</p></description>
     </release>
