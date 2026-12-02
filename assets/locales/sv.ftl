@@ -1851,3 +1851,5 @@ files-image-text-denied = Åtkomst till textigenkänning nekades
 files-image-text-busy = Lokal AI är upptagen. Försök igen om en stund.
 files-image-text-prompt = Det gick inte att öppna AI:s behörighetsfråga
 files-image-text-failed = Det gick inte att läsa texten i bilden
+
+files-not-enough-space = Det finns inte tillräckligt med utrymme på målet.

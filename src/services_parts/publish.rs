@@ -6,6 +6,14 @@ use super::stage::{
 };
 use super::*;
 
+pub(super) fn transfer_error(error: io::Error) -> String {
+    if error.kind() == io::ErrorKind::StorageFull {
+        crate::i18n::format("files-not-enough-space", &[])
+    } else {
+        error.to_string()
+    }
+}
+
 // Publication never overwrites racing siblings; uncertain durability preserves source and recovery custody.
 pub(crate) fn publish_with_backup(staged: &Path, dst: &Path, seams: &MoveSeams) -> PublishOutcome {
     let dst_present = dst.symlink_metadata().is_ok();
@@ -121,10 +129,10 @@ pub(crate) fn fsync_staged(staged: &Path) -> Result<(), String> {
     } else if ft.is_dir() {
         fsync_tree(staged)?;
     } else {
-        fsync_file(staged).map_err(|e| e.to_string())?;
+        fsync_file(staged).map_err(transfer_error)?;
     }
     if let Some(parent) = staged.parent() {
-        fsync_dir(parent).map_err(|e| e.to_string())?;
+        fsync_dir(parent).map_err(transfer_error)?;
     }
     Ok(())
 }
@@ -152,10 +160,10 @@ fn fsync_tree(root: &Path) -> Result<(), String> {
         if ft.is_dir() {
             fsync_tree(&path)?;
         } else {
-            fsync_file(&path).map_err(|e| e.to_string())?;
+            fsync_file(&path).map_err(transfer_error)?;
         }
     }
-    fsync_dir(root).map_err(|e| e.to_string())
+    fsync_dir(root).map_err(transfer_error)
 }
 
 fn fsync_file(path: &Path) -> io::Result<()> {
@@ -312,15 +320,15 @@ pub(crate) fn copy_tree_into(
         let ft = md.file_type();
         if ft.is_symlink() {
             let target = std::fs::read_link(&child_src).map_err(|e| e.to_string())?;
-            std::os::unix::fs::symlink(&target, &child_dst).map_err(|e| e.to_string())?;
+            std::os::unix::fs::symlink(&target, &child_dst).map_err(transfer_error)?;
             copied.record(&child_src, &md);
         } else if ft.is_dir() {
-            create_private_dir(&child_dst).map_err(|e| e.to_string())?;
+            create_private_dir(&child_dst).map_err(transfer_error)?;
             copy_tree_into(&child_src, &child_dst, entry_copied, copied)?;
-            finish_copied_dir(&md, &child_dst).map_err(|e| e.to_string())?;
+            finish_copied_dir(&md, &child_dst).map_err(transfer_error)?;
             copied.record(&child_src, &md);
         } else if ft.is_file() {
-            let read = copy_file_preserving(&child_src, &child_dst).map_err(|e| e.to_string())?;
+            let read = copy_file_preserving(&child_src, &child_dst).map_err(transfer_error)?;
             copied.record(&child_src, &read);
         } else {
             return Err(crate::i18n::format(
@@ -866,5 +874,49 @@ pub(crate) fn perform_conflict_choice_with_progress(
                 Err(e) => ItemOutcome::Failed(e),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod paste_failure_tests {
+    use super::*;
+    use crate::conflict::{ClipMode, ConflictQueue, ItemOutcome, PastePlan};
+
+    #[test]
+    fn paste_reports_destination_full_and_preserves_the_source() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        let destination = temp.path().join("destination");
+        std::fs::write(&source, b"source bytes").unwrap();
+        let plan = PastePlan {
+            clear: vec![(source.clone(), destination.clone())],
+            ..PastePlan::default()
+        };
+        let queue = ConflictQueue::from_plan(
+            temp.path().to_owned(),
+            ClipMode::Copy,
+            plan,
+            &mut |src, dst, _, _| match copy_replacing_with(
+                src,
+                dst,
+                MoveSeams {
+                    stage_copy_override: Some(|_, staged| {
+                        std::fs::write(staged, b"partial")?;
+                        Err(io::Error::from_raw_os_error(libc::ENOSPC))
+                    }),
+                    ..MoveSeams::PLACE
+                },
+            ) {
+                Ok(()) => ItemOutcome::Copied,
+                Err(error) => ItemOutcome::Failed(error),
+            },
+        );
+        assert_eq!(
+            queue.summary(),
+            crate::i18n::format("files-not-enough-space", &[])
+        );
+        assert_eq!(std::fs::read(&source).unwrap(), b"source bytes");
+        assert!(!destination.exists());
+        assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 1);
     }
 }

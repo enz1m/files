@@ -1851,3 +1851,5 @@ files-image-text-denied = Toegang tot tekstherkenning is geweigerd
 files-image-text-busy = De lokale AI is bezig. Probeer het zo opnieuw.
 files-image-text-prompt = Het AI-toestemmingsvenster kon niet worden geopend
 files-image-text-failed = De tekst in de afbeelding kon niet worden gelezen
+
+files-not-enough-space = Er is onvoldoende ruimte op de bestemming.

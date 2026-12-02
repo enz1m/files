@@ -3,7 +3,7 @@
 use super::publish::{
     CopiedSources, copy_tree_into, fsync_dir, fsync_staged, marker_sibling, publish_with_backup,
     remove_stage_residue_fallible, remove_stage_residue_report, reserve_unused_sibling,
-    source_kept,
+    source_kept, transfer_error,
 };
 use super::*;
 
@@ -338,8 +338,7 @@ pub(crate) fn copy_new_for_move(src: &Path, dst: &Path) -> Result<CopiedSources,
     if let SourceKind::Unsupported(msg) = &src_kind {
         return Err(msg.clone());
     }
-    let copied =
-        copy_source_exclusive(&src_kind, src, dst, &mut || {}).map_err(|e| e.to_string())?;
+    let copied = copy_source_exclusive(&src_kind, src, dst, &mut || {}).map_err(transfer_error)?;
     if let Err(err) = fsync_staged(dst) {
         let cleanup = remove_stage_residue_report(dst);
         return Err(format!("{err}{cleanup}"));
@@ -560,11 +559,11 @@ pub(crate) fn stage_source_and_flush_with_progress(
             Ok(()) => (candidate, CopiedSources::default()),
             Err(err) => {
                 let cleanup = remove_stage_residue_report(&candidate);
-                return Err(format!("{err}{cleanup}"));
+                return Err(format!("{}{cleanup}", transfer_error(err)));
             }
         }
     } else {
-        stage_source_exclusive(&src_kind, src, dst, entry_copied).map_err(|e| e.to_string())?
+        stage_source_exclusive(&src_kind, src, dst, entry_copied).map_err(transfer_error)?
     };
 
     if let Err(err) = fsync_staged(&staged) {
@@ -573,7 +572,7 @@ pub(crate) fn stage_source_and_flush_with_progress(
     }
     if let Err(err) = (seams.after_stage_flush)(src, &staged) {
         let cleanup = remove_stage_residue_report(&staged);
-        return Err(format!("{err}{cleanup}"));
+        return Err(format!("{}{cleanup}", transfer_error(err)));
     }
 
     Ok((staged, copied))

@@ -446,11 +446,12 @@ impl ConflictQueue {
             .iter()
             .filter(|r| r.outcome == ItemOutcome::Skipped)
             .count();
-        let failed = self
-            .resolved
-            .iter()
-            .filter(|r| matches!(r.outcome, ItemOutcome::Failed(_)))
-            .count();
+        let mut failures = self.resolved.iter().filter_map(|item| match &item.outcome {
+            ItemOutcome::Failed(reason) => Some(reason),
+            _ => None,
+        });
+        let first_failure = failures.next();
+        let failed = usize::from(first_failure.is_some()) + failures.count();
         let mut parts = Vec::new();
         if moved > 0 {
             parts.push(crate::i18n::format(
@@ -482,11 +483,14 @@ impl ConflictQueue {
                 &[("skipped", (skipped).to_string())],
             ));
         }
-        if failed > 0 {
-            parts.push(crate::i18n::format(
-                "files-failed-failed-edcbe6ee",
-                &[("failed", (failed).to_string())],
-            ));
+        if let Some(reason) = first_failure {
+            if failed > 1 {
+                parts.push(crate::i18n::format(
+                    "files-failed-failed-edcbe6ee",
+                    &[("failed", failed.to_string())],
+                ));
+            }
+            parts.push(reason.clone());
         }
         if parts.is_empty() {
             crate::i18n::tr("Nothing to paste").to_owned()

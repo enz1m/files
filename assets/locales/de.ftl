@@ -1856,3 +1856,5 @@ files-image-text-denied = Der Zugriff auf die Texterkennung wurde verweigert
 files-image-text-busy = Die lokale KI ist ausgelastet. Versuchen Sie es gleich noch einmal.
 files-image-text-prompt = Die KI-Berechtigungsabfrage konnte nicht geöffnet werden
 files-image-text-failed = Der Text im Bild konnte nicht gelesen werden
+
+files-not-enough-space = Am Ziel ist nicht genügend Speicherplatz verfügbar.

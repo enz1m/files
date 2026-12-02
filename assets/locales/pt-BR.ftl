@@ -1851,3 +1851,5 @@ files-image-text-denied = O acesso ao reconhecimento de texto foi negado
 files-image-text-busy = A IA local está ocupada. Tente novamente em instantes.
 files-image-text-prompt = Não foi possível abrir o pedido de permissão da IA
 files-image-text-failed = Não foi possível ler o texto da imagem
+
+files-not-enough-space = Não há espaço suficiente no destino.

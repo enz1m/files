@@ -1967,3 +1967,5 @@ files-image-text-denied = رُفض السماح باستخدام ميزة الت
 files-image-text-busy = الذكاء الاصطناعي المحلي مشغول. حاول مرة أخرى بعد قليل.
 files-image-text-prompt = تعذّر فتح طلب إذن الذكاء الاصطناعي
 files-image-text-failed = تعذّرت قراءة النص من الصورة
+
+files-not-enough-space = لا توجد مساحة كافية في الوجهة.

@@ -1909,3 +1909,5 @@ files-image-text-denied = Odmówiono dostępu do rozpoznawania tekstu
 files-image-text-busy = Lokalna AI jest zajęta. Spróbuj ponownie za chwilę.
 files-image-text-prompt = Nie udało się otworzyć monitu o uprawnienia dla AI
 files-image-text-failed = Nie udało się odczytać tekstu z obrazu
+
+files-not-enough-space = Brak wolnego miejsca w miejscu docelowym.

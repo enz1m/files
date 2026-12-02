@@ -1851,3 +1851,5 @@ files-image-text-denied = A szövegfelismeréshez való hozzáférés megtagadva
 files-image-text-busy = A helyi MI foglalt. Próbálkozzon újra egy kis idő múlva.
 files-image-text-prompt = Nem sikerült megnyitni az MI engedélykérését
 files-image-text-failed = Nem sikerült beolvasni a kép szövegét
+
+files-not-enough-space = Nincs elég hely a célhelyen.
