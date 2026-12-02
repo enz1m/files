@@ -1,5 +1,3 @@
-// Drop, helper ownership, and persistence roots.
-
 use super::*;
 
 impl Drop for App {
@@ -31,14 +29,11 @@ pub(crate) struct PersistenceRoots {
     // Held authority over the bookmarks file, or `None` when the path
     // could not be resolved/provisioned/opened.
     pub(crate) pin_authority: Option<enzui_core::state_authority::StateAuthority>,
-    // Resolved bookmarks path; `None` when unresolvable or disarmed.
     pub(crate) pin_path: Option<std::path::PathBuf>,
     // Boot refusal when the path or parent could not be provisioned or
     // opened; becomes `model.pins_refused`.
     pub(crate) pin_boot_refusal: Option<services::PinRefusal>,
-    // Bounded feature-state persistence mode.
     pub(crate) features_persistence: features::FeaturesPersistence,
-    // Bounded download settings persistence mode.
     pub(crate) downloads_settings: downloads::SettingsPersistence,
     // The Trash data root (`$XDG_DATA_HOME`), or a unique `/tmp` sandbox.
     pub(crate) home_data_dir: std::path::PathBuf,
@@ -55,11 +50,7 @@ pub(crate) struct PersistenceRoots {
     pub(crate) home_trash: private_data::HomeTrashAuthority,
     // Descriptor-bound durable-thumbnail authority captured at boot.
     pub(crate) thumbnail_cache: private_data::ThumbnailCacheAuthority,
-    // Loads view settings off-thread through a
-    // [`enzui_core::persist::LoadController`], publishing defaults until
-    // [`Msg::ViewSettingsLoaded`] applies the result. `false` loads
-    // synchronously so fixtures can assert model state right after
-    // construction; production always sets `true`.
+    // Production loads view settings off-thread; fixtures can load synchronously.
     pub(crate) async_view_settings_boot: bool,
 }
 

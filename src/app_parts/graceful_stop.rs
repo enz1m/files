@@ -4,10 +4,8 @@ use super::*;
 use enzui_agent_app::{StopChoice, StopRequest, activity_consequences};
 use enzui_core::operation_activity::ActivityControl;
 
-// An accepted stop in progress.
 #[derive(Debug, Clone)]
 pub(crate) struct Stopping {
-    // The work the person reviewed, by key.
     reviewed: Vec<String>,
 }
 

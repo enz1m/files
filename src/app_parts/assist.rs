@@ -1,13 +1,8 @@
-// Window roles, activity, toasts, downloads, drops, and dialogs.
-
 use super::*;
 
-// How long typing rests before an Everywhere search walk starts.
 const SEARCH_SETTLE: std::time::Duration = std::time::Duration::from_millis(250);
 
 impl App {
-    // Which of this app's roles the window `id` is showing, mapping the
-    // process-local id to the launch-stable [`WindowRole`].
     pub(crate) fn role_of(&self, id: iced::window::Id) -> Option<WindowRole> {
         if self.main_window == Some(id) {
             return Some(WindowRole::Main);
@@ -15,10 +10,7 @@ impl App {
         self.previews.get(&id).map(preview::Preview::role)
     }
 
-    // The bounds a restored window size is clamped against.
-    //
-    // Uses the main window's width, or a generous fallback before the first
-    // resize, since clamping to zero would collapse every window.
+    // Clamp against a fallback until the main window reports a width.
     pub(crate) fn output_bounds(&self) -> (f32, f32) {
         if self.window_width > 0.0 {
             // Height is not tracked; this bound cannot shrink a restored window.
@@ -28,10 +20,7 @@ impl App {
         }
     }
 
-    // Writes pending window geometry, if any, from the close arm.
-    //
-    // I/O failures are ignored: this runs on the path to `iced::exit()`, and a
-    // read-only state directory must not block closing.
+    // A read-only state directory must not block exit.
     pub(crate) fn flush_placement(&mut self) {
         let Some(path) = self.placement_path.clone() else {
             return;
@@ -49,13 +38,10 @@ impl App {
         }
     }
 
-    // The daemon's per-window theme, shared by every window.
     pub(crate) fn theme(&self, _id: iced::window::Id) -> iced::Theme {
         self.themes.iced_theme()
     }
 
-    // Starts the recursive-search walk for the current query, rooted at `cwd`;
-    // an empty query starts nothing.
     pub(crate) fn recursive_search_task(&mut self) -> Task<Msg> {
         // Bumped first, so clearing the query still invalidates an in-flight walk.
         let generation = self.model.begin_search();
@@ -73,8 +59,6 @@ impl App {
         let root = self.model.cwd.clone();
         let stamp_root = root.clone();
         let stamp_query = query.clone();
-        // Typing settles before a walk starts, so a word is one walk, not one
-        // per letter.
         let (task, handle) = Task::run(
             recursive_search(root, query, self.model.show_hidden, SEARCH_SETTLE),
             move |batch| Msg::SearchResultsReady {
@@ -103,11 +87,7 @@ impl App {
         self.activity_clock.elapsed().as_millis() as u64
     }
 
-    // Posts a transient outcome to the [`ToastHost`] and mirrors it into
-    // `model.status_message`, the only permitted writer.
-    //
-    // `Error` and `Warning` announce as `Role::Alert`, other tones as
-    // `Role::Status`. Identical repeated messages coalesce into one row.
+    // Error and warning toasts announce as alerts; identical messages coalesce.
     pub(crate) fn post_status(&mut self, text: impl Into<String>, tone: ToastTone) {
         let text = self.note_status(text);
         self.toasts
@@ -125,8 +105,6 @@ impl App {
         }
     }
 
-    // Raises the Downloads failure as a sticky error toast. The queue owns the
-    // failure; a new one replaces the toast and a cleared one withdraws it.
     pub(crate) fn reconcile_transfer_failure_toast(&mut self) {
         let current = self.model.downloads.banner_error();
         if self
@@ -237,8 +215,7 @@ impl App {
         token
     }
 
-    // Ends an activity that turned out to need the person (a password, a
-    // choice) without leaving a "cancelled" row behind; the retry starts its own.
+    // Credential and choice prompts retire the activity without recording cancellation.
     pub(crate) fn drop_file_activity(&mut self, token: activity::FileActivity) {
         self.finish_file_activity(token, 0, TerminalOutcome::Cancelled, String::new());
         let _ = self.activity_center.dismiss(token.key);
@@ -255,8 +232,6 @@ impl App {
             .set_live_phase(token.key, token.generation, phase);
     }
 
-    // Applies runtime consequences of a feature-state change from `prior`,
-    // returning a reload task when the active screen becomes unavailable.
     pub(crate) fn reconcile_feature_changes(&mut self, prior: &features::Features) -> Task<Msg> {
         let mut needs_reload = false;
         for id in features::FeatureId::ALL {
@@ -351,9 +326,7 @@ impl App {
         }
     }
 
-    // Starts every transfer the queue's concurrency cap just released.
-    //
-    // Call wherever a slot can open; `DownloadQueue::promote` decides order.
+    // Promote pending transfers whenever a concurrency slot opens.
     pub(crate) fn start_promoted(&mut self) -> Task<Msg> {
         if !self.model.features.enabled(features::FeatureId::Downloads) {
             return Task::none();
@@ -367,11 +340,7 @@ impl App {
         Task::batch(jobs.into_iter().map(downloads::transfer_task))
     }
 
-    // Validates a drag or keyboard drop and routes it through `BeginPaste`. A
-    // refusal never touches disk; it only posts a status.
-    //
-    // The checks stat every item and the target, so they run on a worker: a
-    // drop onto a slow network folder must not freeze the window.
+    // Validating a drop can stat slow network paths, so keep it off the UI thread.
     pub(crate) fn route_item_drop(&mut self, req: enzui_core::drag::ItemDropRequest) -> Task<Msg> {
         let context = drag_drop::DropContext::of(&self.model);
         Task::perform(
@@ -397,12 +366,7 @@ impl App {
         }
     }
 
-    // The keyboard "Move to…" / "Copy to…" invoker: opens the portal directory
-    // chooser.
-    //
-    // The chosen folder returns through [`Msg::MoveSelectionToFolder`] or
-    // [`Msg::CopySelectionToFolder`], the same validation as a pointer drop. An
-    // empty selection or a missing portal reports a visible status.
+    // Keyboard transfers pass through the same validation as pointer drops.
     pub(crate) fn begin_pick_destination(&mut self, copy: bool) -> Task<Msg> {
         if drag_drop::selected_ids_in_order(&self.model).is_empty() {
             self.post_status(
@@ -428,9 +392,7 @@ impl App {
             .map_or_else(Task::none, iced::window::invalidate_only)
     }
 
-    // The one `Msg::DialogEvent` presentation currently visible, in the same
-    // precedence order as [`Self::view`]. The delete confirmation is excluded:
-    // its typed `ConfirmDialogEvent` owns a separate focus lifecycle.
+    // The delete confirmation owns a separate focus lifecycle through ConfirmDialogEvent.
     pub(crate) fn active_generic_dialog(&self) -> Option<ActiveGenericDialog> {
         if self.model.conflicts.is_some() {
             Some(ActiveGenericDialog::Conflict)

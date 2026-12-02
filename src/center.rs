@@ -61,10 +61,7 @@ fn location_result() -> Value {
     enzui_agent::center::object_schema(json!({"folder": {"type": "string"}}), &["folder"])
 }
 
-/// The agent catalogue, always in English: an installed app's runtime
-/// catalogue must match its packaged (English) manifest byte for byte, and its
-/// descriptor hashes (which saved permissions are bound to) must not change
-/// with the session's language.
+// Locale changes must preserve the packaged English catalogue and saved permission hashes.
 pub(crate) fn registry() -> AppFunctionRegistry<CenterCall> {
     crate::i18n::for_locale(enzui_core::localization::Locale::default()).scope(localized_registry)
 }

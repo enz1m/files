@@ -4,7 +4,6 @@
 use super::*;
 
 impl App {
-    // Publish the current bookmarks through the held authority.
     pub(crate) fn save_bookmarks(&mut self) -> SaveOutcome {
         use enzui_core::state_authority::PublishCustody;
 
@@ -60,11 +59,7 @@ impl App {
         }
     }
 
-    // Whether the async view-settings load is still in flight.
-    //
-    // While `true`, every reducer arm that mutates a
-    // [`view_settings_store::ViewSettings::snapshot`] field must refuse, or a
-    // pre-load snapshot would overwrite the durable record.
+    // Reject edits while loading so defaults cannot overwrite durable view settings.
     pub(crate) fn view_settings_load_pending(&self) -> bool {
         self.view_settings_controller
             .as_ref()

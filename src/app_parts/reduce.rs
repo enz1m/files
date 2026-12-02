@@ -1,5 +1,3 @@
-// Update dispatch and window views.
-
 use super::*;
 
 impl App {
@@ -714,11 +712,7 @@ impl App {
         }
     }
 
-    // The daemon's `window::Id`-keyed view: a preview or the browser.
-    //
-    // `iced::application`'s `view` has no window id, which is why multi-window
-    // needs a daemon. `main_view` stays separate so tests call what the runtime
-    // calls.
+    // The daemon's window ID selects the preview or browser view.
     pub(crate) fn view_window(&self, id: iced::window::Id) -> Element<'_, Msg> {
         match self.previews.get(&id) {
             Some(p) => view::preview::view(

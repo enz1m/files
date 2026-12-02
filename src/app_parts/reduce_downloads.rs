@@ -1,5 +1,3 @@
-// Downloads-panel reducer arms.
-
 use super::*;
 
 impl App {
@@ -56,12 +54,10 @@ impl App {
                     .downloads
                     .try_publish(&mut self.downloads_settings)
                 {
-                    // Ok: commit the new model and clear durability debt.
                     Ok(()) => {
                         self.model.downloads.settings_durability_debt = false;
                         return self.start_promoted();
                     }
-                    // Unchanged: roll back to the pre-Apply snapshot.
                     Err(downloads::SettingsPublishOutcome::Unchanged) => {
                         self.model.downloads.settings = old_settings;
                         self.model.downloads.settings_draft = old_draft;
@@ -73,7 +69,6 @@ impl App {
                         self.model.downloads.settings_draft.error =
                             Some(crate::i18n::tr("settings could not be saved").into());
                     }
-                    // Rotated: the new model is live but owes durability.
                     Err(downloads::SettingsPublishOutcome::Rotated) => {
                         self.model.downloads.settings_durability_debt = true;
                         return self.start_promoted();
@@ -113,12 +108,8 @@ impl App {
                 Ok(()) => {
                     self.model.downloads.settings_durability_debt = false;
                 }
-                Err(downloads::SettingsPublishOutcome::Unchanged) => {
-                    // Retained model unchanged, debt persists.
-                }
-                Err(downloads::SettingsPublishOutcome::Rotated) => {
-                    // Already rotated; debt persists.
-                }
+                Err(downloads::SettingsPublishOutcome::Unchanged) => {}
+                Err(downloads::SettingsPublishOutcome::Rotated) => {}
                 Err(downloads::SettingsPublishOutcome::Lost) => {
                     self.model.downloads.settings_durability_debt = false;
                     self.model.downloads.settings_refusal =
@@ -150,7 +141,7 @@ impl App {
                         self.model.downloads.settings_refusal = None;
                         self.model.downloads.settings_durability_debt = false;
                     }
-                    _ => {} // refusal persists from load
+                    _ => {}
                 }
             }
         }
@@ -166,22 +157,18 @@ impl App {
             Ok(()) => {
                 self.model.downloads.adopt_defaults();
             }
-            // Unchanged keeps the old model and refusal.
             Err(downloads::SettingsPublishOutcome::Unchanged) => {}
             // Rotated adopts the defaults and clears the refusal, owing durability.
             Err(downloads::SettingsPublishOutcome::Rotated) => {
                 self.model.downloads.adopt_defaults();
                 self.model.downloads.settings_durability_debt = true;
             }
-            // Lost keeps the old model and enters custody refusal.
             Err(downloads::SettingsPublishOutcome::Lost) => {
                 self.model.downloads.settings_refusal =
                     Some(downloads::SettingsRefusal::ReadFailed);
                 self.model.downloads.settings_durability_debt = false;
             }
-            Err(downloads::SettingsPublishOutcome::Unavailable) => {
-                // Preserve old model and refusal.
-            }
+            Err(downloads::SettingsPublishOutcome::Unavailable) => {}
             #[cfg(test)]
             Err(downloads::SettingsPublishOutcome::Disarmed) => {
                 self.model.downloads.adopt_defaults();

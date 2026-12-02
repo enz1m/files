@@ -1,5 +1,3 @@
-// Journal undo/redo and prompt helpers.
-
 use super::*;
 
 impl App {

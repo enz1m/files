@@ -1,8 +1,4 @@
-// Archive extraction and compression reducer arms.
-//
-// Every arm here only decides and dispatches; the filesystem work runs on
-// [`crate::archive::ArchiveWork`]'s bounded owner and returns as
-// [`Msg::ArchiveSettled`].
+// The bounded archive worker owns filesystem operations.
 
 use super::*;
 use crate::archive::{ArchiveFormat, ArchiveResult, ArchiveVerb};

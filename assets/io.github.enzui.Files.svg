@@ -14,7 +14,6 @@
     </filter>
   </defs>
 
-  <!-- landscape keyline; folder 88 x 76 (20..108 x 28..104); back ends under the flap; handle line on the flap -->
   <g filter="url(#enz-files-drop)">
     <path d="M29 28 H45 Q48.5 28 51 30.5 L54.5 34 H99 A9 9 0 0 1 108 43 V64 H20 V37 A9 9 0 0 1 29 28 Z" fill="#EE8C22"/>
     <rect x="28" y="38" width="72" height="40" rx="4" fill="#C9D3E2" transform="rotate(-5 64 58)"/>

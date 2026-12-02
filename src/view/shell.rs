@@ -40,8 +40,7 @@ pub(crate) const PARENT_FOLDER_LABEL: &str = "Go to parent folder";
 /// The location bar keeps room for the current folder name and Copy path.
 const LOCATION_MIN_WIDTH: f32 = 180.0;
 
-/// The fluid floor covers the whole leading run: Back, Forward and Up share the
-/// content row with the location bar, so they count against the same minimum.
+// Include the navigation buttons in the location bar's minimum layout width.
 fn location_run_min_width(theme: &EnzTheme) -> f32 {
     let button =
         enzui_widgets::toolbar_icon::TitlebarAffordanceTokens::DEFAULT.effective_control_size();

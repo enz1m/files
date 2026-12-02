@@ -1,5 +1,3 @@
-// App construction and boot.
-
 use super::*;
 
 impl App {
@@ -38,7 +36,6 @@ impl App {
             async_view_settings_boot,
         } = roots;
         let home = services::home_dir();
-        // Capture paths expand against the isolated HOME.
         let startup_directory_requested =
             requested.is_some() || std::env::var_os("FILES_APP_START_DIR").is_some();
         let start = requested
@@ -54,23 +51,15 @@ impl App {
         // reordered or unpinned.
         model.promote_default_places_to_pins();
         model.cwd.clone_from(&start);
-        // View settings are restored before the first directory read, so frame one
-        // uses them. A corrupt or future-version file yields defaults and a summary,
-        // and the store stays write-protected so an edit cannot replace the refused
-        // bytes. Must follow setting `cwd`.
+        // Restore view settings after cwd is set and before the first directory read.
         let vs_store = view_settings_store::store(view_settings_path.as_deref());
-        // Shortcut overrides are a small bounded file, read before the first
-        // key event so a rebind answers from frame one. A refused file opens
-        // with defaults and a notice; the store stays write-protected.
+        // Load shortcut overrides before accepting keys; refused files stay write-protected.
         let shortcuts_store = keybindings::store(shortcuts_path.as_deref());
         let shortcuts_load = shortcuts_store.load();
         model.shortcuts_notice = shortcuts_load.user_summary();
         let shortcuts = keybindings::catalog(shortcuts_load.into_value());
         keybindings::install(&shortcuts);
-        // Production publishes defaults and loads off-thread via
-        // [`enzui_core::persist::LoadController::begin`], settled by
-        // `Msg::ViewSettingsLoaded`. The eager branch is reachable only from test
-        // roots, which set `async_view_settings_boot = false`.
+        // Production reads view settings off-thread; test roots can opt into a synchronous load.
         let (
             view_settings_load_notice,
             view_settings_controller,
@@ -85,8 +74,7 @@ impl App {
             let mut controller = enzui_core::persist::LoadController::new();
             match controller.begin(&vs_store) {
                 Ok(load_task) => {
-                    // The settlement applies the load only while the model token
-                    // still equals this baseline, so edits made meanwhile win.
+                    // Preserve model edits made while view settings were loading.
                     let baseline = view_settings_store::ViewSettings::baseline_token(&model);
                     (
                         None,
@@ -100,7 +88,7 @@ impl App {
                     )
                 }
                 Err(err) => {
-                    // No worker slot: report it and continue with defaults.
+                    // Keep the defaults if the worker cannot start.
                     (
                         Some(crate::i18n::format(
                             "files-view-settings-could-not-be-loaded-815567aa",
@@ -116,7 +104,6 @@ impl App {
             let persisted = vs_store.load();
             let notice = persisted.user_summary();
             model.apply_view_settings(persisted.value());
-            // The saved tabs, unless this launch names its own folder.
             if !startup_directory_requested {
                 model.restore_session(&persisted.value().tabs, persisted.value().active_tab);
             }
@@ -146,9 +133,7 @@ impl App {
             }
             let _ = outcome;
         }
-        // A first run starts with the default pins; a v2 file is authoritative even
-        // with every default unpinned. Legacy files hold only custom bookmarks,
-        // which are appended after the defaults.
+        // A v2 pin list is authoritative, even if it omits every default.
         if let Some(ref authority) = pin_authority_root {
             let defaults = model.bookmarks.clone();
             match services::load_sidebar_pins_from_authority(authority, &defaults) {
@@ -176,7 +161,6 @@ impl App {
         let mut startup_open_with_mime: Option<String> = None;
         let mut startup_torrent_fixture = false;
         let mut startup_activity_fixture = false;
-        // Capture-only: one outcome toast in either tone.
         let mut startup_toast_fixture: Option<(String, ToastTone)> = None;
         // `properties` inspects `start`; `properties:<path>` inspects that path.
         if let Some(rest) = open.strip_prefix("properties") {
@@ -265,7 +249,6 @@ impl App {
             model.open_select_matching();
             "*.png".clone_into(&mut model.select_matching_draft);
         } else if open == "open-with" {
-            // Loading state over the real MIME database; no candidate fixture.
             let mime = "text/plain".to_owned();
             model.open_with = Some(open_with::OpenWithState::for_target(
                 "notes.txt",
@@ -273,8 +256,6 @@ impl App {
             ));
             startup_open_with_mime = Some(mime);
         } else if open == "attach" {
-            // Capture-only seed with a sample discovery result; the live Discover
-            // button runs the injected scanner.
             let a = network::AttachState {
                 discovered: network::parse_discovery(services::DISCOVERY_FIXTURE),
                 discovery: network::DiscoveryState::Found,
@@ -306,8 +287,7 @@ impl App {
                 },
             );
         } else if open == "grid" || open == "grid-details" {
-            // Capture-only: Grid view. `grid-details` also opens the inspector on
-            // the first regular file, to show a video before and after its poster.
+            // The grid-details fixture opens the inspector on the first regular file.
             model.view_mode = model::ViewMode::Grid;
             if open == "grid-details"
                 && let Ok(entries) = services::read_directory(&start)
@@ -381,21 +361,18 @@ impl App {
             model.storage_ready = true;
             model.storage_locations = crate::storage::capture_fixture(&model.home);
         } else if open == "computer" || open == "computer-phones" {
-            // Capture-only: the Computer screen with `model.drives` filled
-            // synchronously, since capture does not settle the async drive load.
+            // Capture loads drives synchronously because it cannot wait for the worker.
             model.navigate_screen(
                 model::Screen::Computer,
                 PathBuf::from(services::COMPUTER_VIEW_ROOT),
             );
             model.drives = services::list_drives();
-            // `computer-phones` adds one closed and one open phone.
             if open == "computer-phones" {
                 model.storage_capture =
                     std::env::var("FILES_APP_CAPTURE_SETTLED").as_deref() == Ok("1");
                 model.phones = crate::devices::phones::capture_fixture();
             }
         } else if open == "details" {
-            // Capture-only: the inspector with the first regular file selected.
             if let Ok(entries) = services::read_directory(&start) {
                 let first_file = entries
                     .iter()
@@ -411,7 +388,6 @@ impl App {
             model.search_active = true;
             model.filters_open = true;
         } else if open == "search-empty" {
-            // A search query that matches nothing, to shoot the empty state.
             model.search_active = true;
             "zzzznomatch".clone_into(&mut model.search_query);
         } else if let Some(rest) = open.strip_prefix("bulk-rename") {
@@ -438,10 +414,7 @@ impl App {
                 }
             }
         } else if let Some(rest) = open.strip_prefix("context") {
-            // Capture-only context menu on the first file, or the first directory
-            // with `context:dir`. The directory is read synchronously because the
-            // surface renders only against an entry in `visible_entries()`. The
-            // anchor (40, 120) stays on-screen at every capture rung.
+            // Load the directory before capture so the menu can resolve a visible entry.
             let want_dir = rest == ":dir";
             if let Ok(entries) = services::read_directory(&start) {
                 let pick = entries
@@ -476,8 +449,7 @@ impl App {
                 }
             }
         } else if let Some(rest) = open.strip_prefix("pin-hover") {
-            // Capture-only drop-to-pin state: a nested compositor cannot synthesise
-            // an OS file drag. Uses the same `pin_hover_begin` as the event arm.
+            // Use the runtime pin-hover path to simulate a drag in a nested capture.
             let target = rest
                 .strip_prefix(':')
                 .map_or_else(|| start.clone(), PathBuf::from);
@@ -486,8 +458,6 @@ impl App {
         // Loaded before the first window opens, so windows restore without jumping.
         // Tests have no `placement_path`, so they never rewrite real geometry.
         let placement = match placement_path.as_deref() {
-            // A malformed or absent file opens at defaults rather than refusing to
-            // start.
             Some(path) => {
                 PlacementTracker::with_loaded(enzui_core::window_placement::load(path).into_map())
             }
@@ -496,7 +466,6 @@ impl App {
 
         let (themes, theme_boot) = ThemeIntegration::boot();
         let downloads_enabled = model.features.enabled(features::FeatureId::Downloads);
-        // Baseline of the booting state, so only a real edit writes.
         let view_settings_gate = enzui_core::persist::SaveGate::with_baseline(
             vs_store,
             view_settings_store::ViewSettings::token(&model),
@@ -636,8 +605,7 @@ impl App {
             );
         }
         if let Some((text, tone)) = startup_toast_fixture {
-            // Capture-only, with a long dwell for the screenshot. Leaves
-            // `status_message` alone: `post_status` is its only writer.
+            // Keep screenshot toast dwell independent of the status-message writer.
             app.toasts.push(
                 ToastSpec::new(text)
                     .tone(tone)
@@ -666,7 +634,6 @@ impl App {
                 .map(downloads::transfer_task)
                 .collect();
         }
-        // `Task::none()` in test fixtures, whose state is already loaded.
         tasks.push(view_settings_boot_task);
         #[cfg(not(test))]
         if let Some(root) = crate::extensions::Catalog::root_path() {
@@ -712,10 +679,7 @@ impl App {
         self
     }
 
-    // The daemon's boot function: builds the state and opens the main window.
-    //
-    // The window id arrives later as a message, so [`App::main_window`] is an
-    // `Option` and the size is requested in the `MainWindowOpened` arm.
+    // The window ID and initial size arrive with MainWindowOpened.
     pub(crate) fn boot() -> (Self, Task<Msg>) {
         #[cfg_attr(
             test,
@@ -769,8 +733,6 @@ impl App {
         // prepared off the UI thread, so first paint is deterministic.
         if std::env::var("FILES_APP_CAPTURE_SETTLED").as_deref() == Ok("1") {
             let root = app.model.cwd.clone();
-            // The same descriptor-relative cache path as the real scheduler; `None`
-            // means durable caching is off.
             let cache = app.durable_cache_root_for_dispatch();
             let capture = Task::perform(prepare_capture(root, cache), |(entries, thumbnails)| {
                 Msg::CapturePrepared {
@@ -818,7 +780,6 @@ impl App {
         std::iter::once(capture).chain(transfers).collect()
     }
 
-    // Window startup retains constructor-armed transfers.
     pub(crate) fn assemble_windowed_boot(
         load: Task<Msg>,
         open: Task<Msg>,

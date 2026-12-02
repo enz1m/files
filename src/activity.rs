@@ -1,5 +1,3 @@
-// Application wiring for the shared operation activity center.
-
 use enzui_core::operation_activity::{
     Activity, ActivityCenter, ActivityControl, ActivityKey, ActivityKind, ActivityProgress,
     Generation, ProviderId, PublishOutcome, TerminalOutcome,
@@ -7,7 +5,6 @@ use enzui_core::operation_activity::{
 
 pub(crate) const FILES: ProviderId = ProviderId("files");
 
-// Identity carried from an off-thread file operation's dispatch to its reply.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct FileActivity {
     pub(crate) key: ActivityKey,
@@ -66,7 +63,6 @@ pub(crate) fn finish(
     center.finish(activity.key, activity.generation, outcome, now_ms)
 }
 
-// Offers Cancel on a live row whose operation honours it.
 pub(crate) fn offer_cancel(center: &mut ActivityCenter, activity: FileActivity, now_ms: u64) {
     if let Some(row) = center.get(activity.key).cloned() {
         let _ = center.publish(row.controls([ActivityControl::Cancel]), now_ms);

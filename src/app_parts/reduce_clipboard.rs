@@ -1,5 +1,3 @@
-// Clipboard, paste, and conflict reducer arms.
-
 use super::*;
 use enzui_core::operation_activity::ActivityProgress;
 use iced::futures::{SinkExt, StreamExt};
@@ -452,7 +450,6 @@ impl App {
                 Task::none()
             };
         }
-        // No decision was needed: the whole paste is already done.
         let summary = queue.summary();
         let terminal = if queue
             .resolved

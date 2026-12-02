@@ -5,7 +5,6 @@ use super::*;
 use crate::devices::{DeviceError, DeviceOp};
 
 impl App {
-    // Refresh the kernel fallback for removable media.
     pub(crate) fn enumerate_devices(&mut self) -> Task<Msg> {
         let task = self.device_work.enumerate();
         Task::perform(task, |settlement| {
@@ -288,7 +287,7 @@ impl App {
             detail.clone(),
         );
         if removed && !optical {
-            // Whether it is safe to unplug is the news, not a log line.
+            // Completion reports whether the drive can be unplugged safely.
             self.post_status(detail, ToastTone::Success);
         } else {
             self.post_outcome(detail, outcome);
@@ -296,7 +295,6 @@ impl App {
         if let Err(DeviceError::InUse(message)) = result {
             self.offer_forced_removal(&id, op, message);
         }
-        // Reloading drives re-enumerates removable media as well.
         Task::perform(load_drives(), Msg::DrivesLoaded)
     }
 }

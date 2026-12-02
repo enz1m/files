@@ -1,5 +1,3 @@
-// Features, activity, unmount, pins, and portal reducer arms.
-
 use super::*;
 
 impl App {
@@ -400,7 +398,6 @@ impl App {
                 );
                 self.finish_file_activity(activity, 1, TerminalOutcome::Completed, detail.clone());
                 self.post_status(detail, ToastTone::Success);
-                // The drive list is stale.
                 return Task::perform(load_drives(), Msg::DrivesLoaded);
             }
             Err(e) => {

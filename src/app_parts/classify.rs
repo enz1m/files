@@ -1,5 +1,3 @@
-// Event classifiers and small filesystem helpers.
-
 use super::*;
 
 pub(crate) fn classify_event_with_status(
@@ -73,7 +71,6 @@ pub(crate) fn classify_event_with_status(
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::F1),
             ..
         }) => Some(Msg::OpenShortcuts),
-        // Command shortcuts, resolved against the single binding table.
         iced::Event::Keyboard(ke @ iced::keyboard::Event::KeyPressed { .. })
             if status == iced::event::Status::Ignored =>
         {
@@ -182,11 +179,7 @@ pub(crate) fn prepare_capture(
     })
 }
 
-// Read a directory off the render thread.
-//
-// Also returns the folder's modification time taken just before the read, so
-// a later check can tell whether entries were added, removed or renamed
-// since this listing.
+// Capture mtime before listing so a later check can detect concurrent entry changes.
 pub(crate) async fn load_prepared_dir(
     path: PathBuf,
     policy: model::ProjectionPolicy,
@@ -262,7 +255,6 @@ pub(crate) fn load_trash(
     })
 }
 
-// Plans a restore off the render thread.
 pub(crate) fn plan_trash_restore(
     entry: crate::trash::TrashEntry,
 ) -> impl std::future::Future<Output = Result<crate::conflict::PastePlan, String>> + Send + 'static
@@ -557,8 +549,6 @@ pub(crate) fn delete_trash_selection(
     crate::shell_work::run(move || crate::trash::delete_trash_entries(&entries))
 }
 
-// Unmounts a filesystem off the render thread through
-// [`services::UnmountService`].
 pub(crate) fn unmount_drive(
     service: services::UnmountService,
     mount: PathBuf,
@@ -567,21 +557,18 @@ pub(crate) fn unmount_drive(
     crate::shell_work::run(move || service.unmount(&mount, &cancel))
 }
 
-// Creates a new folder off the render thread.
 pub(crate) fn new_folder(
     dir: PathBuf,
 ) -> impl std::future::Future<Output = Result<PathBuf, String>> + Send + 'static {
     crate::shell_work::run(move || services::create_folder(&dir))
 }
 
-// Creates a new file off the render thread.
 pub(crate) fn new_file(
     dir: PathBuf,
 ) -> impl std::future::Future<Output = Result<PathBuf, String>> + Send + 'static {
     crate::shell_work::run(move || services::create_file(&dir))
 }
 
-// Trashes a batch off the render thread.
 pub(crate) fn trash_selection(
     sources: Vec<PathBuf>,
     home_data_dir: PathBuf,
@@ -589,7 +576,6 @@ pub(crate) fn trash_selection(
     crate::shell_work::run(move || crate::trash::trash_batch_with(&sources, &home_data_dir))
 }
 
-// Permanently deletes a batch off the render thread.
 pub(crate) fn permanent_delete_selection(
     sources: Vec<PathBuf>,
 ) -> impl std::future::Future<Output = crate::trash::PermanentDeleteOutcome> + Send + 'static {
@@ -644,7 +630,6 @@ pub(crate) fn recursive_search(
     )
 }
 
-// Applies a bulk-rename batch off the render thread.
 pub(crate) fn apply_renames(
     operations: Vec<(PathBuf, PathBuf)>,
 ) -> impl std::future::Future<Output = services::BulkRenameOutcome> + Send + 'static {
@@ -673,7 +658,6 @@ pub(crate) fn query_mime_applications(
     )
 }
 
-// Scans paste sources off the render thread.
 pub(crate) fn plan_paste(
     sources: Vec<PathBuf>,
     dest_dir: PathBuf,
@@ -782,8 +766,6 @@ pub(crate) fn open_paste_queue(
     })
 }
 
-// Applies one conflict decision off the render thread and returns the
-// advanced queue.
 pub(crate) fn resolve_conflict(
     mut queue: conflict::ConflictQueue,
     choice: conflict::ConflictChoice,
