@@ -41,6 +41,9 @@ pub(crate) struct FileEntryProvider {
     // Fingerprint of the source fields behind metadata-cell text; filtering and
     // sorting keep the widths, so a query cannot hide a header.
     pub(crate) metadata_fingerprint: Option<u64>,
+    // The policy and source length the rows were built for, so a query
+    // refinement never narrows a projection of other entries or filters.
+    built_for: Option<(ProjectionPolicy, usize)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,9 +92,7 @@ impl FileEntryProvider {
             .iter()
             .enumerate()
             .filter(|(_, e)| policy.show_hidden || !e.is_hidden)
-            .filter(|(_, e)| {
-                !policy.search_active || query.is_empty() || e.name.to_lowercase().contains(&query)
-            })
+            .filter(|(_, e)| !policy.search_active || matches_name(&e.name, &query))
             .filter(|(_, e)| !policy.search_active || policy.search_filter_type.matches(e))
             .filter(|(_, e)| !policy.search_active || policy.search_filter_date.matches(e, now))
             .collect();
@@ -157,20 +158,65 @@ impl FileEntryProvider {
                 key: SequenceKey::new(crate::drag_drop::path_to_id(&entry.path).as_str()),
             })
             .collect();
-        FileEntryProvider {
-            selection_order: Some(IndexedClickModel::new(
-                projected.iter().map(|row| source[row.index].path.clone()),
-            )),
-            indices: projected
-                .iter()
-                .enumerate()
-                .map(|(index, row)| (row.key.clone(), index as u64))
-                .collect(),
+        let mut provider = FileEntryProvider {
             rows: projected,
             metadata_cell_widths: cell_widths,
             metadata_fingerprint: Some(fingerprint),
-        }
+            built_for: Some((policy.clone(), source.len())),
+            ..Self::default()
+        };
+        provider.reindex(source);
+        provider
     }
+
+    pub(crate) fn refine_folder_query(
+        &mut self,
+        source: &[FileEntry],
+        policy: &ProjectionPolicy,
+        previous: &str,
+    ) -> bool {
+        let current = self.built_for.as_ref().is_some_and(|(built, len)| {
+            *len == source.len()
+                && ProjectionPolicy {
+                    search_query: previous.to_owned(),
+                    ..policy.clone()
+                } == *built
+        });
+        let query = policy.search_query.to_lowercase();
+        let previous = previous.to_lowercase();
+        if !current || !query.starts_with(&previous) {
+            return false;
+        }
+        self.built_for = Some((policy.clone(), source.len()));
+        if query == previous {
+            return true;
+        }
+
+        let previous_count = self.rows.len();
+        self.rows
+            .retain(|row| matches_name(&source[row.index].name, &query));
+        if self.rows.len() != previous_count {
+            self.rows.shrink_to(self.rows.len().saturating_mul(2));
+            self.reindex(source);
+        }
+        true
+    }
+
+    fn reindex(&mut self, source: &[FileEntry]) {
+        self.selection_order = Some(IndexedClickModel::new(
+            self.rows.iter().map(|row| source[row.index].path.clone()),
+        ));
+        self.indices = self
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(index, row)| (row.key.clone(), index as u64))
+            .collect();
+    }
+}
+
+fn matches_name(name: &str, query: &str) -> bool {
+    query.is_empty() || name.to_lowercase().contains(query)
 }
 
 // Every distinct Size, Modified and Type label, formatting each distinct input

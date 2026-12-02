@@ -28,6 +28,83 @@ fn english<T>(f: impl FnOnce() -> T) -> T {
 }
 
 #[test]
+fn folder_query_edits_keep_projection_order_and_lookup_in_sync() {
+    use crate::model::{EntrySource, FileEntryProvider, ProjectionPolicy, SortKey};
+    use enzui_core::virtual_sequence::KeyedProvider;
+
+    let dir = tempfile::tempdir().unwrap();
+    for name in [
+        "Report10.txt",
+        "report2.txt",
+        "report20.txt",
+        "report20.csv",
+        ".report20.txt",
+        "Unrelated.txt",
+        "ΟΣ.txt",
+        "ΟΣΑ.txt",
+    ] {
+        std::fs::write(dir.path().join(name), []).unwrap();
+    }
+    let (mut app, _) = crate::App::new_with_start_directory(
+        crate::PersistenceRoots::disarmed(),
+        false,
+        Some(dir.path().to_path_buf()),
+    );
+    app.model
+        .set_entries(crate::services::read_directory(dir.path()).unwrap());
+    let _ = app.update(Msg::ToggleSearch);
+    let _ = app.update(Msg::SetSearchScope(false));
+    let _ = app.update(Msg::SetFilterType(SearchFilterType::Document));
+    let _ = app.update(Msg::SetSortKey(SortKey::Name));
+    let _ = app.update(Msg::SetSortAscending(false));
+
+    for query in [
+        "re",
+        "RE",
+        "report",
+        "report2",
+        "report20.txt",
+        "report",
+        "ΟΣ",
+        "ΟΣΑ",
+        "",
+    ] {
+        let _ = app.update(Msg::SearchChanged(query.into()));
+        let expected = FileEntryProvider::build(
+            &app.model.entries,
+            EntrySource::Directory,
+            &ProjectionPolicy::from_model(&app.model),
+            &app.model.visible_provider,
+        );
+        let actual = &app.model.visible_provider;
+        if query == "report20.txt" {
+            assert_eq!(app.model.projected_entries().len(), 1);
+        }
+        assert_eq!(actual.rows, expected.rows, "{query}");
+        assert_eq!(actual.indices, expected.indices, "{query}");
+        assert_eq!(
+            actual.selection_order.as_ref().unwrap().order(),
+            expected.selection_order.as_ref().unwrap().order(),
+            "{query}",
+        );
+        for (index, row) in actual.rows.iter().enumerate() {
+            assert_eq!(actual.index_of(&row.key), Some(index as u64), "{query}");
+        }
+    }
+
+    // A projection built for other filters or another inventory is rebuilt.
+    let _ = app.update(Msg::SearchChanged("re".into()));
+    let mut stale = app.model.visible_provider.clone();
+    app.model.search_filter_type = SearchFilterType::Image;
+    let policy = ProjectionPolicy::from_model(&app.model);
+    assert!(!stale.refine_folder_query(&app.model.entries, &policy, "r"));
+    app.model.search_filter_type = SearchFilterType::Document;
+    let policy = ProjectionPolicy::from_model(&app.model);
+    assert!(!stale.refine_folder_query(&app.model.entries[1..], &policy, "r"));
+    assert!(stale.refine_folder_query(&app.model.entries, &policy, "re"));
+}
+
+#[test]
 fn search_starts_in_subfolders_and_each_new_search_does_again() {
     let home = tempfile::tempdir().unwrap();
     let (mut app, _) = crate::App::new_with_start_directory(

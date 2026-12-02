@@ -250,6 +250,19 @@ impl Model {
             FileEntryProvider::build(source, source_kind, &policy, &self.visible_provider);
     }
 
+    pub(crate) fn refine_folder_query(&mut self, previous: &str) -> bool {
+        // Relative date facets depend on the clock, and Type order on translated labels.
+        self.search_active
+            && self.search_scope == SearchScope::Folder
+            && self.search_filter_date == SearchFilterDate::Any
+            && self.sort_key != SortKey::Kind
+            && self.visible_provider.refine_folder_query(
+                &self.entries,
+                &ProjectionPolicy::from_model(self),
+                previous,
+            )
+    }
+
     pub(crate) fn set_prepared_entries(
         &mut self,
         entries: Vec<FileEntry>,

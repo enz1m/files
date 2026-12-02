@@ -30,6 +30,8 @@ impl App {
             Msg::DialogEvent(event @ ModalHostEvent::Dismissed(_)) => Some(*event),
             _ => None,
         };
+        let previous_query =
+            matches!(&message, Msg::SearchChanged(_)).then(|| self.model.search_query.clone());
         let refresh_projection = matches!(
             &message,
             Msg::ToggleHidden
@@ -170,7 +172,9 @@ impl App {
             stack_focus
         };
         let focus_task = Task::batch([stack_focus, settings_focus]);
-        if refresh_projection {
+        if refresh_projection
+            && !previous_query.is_some_and(|query| self.model.refine_folder_query(&query))
+        {
             self.model.refresh_visible_provider();
         }
         self.reconcile_open_context_menu();
