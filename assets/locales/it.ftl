@@ -1108,6 +1108,7 @@ files-new-folder-a5a6acd5 = { "Nuova cartella" }
 files-new-folder-f352e948 = { "Nuova cartella" }
 files-new-tab-b758176e = { "Nuova scheda" }
 files-new-tab-ctrl-t-74148323 = { "Nuova scheda (Ctrl+T)" }
+files-new-window-action = { "Nuova finestra" }
 files-newer-b994e383 = { "Più recenti" }
 files-next-tab-0453e11c = { "Scheda successiva" }
 files-no-application-is-set-to-open-27909461 = { "Nessuna applicazione è impostata per aprire i progetti. Scegline una in Impostazioni → Sviluppo." }

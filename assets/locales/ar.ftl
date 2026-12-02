@@ -1186,6 +1186,7 @@ files-new-folder-a5a6acd5 = { "مجلد جديد" }
 files-new-folder-f352e948 = { "مجلد جديد" }
 files-new-tab-b758176e = { "لسان جديد" }
 files-new-tab-ctrl-t-74148323 = { "لسان جديد (Ctrl+T)" }
+files-new-window-action = { "نافذة جديدة" }
 files-newer-b994e383 = { "أحدث" }
 files-next-tab-0453e11c = { "اللسان التالي" }
 files-no-application-is-set-to-open-27909461 = { "لم يُعيَّن تطبيق لفتح المشاريع. اختر واحدًا في الإعدادات ← التطوير." }

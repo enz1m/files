@@ -16,7 +16,7 @@ pub(crate) mod widgets;
 
 use crate::model::Model;
 
-pub(crate) use shell::{FILES_MENU_NEW_TAB, files_menu_model};
+pub(crate) use shell::{FILES_MENU_NEW_TAB, FILES_MENU_NEW_WINDOW, files_menu_model};
 
 pub(crate) const EMPTY_FOLDER_TITLE: &str = "This folder is empty";
 
@@ -84,7 +84,7 @@ pub(crate) fn search_empty(model: &Model) -> SearchEmpty {
     if filtered {
         actions.push(WidenSearch::ClearFilters);
     }
-    if recursive && !model.show_hidden {
+    if recursive && !model.shared.show_hidden {
         actions.push(WidenSearch::ShowHidden);
     }
     actions.truncate(2);

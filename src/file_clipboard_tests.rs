@@ -53,7 +53,7 @@ impl Clipboard {
             reads: 0,
             refuse_offer: false,
         })));
-        app.file_clipboard = file_clipboard::Runtime::with_provider(Arc::new(clipboard.clone()));
+        app.shared.file_clipboard = file_clipboard::Runtime::with_provider(Arc::new(clipboard.clone()));
         clipboard
     }
     pub(crate) fn set(&self, transfer: FileTransfer) {
@@ -166,7 +166,7 @@ fn external_file_and_folder_copy_and_cut_reach_the_real_paste_pipeline() {
         for source in &fx.paths {
             assert_eq!(source.exists(), intent == FileIntent::Copy);
         }
-        assert!(!app.model.clipboard_pending);
+        assert!(!app.model.shared.clipboard_pending);
     }
 }
 
@@ -188,7 +188,7 @@ fn clipboard_refusals_never_fall_back_to_a_previous_file_selection() {
         );
         assert_eq!(std::fs::read_dir(&fx.dst).unwrap().count(), 0);
         assert!(fx.paths.iter().all(|p| p.exists()));
-        assert!(!app.model.clipboard_pending);
+        assert!(!app.model.shared.clipboard_pending);
         assert!(app.model.status_message.is_some());
     }
 }

@@ -71,7 +71,7 @@ fn dispatch(app: &mut App, first: Msg) {
 
 fn app_on_trash(home_data: &Path) -> App {
     let (mut app, _task) = App::new();
-    app.home_data_dir = home_data.to_path_buf();
+    app.shared.home_data_dir = home_data.to_path_buf();
     app.model.screen = Screen::Trash;
     app.model.cwd = PathBuf::from(services::TRASH_VIEW_ROOT);
     app.model.trash_entries = trash::list_trash(home_data);
@@ -175,7 +175,7 @@ fn undo_toast_restores_only_its_own_trash_operation() {
     fs::write(&source, b"report").unwrap();
 
     let mut app = app_at(root.path());
-    app.home_data_dir = data.clone();
+    app.shared.home_data_dir = data.clone();
     select(&mut app, std::slice::from_ref(&source));
     dispatch(&mut app, Msg::TrashSelection);
 
@@ -200,7 +200,7 @@ fn undo_toast_restores_only_its_own_trash_operation() {
     fs::rename(&source, &renamed).unwrap();
     let inode = journal::InodeIdent::of(&renamed).unwrap();
     app.model
-        .journal
+        .shared.journal
         .record(
             journal::OpRecord::Rename {
                 src: source.clone(),

@@ -1108,6 +1108,7 @@ files-new-folder-a5a6acd5 = { "Ny mapp" }
 files-new-folder-f352e948 = { "Ny mapp" }
 files-new-tab-b758176e = { "Ny flik" }
 files-new-tab-ctrl-t-74148323 = { "Ny flik (Ctrl+T)" }
+files-new-window-action = { "Nytt fönster" }
 files-newer-b994e383 = { "Nyare" }
 files-next-tab-0453e11c = { "Nästa flik" }
 files-no-application-is-set-to-open-27909461 = { "Inget program är inställt för att öppna projekt. Välj ett i Inställningar → Utveckling." }

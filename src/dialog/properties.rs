@@ -14,7 +14,7 @@ pub(crate) const VIEW_SETTINGS_SCOPE: &str = GENERIC_DIALOG_SCOPE;
 // `DialogSize::Compact` (the app's `dialog_width_md`), keeps the pinned
 // "Settings" header, and fits its content up to the rung's height cap.
 pub(crate) fn downloads_settings_page<'a>(model: &'a Model, theme: &EnzTheme) -> Element<'a, Msg> {
-    let draft = &model.downloads.settings_draft;
+    let draft = &model.shared.downloads.settings_draft;
     let down = enz_text_field(
         crate::i18n::tr("Download limit (KiB/s; 0 = unlimited)"),
         "0",
@@ -47,7 +47,7 @@ pub(crate) fn downloads_settings_page<'a>(model: &'a Model, theme: &EnzTheme) ->
         down,
         up,
         concurrency,
-        enz_text(crate::i18n::format("files-torrent-policy-16b3a907", &[("arg0", model.downloads.settings.torrent_policy.description().to_owned())]))
+        enz_text(crate::i18n::format("files-torrent-policy-16b3a907", &[("arg0", model.shared.downloads.settings.torrent_policy.description().to_owned())]))
         .size(TextSize::Caption)
         .tone(TextTone::Muted)
         .into_element(),
@@ -55,7 +55,7 @@ pub(crate) fn downloads_settings_page<'a>(model: &'a Model, theme: &EnzTheme) ->
     .spacing(theme.spacing.md())
     .width(Length::Fill);
     // Persistent refusal banner with Retry/Replace.
-    if let Some(refusal) = &model.downloads.settings_refusal {
+    if let Some(refusal) = &model.shared.downloads.settings_refusal {
         content = content.push(
             enz_text(crate::i18n::format(
                 "files-label-detail",
@@ -87,7 +87,7 @@ pub(crate) fn downloads_settings_page<'a>(model: &'a Model, theme: &EnzTheme) ->
             .kind(ButtonKind::Destructive)
             .into_element(),
         );
-    } else if model.downloads.settings_durability_debt {
+    } else if model.shared.downloads.settings_durability_debt {
         // Persistent durability-debt banner.
         content = content.push(
             enz_text(crate::i18n::tr(
@@ -115,7 +115,7 @@ pub(crate) fn downloads_settings_page<'a>(model: &'a Model, theme: &EnzTheme) ->
         );
     }
     // Block Apply while settings are refused or have durability debt.
-    if !model.downloads.has_settings_debt_or_refusal() {
+    if !model.shared.downloads.has_settings_debt_or_refusal() {
         // Trailing, like every settings subpage's commit button.
         content = content.push(
             row![

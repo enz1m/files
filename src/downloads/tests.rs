@@ -47,7 +47,7 @@ fn settle_torrent(
     outcome: TransferOutcome,
 ) -> crate::App {
     let (mut app, _) = crate::App::new();
-    app.model.downloads = state;
+    app.model.shared.downloads = state;
     for event in events {
         crate::file_clipboard_tests::dispatch(&mut app, crate::Msg::TransferEvent(event));
     }

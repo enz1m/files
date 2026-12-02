@@ -59,7 +59,7 @@ impl App {
 
         // The tracker coalesces a drag's events into one eventual write.
         if let Some(role) = self.role_of(id) {
-            self.placement
+            self.shared.placement
                 .record_resize_for(&role, (size.width, size.height));
         }
 
@@ -100,7 +100,7 @@ impl App {
         let Msg::MainWindowOpened(id) = message else {
             unreachable!("misrouted message in reduce_main_window_opened");
         };
-        if self.close_pending.is_some() {
+        if self.shared.close_pending.is_some() {
             return iced::window::close(id);
         }
         self.main_window = Some(id);
@@ -109,7 +109,7 @@ impl App {
         self.ledger.opened_primary(id);
         // Reads the real first window size; a compositor may never send a resize.
         let tag_task = self
-            .shell_activity
+            .shared.shell_activity
             .pending_tag()
             .map_or_else(Task::none, |tag| {
                 let tag = tag.to_owned();
@@ -253,7 +253,7 @@ impl App {
         }
 
         // Restores stored placement, clamped so it cannot open off-screen.
-        let restored = self.placement.initial_for(
+        let restored = self.shared.placement.initial_for(
             &item.role(),
             enzui_core::window_placement::Placement {
                 normal_size: preview::DEFAULT_PREVIEW_SIZE,
@@ -273,7 +273,7 @@ impl App {
         let Msg::PreviewWindowOpened(id, item) = message else {
             unreachable!("misrouted message in reduce_preview_window_opened");
         };
-        if self.close_pending.is_some() {
+        if self.shared.close_pending.is_some() {
             return iced::window::close(id);
         }
         if let preview::PreviewContent::Media { player, .. } = &item.content {
@@ -301,27 +301,36 @@ impl App {
             if let Some(cancel) = &self.extension_cancel {
                 cancel.cancel(enzui_core::cancellation::CancelCause::Shutdown);
             }
-            self.file_clipboard.cancel();
-            self.model.clipboard_pending = false;
+            if self.detaching_window {
+                if self.shared.download_dialog_owner == self.slot {
+                    let _close_dialog = self.reduce_close_add_download(Msg::CloseAddDownload);
+                }
+                if let Some(cancel) = self.network_cancel.take() {
+                    cancel.cancel();
+                }
+                return iced::window::close(id);
+            }
+            self.shared.file_clipboard.cancel();
+            self.model.shared.clipboard_pending = false;
         }
-        if self.main_window == Some(id) && self.close_pending.is_none() {
+        if self.main_window == Some(id) && self.shared.close_pending.is_none() {
             #[cfg(feature = "center")]
             {
                 self.shutdown_center();
-                self.agent.release_application();
+                self.shared.agent.release_application();
             }
-            self.desktop_launch = None;
-            self.pending_launches.clear();
-            self.model.downloads.cancel_all();
-            self.model.downloads.close_cleanup_admission();
-            self.close_pending = Some(id);
-            self.close_deadline =
+            self.shared.desktop_launch = None;
+            self.shared.pending_launches.clear();
+            self.model.shared.downloads.cancel_all();
+            self.model.shared.downloads.close_cleanup_admission();
+            self.shared.close_pending = Some(id);
+            self.shared.close_deadline =
                 Some(std::time::Instant::now() + std::time::Duration::from_secs(8));
-            let mut debt_tasks = self.model.downloads.retry_publication_debts();
-            debt_tasks.extend(self.model.downloads.retry_cleanup_debts());
+            let mut debt_tasks = self.model.shared.downloads.retry_publication_debts();
+            debt_tasks.extend(self.model.shared.downloads.retry_cleanup_debts());
             if self.extension_cancel.is_none()
-                && !self.model.downloads.has_cleanup_debt()
-                && self.model.downloads.cleanup_idle()
+                && !self.model.shared.downloads.has_cleanup_debt()
+                && self.model.shared.downloads.cleanup_idle()
             {
                 debt_tasks.push(self.update(Msg::CleanupDrainComplete));
             }
@@ -338,20 +347,20 @@ impl App {
         let Msg::CleanupDrainComplete = message else {
             unreachable!("misrouted message in reduce_cleanup_drain_complete");
         };
-        if self.close_pending.is_some()
-            && self.shutdown_helper.is_none()
+        if self.shared.close_pending.is_some()
+            && self.shared.shutdown_helper.is_none()
             && self.extension_cancel.is_none()
-            && self.model.downloads.cleanup_owner_state == downloads::CleanupOwnerState::Ready
+            && self.model.shared.downloads.cleanup_owner_state == downloads::CleanupOwnerState::Ready
         {
-            self.close_deadline = None;
-            match self.model.downloads.spawn_shutdown_helper() {
+            self.shared.close_deadline = None;
+            match self.model.shared.downloads.spawn_shutdown_helper() {
                 Ok(handle) => {
-                    self.shutdown_helper = Some(handle);
+                    self.shared.shutdown_helper = Some(handle);
                 }
                 Err(()) => {
-                    self.model.downloads.cleanup_error =
+                    self.model.shared.downloads.cleanup_error =
                         Some(crate::i18n::tr("shutdown helper could not be started").into());
-                    self.close_deadline =
+                    self.shared.close_deadline =
                         Some(std::time::Instant::now() + std::time::Duration::from_secs(4));
                 }
             }
@@ -363,12 +372,12 @@ impl App {
         let Msg::ShutdownHelperDone(outcome) = message else {
             unreachable!("misrouted message in reduce_shutdown_helper_done");
         };
-        self.shutdown_helper = None;
-        self.model.downloads.record_helper_outcome(&outcome);
+        self.shared.shutdown_helper = None;
+        self.model.shared.downloads.record_helper_outcome(&outcome);
         match outcome {
             downloads::ShutdownOutcome::Clean => {
-                if let Some(id) = self.close_pending.take() {
-                    self.close_deadline = None;
+                if let Some(id) = self.shared.close_pending.take() {
+                    self.shared.close_deadline = None;
                     return if self.main_window == Some(id) {
                         iced::window::close(id)
                     } else if self.ledger.open_count() == 0 {
@@ -379,24 +388,24 @@ impl App {
                 }
             }
             downloads::ShutdownOutcome::Panicked { count } => {
-                self.close_deadline =
+                self.shared.close_deadline =
                     Some(std::time::Instant::now() + std::time::Duration::from_secs(4));
-                self.model.downloads.cleanup_error = Some(crate::i18n::format(
+                self.model.shared.downloads.cleanup_error = Some(crate::i18n::format(
                     "files-count-cleanup-worker-panicked-during-shutdown-a7c56373",
                     &[("count", (count).to_string())],
                 ));
             }
             downloads::ShutdownOutcome::HelperPanicked => {
                 // Worker custody unknown; permanently degraded.
-                self.close_deadline = None;
-                self.model.downloads.cleanup_error = Some(
+                self.shared.close_deadline = None;
+                self.model.shared.downloads.cleanup_error = Some(
                     crate::i18n::tr("cleanup shutdown helper panicked; worker state unknown")
                         .into(),
                 );
             }
             downloads::ShutdownOutcome::Unconfirmed => {
-                self.close_deadline = None;
-                self.model.downloads.cleanup_error = Some(
+                self.shared.close_deadline = None;
+                self.model.shared.downloads.cleanup_error = Some(
                     crate::i18n::tr("cleanup shutdown did not confirm worker termination").into(),
                 );
             }
@@ -408,8 +417,8 @@ impl App {
         let Msg::WindowClosed(id) = message else {
             unreachable!("misrouted message in reduce_window_closed");
         };
-        if self.main_window == Some(id) {
-            self.model.downloads.cancel_all();
+        if self.main_window == Some(id) && !self.detaching_window {
+            self.model.shared.downloads.cancel_all();
         }
         self.previews.remove(&id);
         // Drops the shown frame's allocation; a completion still in flight
@@ -426,11 +435,11 @@ impl App {
         self.flush_placement();
         // Same for view settings changed in the closing frame; a no-op when
         // unchanged.
-        if action.exits() {
+        if action.exits() && !self.detaching_window {
             self.flush_view_settings_blocking();
         }
 
-        if self.close_pending.is_some() {
+        if self.detaching_window || self.shared.close_pending.is_some() {
             // Keep the runtime alive for owned retirement after the native windows close.
             return match action {
                 enzui_core::window_lifecycle::LifecycleAction::CloseThenExit(ids) => {

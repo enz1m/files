@@ -191,7 +191,7 @@ impl Model {
         if self.tabs.len() >= MAX_TABS {
             return false;
         }
-        let fresh = TabSnapshot::at(self.cwd.clone(), self.default_view_mode);
+        let fresh = TabSnapshot::at(self.cwd.clone(), self.shared.default_view_mode);
         let left = self.take_live(fresh);
         let active = self.tabs.active;
         self.tabs.tabs[active].snapshot = Some(left);
@@ -274,7 +274,7 @@ impl Model {
         let mut next_id = 0;
         for (index, path) in kept.iter().enumerate() {
             let snapshot =
-                (index != active).then(|| TabSnapshot::at((*path).clone(), self.default_view_mode));
+                (index != active).then(|| TabSnapshot::at((*path).clone(), self.shared.default_view_mode));
             tabs.push(BrowserTab {
                 id: next_id,
                 snapshot,
@@ -289,7 +289,7 @@ impl Model {
         if self.cwd != *kept[active] {
             let _ = self.take_live(TabSnapshot::at(
                 kept[active].clone(),
-                self.default_view_mode,
+                self.shared.default_view_mode,
             ));
         }
     }

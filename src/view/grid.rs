@@ -256,7 +256,7 @@ pub(crate) const GRID_TILE_ID_PREFIX: &str = "files-app-grid-tile";
 pub(crate) fn grid_info_lines(model: &Model) -> usize {
     // An Everywhere search adds where each result is.
     let location = usize::from(searching_everywhere(model));
-    match model.grid_info.iter().filter(|shown| **shown).count() + location {
+    match model.shared.grid_info.iter().filter(|shown| **shown).count() + location {
         0 => 0,
         1 => 1,
         _ => 2,

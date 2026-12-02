@@ -571,7 +571,7 @@ impl App {
                         *last == key
                             && at.elapsed() <= enzui_core::click::DEFAULT_MULTI_CLICK_INTERVAL
                     });
-                if again || self.model.single_click_open {
+                if again || self.model.shared.single_click_open {
                     self.model.last_device_press = None;
                     self.model.device_row_selected = Some(key);
                     return self.update(*open);

@@ -268,9 +268,9 @@ impl RowKind {
             RowKind::DownloadTorrent => {
                 is_regular_torrent_entry(model, path, is_dir)
                     && model
-                        .features
+                        .shared.features
                         .enabled(crate::features::FeatureId::Downloads)
-                    && model.downloads.backend == crate::downloads::Aria2Status::Ready
+                    && model.shared.downloads.backend == crate::downloads::Aria2Status::Ready
             }
             // Matches the decoders behind `services::is_previewable_mime`.
             RowKind::OpenPreview => {

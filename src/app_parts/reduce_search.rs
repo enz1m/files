@@ -278,7 +278,7 @@ impl App {
         }
         // Single-click mode already opened on the first click, so a second
         // click must not open again.
-        if self.model.single_click_open {
+        if self.model.shared.single_click_open {
             self.model.last_row_press = None;
             return self.update(Msg::OpenEntry(path, kind));
         }
@@ -399,11 +399,11 @@ impl App {
         match self.model.view_mode {
             model::ViewMode::List => {
                 let shell_width =
-                    view::shell_geometry(&self.model, self.themes.theme(), self.window_width)
+                    view::shell_geometry(&self.model, self.shared.themes.theme(), self.window_width)
                         .content_width;
                 let content_width = view::shell::directory_view_width(&self.model, shell_width);
                 let row_height =
-                    view::list::row_height_for(&self.model, self.themes.theme(), content_width);
+                    view::list::row_height_for(&self.model, self.shared.themes.theme(), content_width);
                 let top = index as f32 * row_height;
                 let bottom = top + row_height;
                 if top < self.model.list_scroll_y {
@@ -413,7 +413,7 @@ impl App {
                 }
             }
             model::ViewMode::Grid => {
-                let height = view::grid::grid_tile_height(&self.model, self.themes.theme());
+                let height = view::grid::grid_tile_height(&self.model, self.shared.themes.theme());
                 let row = index / columns.max(1);
                 let top = view::widgets::GRID_GAP + row as f32 * (height + view::widgets::GRID_GAP);
                 let bottom = top + height;

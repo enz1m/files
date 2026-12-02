@@ -327,12 +327,14 @@ use toolbar::{titlebar_mode_band, toolbar_actions};
 pub(crate) const SIDEBAR_HEADER_TITLE: &str = "Files";
 
 pub(crate) const FILES_MENU_NEW_TAB: &str = "files.new-tab";
+pub(crate) const FILES_MENU_NEW_WINDOW: &str = "files.new-window";
 
 pub(crate) fn files_menu_model() -> enzui_core::menu_model::MenuModel {
-    enzui_core::menu_model::MenuModel::new(vec![enzui_core::menu_model::MenuEntryModel::command(
-        FILES_MENU_NEW_TAB,
-        crate::i18n::tr("New tab"),
-    )])
+    use enzui_core::menu_model::{MenuEntryModel, MenuModel};
+    MenuModel::new(vec![
+        MenuEntryModel::command(FILES_MENU_NEW_TAB, crate::i18n::tr("New tab")),
+        MenuEntryModel::command(FILES_MENU_NEW_WINDOW, crate::i18n::tr("New window")),
+    ])
 }
 
 // The pane header: the title, then View settings and the app menu one icon
@@ -580,7 +582,7 @@ fn pending_copy_rows<'a>(model: &Model, theme: &EnzTheme) -> Option<Element<'a, 
             let name = folder.path.file_name()?.to_string_lossy();
             (folder.path.parent() == Some(model.cwd.as_path())
                 && (!model.search_active || model.search_query.is_empty())
-                && (model.show_hidden || !name.starts_with('.'))
+                && (model.shared.show_hidden || !name.starts_with('.'))
                 && model.entry_for_path(&folder.path).is_none())
             .then(|| name.into_owned())
         })

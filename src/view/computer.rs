@@ -43,7 +43,7 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Msg> {
                 "Nothing is mounted that this app can enumerate.",
             ))
             .icon("hard-drive");
-        if model.features.enabled(crate::features::FeatureId::Network) {
+        if model.shared.features.enabled(crate::features::FeatureId::Network) {
             page = page.primary_action(attach_action());
         }
         return container(page.into_element())
@@ -148,7 +148,7 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Msg> {
     let mut header_builder = enz_page_header(crate::i18n::tr("Computer"))
         .spacing_scale(theme.spacing)
         .primary_action_kind(enzui_widgets::button::ButtonKind::Quiet);
-    if model.features.enabled(crate::features::FeatureId::Network) {
+    if model.shared.features.enabled(crate::features::FeatureId::Network) {
         header_builder = header_builder.primary_action(attach_action());
         if let Some(action) = super::network::add_cloud_action(model) {
             header_builder = header_builder.secondary_action(action);

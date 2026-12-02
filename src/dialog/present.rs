@@ -259,14 +259,14 @@ pub(crate) fn about_page_body<'a>(_theme: &EnzTheme, _window: iced::Size) -> Ele
 // The Extensions page body.
 //
 // A disabled feature schedules no background work: the gating reducer arms read
-// `model.features.enabled(..)`.
+// `model.shared.features.enabled(..)`.
 pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg> {
     use enzui_widgets::preferences_row::enz_preferences_row;
 
     // A built-in or installed extension's settings open as a subpage in place.
     if model.downloads_settings_open
         && model
-            .features
+            .shared.features
             .enabled(crate::features::FeatureId::Downloads)
     {
         return column![
@@ -280,16 +280,16 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
         .width(Length::Fill)
         .into();
     }
-    if let Some(id) = &model.extensions.expanded
+    if let Some(id) = &model.extension_expanded
         && let Some(page) = super::extensions::settings_page(model, theme, id)
     {
         return page;
     }
 
     let sp = &theme.spacing;
-    let features_blocked = model.features_refusal.is_some() || model.features_durability_debt;
+    let features_blocked = model.shared.features_refusal.is_some() || model.shared.features_durability_debt;
     let mut notices = column![].spacing(sp.xs()).width(Length::Fill);
-    if let Some(refusal) = &model.features_refusal {
+    if let Some(refusal) = &model.shared.features_refusal {
         notices = notices.push(
             enz_text(crate::i18n::format(
                 "files-label-detail",
@@ -323,7 +323,7 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
             .mirrored(crate::i18n::rtl())
             .spacing(sp.sm()),
         );
-    } else if model.features_durability_debt {
+    } else if model.shared.features_durability_debt {
         notices = notices.push(
             enz_text(crate::i18n::tr(
                 "Feature settings saved but durability is uncertain",
@@ -349,7 +349,7 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
         if descriptor.id == crate::features::FeatureId::Converters {
             continue;
         }
-        let enabled = model.features.enabled(descriptor.id);
+        let enabled = model.shared.features.enabled(descriptor.id);
         let name = crate::i18n::tr(descriptor.name);
         let mut row = enz_preferences_row(name)
             .subtitle(crate::i18n::tr(descriptor.description))

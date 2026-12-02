@@ -81,6 +81,12 @@ pub(crate) fn toolbar_actions<'a>(
                 .with_label(crate::i18n::tr("New tab"))
                 .with_icon(Icon::named("plus")),
         ));
+        actions.push(ActionItem::command(
+            Descriptor::new("file.new-window").always_overflow(),
+            Action::new("file.new-window", Msg::NewWindow(None))
+                .with_label(crate::i18n::tr("New window"))
+                .with_icon(Icon::named("app-window")),
+        ));
         actions.push(
             ActionItem::command(
                 Descriptor::new("view.settings").always_overflow(),

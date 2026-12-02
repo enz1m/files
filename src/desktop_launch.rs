@@ -11,22 +11,22 @@ pub(crate) type DesktopLaunch = SingleInstance;
 /// The desktop entry action and launch option that open a new tab.
 pub(crate) const NEW_TAB_ACTION: &str = "new-tab";
 const NEW_TAB_OPTION: &str = "--new-tab";
+pub(crate) const NEW_WINDOW_ACTION: &str = "new-window";
+pub(crate) const NEW_WINDOW_OPTION: &str = "--new-window";
 
-/// A launch with `--new-tab` asks the running instance for a new tab; other
-/// launches keep the intent their arguments name.
+/// Convert an option-only launch to its desktop action.
 pub(crate) fn launch_intent(request: enzui_core::activation::LaunchRequest) -> ApplicationIntent {
-    if matches!(request.intent, ApplicationIntent::Activate)
-        && request
-            .options
-            .iter()
-            .any(|option| option == NEW_TAB_OPTION)
-    {
-        ApplicationIntent::ActivateAction {
-            name: NEW_TAB_ACTION.to_owned(),
+    if matches!(request.intent, ApplicationIntent::Activate) {
+        for (option, name) in [
+            (NEW_WINDOW_OPTION, NEW_WINDOW_ACTION),
+            (NEW_TAB_OPTION, NEW_TAB_ACTION),
+        ] {
+            if request.options.iter().any(|argument| argument == option) {
+                return ApplicationIntent::ActivateAction { name: name.into() };
+            }
         }
-    } else {
-        request.intent
     }
+    request.intent
 }
 
 #[cfg(not(feature = "center"))]
@@ -54,7 +54,7 @@ impl App {
         let Some(window) = self.main_window else {
             return Task::none();
         };
-        let Some(owner) = self.desktop_launch.as_mut() else {
+        let Some(owner) = self.shared.desktop_launch.as_mut() else {
             return Task::none();
         };
         let (intents, raise) = owner.drain(Some(window));
@@ -69,18 +69,26 @@ impl App {
         &mut self,
         calls: Vec<enzui_core::activation::dbus::ApplicationCall>,
     ) -> Task<Msg> {
-        if self.close_pending.is_some() {
+        if self.shared.close_pending.is_some() {
             return Task::none();
         }
         if self.main_window.is_none() {
             let available = enzui_core::activation::dbus::APPLICATION_CALL_CAPACITY
-                .saturating_sub(self.pending_launches.len());
-            self.pending_launches
+                .saturating_sub(self.shared.pending_launches.len());
+            self.shared
+                .pending_launches
                 .extend(calls.into_iter().take(available));
             return Task::none();
         }
         let mut tasks = Vec::new();
         for call in calls {
+            if matches!(&call.intent, ApplicationIntent::ActivateAction { name } if name == NEW_WINDOW_ACTION)
+            {
+                tasks.push(Task::done(Msg::NewWindow(
+                    call.context.map(crate::windows::Activation::new),
+                )));
+                continue;
+            }
             tasks.push(self.apply_forwarded(call.intent));
             if let (Some(window), Some(context)) = (self.main_window, call.context) {
                 tasks.push(
@@ -99,12 +107,15 @@ impl App {
             ApplicationIntent::ActivateAction { name } if name == NEW_TAB_ACTION => {
                 self.update(Msg::NewTab)
             }
+            ApplicationIntent::ActivateAction { name } if name == NEW_WINDOW_ACTION => {
+                Task::done(Msg::NewWindow(None))
+            }
             ApplicationIntent::Activate | ApplicationIntent::ActivateAction { .. } => Task::none(),
         }
     }
 
     pub(crate) fn pending_desktop_launches(&mut self) -> Task<Msg> {
-        let calls = std::mem::take(&mut self.pending_launches);
+        let calls = std::mem::take(&mut self.shared.pending_launches);
         Task::batch([self.route_desktop_calls(calls), self.desktop_launch_wake()])
     }
 
@@ -170,6 +181,6 @@ mod tests {
         ]))]);
         crate::file_clipboard_tests::drive(&mut app, task);
         assert_eq!(app.model.cwd, before);
-        assert!(app.pending_launches.is_empty());
+        assert!(app.shared.pending_launches.is_empty());
     }
 }

@@ -164,7 +164,7 @@ fn always_this_app_persists_and_the_next_open_uses_it() {
 
     // Cached for the session, so the reducer needs no subprocess.
     assert_eq!(
-        app.model.mime_defaults.get("text/plain").cloned(),
+        app.model.shared.mime_defaults.get("text/plain").cloned(),
         Some(expected_cmd.clone()),
         "Always must cache the chosen command per-MIME"
     );

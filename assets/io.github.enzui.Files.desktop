@@ -23,7 +23,7 @@ Comment[pl]=Przeglądaj pliki i zarządzaj pobranymi
 Comment[pt_BR]=Navegue pelos arquivos e gerencie downloads
 Comment[sv]=Bläddra bland filer och hantera hämtningar
 Exec=files-app %U
-Actions=new-tab;
+Actions=new-tab;new-window;
 Icon=io.github.enzui.Files
 Terminal=false
 StartupNotify=true
@@ -55,3 +55,17 @@ Name[pl]=Nowa karta
 Name[pt_BR]=Nova aba
 Name[sv]=Ny flik
 Exec=files-app --new-tab
+
+[Desktop Action new-window]
+Name=New Window
+Name[ar]=نافذة جديدة
+Name[de]=Neues Fenster
+Name[es]=Ventana nueva
+Name[fr]=Nouvelle fenêtre
+Name[hu]=Új ablak
+Name[it]=Nuova finestra
+Name[nl]=Nieuw venster
+Name[pl]=Nowe okno
+Name[pt_BR]=Nova janela
+Name[sv]=Nytt fönster
+Exec=files-app --new-window

@@ -21,3 +21,4 @@ files-image-text-denied = Text recognition access was denied
 files-image-text-busy = Local AI is busy. Try again in a moment.
 files-image-text-prompt = The AI permission prompt could not open
 files-image-text-failed = Could not read text from the image
+files-new-window-action = { "New window" }

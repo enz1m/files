@@ -1108,6 +1108,7 @@ files-new-folder-a5a6acd5 = { "New folder" }
 files-new-folder-f352e948 = { "New Folder" }
 files-new-tab-b758176e = { "New tab" }
 files-new-tab-ctrl-t-74148323 = { "New tab (Ctrl+T)" }
+files-new-window-action = { "New window" }
 files-newer-b994e383 = { "Newer" }
 files-next-tab-0453e11c = { "Next tab" }
 files-no-application-is-set-to-open-27909461 = { "No application is set to open projects. Choose one in Settings → Development." }

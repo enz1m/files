@@ -105,8 +105,8 @@ impl App {
     ) -> Result<(Self, Task<Msg>), String> {
         let (mut app, load) =
             Self::new_with_start_directory(PersistenceRoots::production(), true, None);
-        app.agent = agent;
-        app.center = provision.and_then(|provision| {
+        app.shared.agent = agent;
+        app.shared.center = provision.and_then(|provision| {
             enzui_agent::center::CenterHost::spawn(
                 provision,
                 crate::center::metadata(),
@@ -125,16 +125,16 @@ impl App {
         self.install_real_dir_watch_backend();
         self.arm_dir_watch();
         let transfers = std::mem::take(&mut self.boot_transfers);
-        let restored = self.placement.get_for(&WindowRole::Main);
+        let restored = self.shared.placement.get_for(&WindowRole::Main);
         let mut settings = desktop_identity().window_settings(MAIN_LAYOUT);
         settings.exit_on_close_request = false;
         if let Some(placement) = restored {
             settings.size = placement.to_iced_size();
         }
         let (_id, open) = iced::window::open(settings);
-        let (launch, deferred) = self.agent.begin_presenting();
+        let (launch, deferred) = self.shared.agent.begin_presenting();
         let reveal = match launch {
-            Some(ApplicationIntent::Open(uris)) if self.pending_launches.is_empty() => {
+            Some(ApplicationIntent::Open(uris)) if self.shared.pending_launches.is_empty() => {
                 self.open_forwarded(&uris)
             }
             _ => Task::none(),
@@ -155,10 +155,10 @@ impl App {
 
     pub(crate) fn application_wake(&mut self) -> Task<Msg> {
         let mut tasks = Vec::new();
-        if let Some(request) = self.agent.take_stop() {
+        if let Some(request) = self.shared.agent.take_stop() {
             tasks.push(self.begin_stop(request));
         }
-        let calls = self.agent.take_application_calls();
+        let calls = self.shared.agent.take_application_calls();
         tasks.push(self.route_desktop_calls(calls));
         Task::batch(tasks)
     }
@@ -166,14 +166,14 @@ impl App {
     // The single-instance wake and pre-window task results, for both the
     // windowless runtime and a presented window.
     pub(crate) fn agent_subscription(&self) -> Subscription<Msg> {
-        self.agent
+        self.shared.agent
             .subscription(|_| Msg::ApplicationWake, Msg::BackgroundTaskRefused)
     }
 }
 
 impl App {
     pub(crate) fn center_deadline(&mut self) -> Task<Msg> {
-        if let Some(host) = self.center.as_mut() {
+        if let Some(host) = self.shared.center.as_mut() {
             let _ended = host.poll_ended();
         }
         Task::none()
@@ -185,7 +185,7 @@ struct Background(App);
 
 impl std::fmt::Debug for Background {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("Background").field(&self.0.agent).finish()
+        f.debug_tuple("Background").field(&self.0.shared.agent).finish()
     }
 }
 
@@ -202,15 +202,15 @@ impl BackgroundApp for Background {
 
     fn disposition(&self) -> Disposition {
         let app = &self.0;
-        if app.stop_exit {
+        if app.shared.stop_exit {
             return Disposition::Exit;
         }
-        enzui_agent_app::disposition(app.center.as_ref(), &app.agent, app.dir_load_in_flight)
+        enzui_agent_app::disposition(app.shared.center.as_ref(), &app.shared.agent, app.dir_load_in_flight)
     }
 
     fn wake_at(&self) -> Option<Instant> {
         self.0
-            .center
+            .shared.center
             .as_ref()
             .and_then(enzui_agent_app::deadline_instant)
     }

@@ -47,7 +47,7 @@ impl App {
             count,
         );
         Task::perform(
-            trash_selection(sources, self.home_data_dir.clone()),
+            trash_selection(sources, self.shared.home_data_dir.clone()),
             move |outcome| Msg::TrashFinished { activity, outcome },
         )
     }
@@ -80,7 +80,7 @@ impl App {
                 tally.note_capture_unavailable();
                 continue;
             };
-            let admission = self.model.journal.record(
+            let admission = self.model.shared.journal.record(
                 journal::OpRecord::Trash {
                     origin: origin.clone(),
                     trashed_path: trashed_path.clone(),
@@ -811,9 +811,9 @@ impl App {
                 self.model.folder_identities = identities.iter().cloned().collect();
                 // Mutate a copy: `Tracked` bumps its revision on any mutable
                 // borrow, and an unchanged record must not look changed.
-                let mut colors = self.model.folder_colors.get().clone();
+                let mut colors = self.model.shared.folder_colors.get().clone();
                 if colors.reconcile(&identities) {
-                    self.model.folder_colors.set(colors);
+                    self.model.shared.folder_colors.set(colors);
                     return self.persist_view_settings();
                 }
                 Task::none()
@@ -856,9 +856,9 @@ impl App {
                     if path.parent() == Some(self.model.cwd.as_path()) {
                         self.model.folder_identities.insert(path.clone(), identity);
                     }
-                    let mut colors = self.model.folder_colors.get().clone();
+                    let mut colors = self.model.shared.folder_colors.get().clone();
                     if colors.set(&path, identity, color) {
-                        self.model.folder_colors.set(colors);
+                        self.model.shared.folder_colors.set(colors);
                         self.persist_view_settings()
                     } else {
                         Task::none()

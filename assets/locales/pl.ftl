@@ -1148,6 +1148,7 @@ files-new-folder-a5a6acd5 = { "Nowy folder" }
 files-new-folder-f352e948 = { "Nowy folder" }
 files-new-tab-b758176e = { "Nowa karta" }
 files-new-tab-ctrl-t-74148323 = { "Nowa karta (Ctrl+T)" }
+files-new-window-action = { "Nowe okno" }
 files-newer-b994e383 = { "Nowsze" }
 files-next-tab-0453e11c = { "Następna karta" }
 files-no-application-is-set-to-open-27909461 = { "Nie wybrano aplikacji do otwierania projektów. Wybierz ją w menu Ustawienia › Programowanie." }

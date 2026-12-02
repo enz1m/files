@@ -46,10 +46,10 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
     for place in &model.places {
         if (place.kind == PlaceKind::Downloads
             && !model
-                .features
+                .shared.features
                 .enabled(crate::features::FeatureId::Downloads))
             || (place.kind == PlaceKind::Network
-                && !model.features.enabled(crate::features::FeatureId::Network))
+                && !model.shared.features.enabled(crate::features::FeatureId::Network))
         {
             continue;
         }
@@ -72,7 +72,7 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
     // reserved; use `.scrollbar_gutter(true)` rather than restating its width.
     // The "Drop to pin" target appears only while an OS file drag hovers the
     // window, inside the Places section where the pin will land.
-    if let Some(refusal) = &model.pins_refused {
+    if let Some(refusal) = &model.shared.pins_refused {
         folders = folders.push(
             enz_banner(crate::i18n::tr(PINS_REFUSED_TITLE))
                 .body(refusal.to_string())
@@ -90,7 +90,7 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
                 .into_element(),
         );
     }
-    if model.pins_refused.is_none() && model.pin_durability_debt {
+    if model.shared.pins_refused.is_none() && model.shared.pin_durability_debt {
         folders = folders.push(
             enz_banner(crate::i18n::tr(PINS_DURABILITY_TITLE))
                 .body(crate::i18n::tr(PINS_DURABILITY_BODY))
@@ -113,7 +113,7 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
     }
     let pin_row_tokens = enzui_widgets::sidebar_row::SidebarRowTokens::from_palette(palette);
     let pinned_rows = model
-        .bookmarks
+        .shared.bookmarks
         .iter()
         .map(|bookmark| (bookmark.id.clone(), place_row(bookmark, model, theme)));
     folders = folders.push(

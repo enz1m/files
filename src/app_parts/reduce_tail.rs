@@ -32,13 +32,13 @@ impl App {
             }
             Some(ActiveGenericDialog::AddDownload) => {
                 if let Some(id) = self.add_download_submitting() {
-                    self.model.downloads.cancel_destination(id);
+                    self.model.shared.downloads.cancel_destination(id);
                 }
-                self.model.downloads.add = None;
+                self.model.shared.downloads.add = None;
             }
             Some(ActiveGenericDialog::ViewSettings) => {
                 self.model.view_settings_open = false;
-                self.model.downloads.reset_settings_draft();
+                self.model.shared.downloads.reset_settings_draft();
                 // The surface stays mounted until `ViewSettingsExitSettled` arrives
                 // with the matching generation.
                 settings_surface::sync(self);
@@ -135,7 +135,7 @@ impl App {
             if action
                 && self
                     .model
-                    .journal
+                    .shared.journal
                     .peek_undo()
                     .is_some_and(|top| top.id == entry)
             {

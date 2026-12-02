@@ -68,9 +68,9 @@ impl App {
     // also publishes the next tile stretch, so keyboard columns agree before the
     // next frame.
     fn zoom_geometry(&self) -> ZoomGeometry {
-        let theme = self.themes.theme();
+        let theme = self.shared.themes.theme();
         let shell_width =
-            view::shell_geometry(&self.model, self.themes.theme(), self.window_width).content_width;
+            view::shell_geometry(&self.model, self.shared.themes.theme(), self.window_width).content_width;
         let content_width = view::shell::directory_view_width(&self.model, shell_width);
         match self.model.view_mode {
             model::ViewMode::List => ZoomGeometry {
@@ -110,7 +110,7 @@ impl App {
             );
             return Task::none();
         }
-        match crate::terminal::plan(&self.model.terminal_command) {
+        match crate::terminal::plan(&self.model.shared.terminal_command) {
             Ok(plan) => Task::perform(
                 crate::shell_work::run(move || crate::terminal::launch(&plan, &folder)),
                 Msg::TerminalLaunched,
@@ -144,7 +144,7 @@ impl App {
         if let Some(task) = self.guard_view_settings_mutation() {
             return task;
         }
-        self.model.terminal_command = command;
+        self.model.shared.terminal_command = command;
         self.persist_view_settings()
     }
 
@@ -156,7 +156,7 @@ impl App {
             return task;
         }
         self.model.view_mode = mode;
-        self.model.default_view_mode = mode;
+        self.model.shared.default_view_mode = mode;
         if mode == model::ViewMode::Grid {
             // The update schedules thumbnails before the grid's first layout.
             self.zoom_geometry();
@@ -206,7 +206,7 @@ impl App {
         if let Some(task) = self.guard_view_settings_mutation() {
             return task;
         }
-        self.model.show_hidden = !self.model.show_hidden;
+        self.model.shared.show_hidden = !self.model.shared.show_hidden;
         // The walk skips hidden folders unless they are shown, so a running
         // subfolder search starts again with the new choice.
         let search = if self.model.search_active
@@ -227,7 +227,7 @@ impl App {
         if let Some(task) = self.guard_view_settings_mutation() {
             return task;
         }
-        self.model.sort_folders_first = !self.model.sort_folders_first;
+        self.model.shared.sort_folders_first = !self.model.shared.sort_folders_first;
         self.persist_view_settings()
     }
 
@@ -238,7 +238,7 @@ impl App {
         if let Some(task) = self.guard_view_settings_mutation() {
             return task;
         }
-        self.model.single_click_open = !self.model.single_click_open;
+        self.model.shared.single_click_open = !self.model.shared.single_click_open;
         self.persist_view_settings()
     }
 
@@ -249,7 +249,7 @@ impl App {
         if let Some(task) = self.guard_view_settings_mutation() {
             return task;
         }
-        self.model.colored_file_icons = !self.model.colored_file_icons;
+        self.model.shared.colored_file_icons = !self.model.shared.colored_file_icons;
         self.persist_view_settings()
     }
 
@@ -261,7 +261,7 @@ impl App {
             return task;
         }
         let i = column.index();
-        self.model.visible_columns[i] = !self.model.visible_columns[i];
+        self.model.shared.visible_columns[i] = !self.model.shared.visible_columns[i];
         self.persist_view_settings()
     }
 
@@ -273,7 +273,7 @@ impl App {
             return task;
         }
         let i = column.index();
-        self.model.grid_info[i] = !self.model.grid_info[i];
+        self.model.shared.grid_info[i] = !self.model.shared.grid_info[i];
         self.persist_view_settings()
     }
 
@@ -281,7 +281,7 @@ impl App {
         let Msg::ViewSettingsSaved(result) = message else {
             unreachable!("misrouted message in view_view_settings_saved");
         };
-        self.view_settings_save_error = result.err().map(|error| error.to_string());
+        self.shared.view_settings_save_error = result.err().map(|error| error.to_string());
         self.main_window_scope()
     }
 
@@ -294,7 +294,7 @@ impl App {
         let Some(completion) = handoff.take() else {
             return Task::none();
         };
-        let Some(controller) = self.view_settings_controller.as_mut() else {
+        let Some(controller) = self.shared.view_settings_controller.as_mut() else {
             // No controller armed, or a prior completion retired it.
             return Task::none();
         };
@@ -305,7 +305,7 @@ impl App {
                 // keep their state and rebaseline instead of applying.
                 let current_token = view_settings_store::ViewSettings::baseline_token(&self.model);
                 let mut moved = false;
-                let applied_loaded = match &self.view_settings_load_baseline {
+                let applied_loaded = match &self.shared.view_settings_load_baseline {
                     Some(baseline) if *baseline == current_token => {
                         self.model.apply_view_settings(outcome.value());
                         // Saved tabs restore only into the untouched boot tab, and
@@ -325,7 +325,7 @@ impl App {
                     Some(_) => {
                         // Edited during the load: the loaded record with the
                         // edits kept on top. Tabs are left as the user has them.
-                        if let Some(boot) = &self.view_settings_boot_snapshot {
+                        if let Some(boot) = &self.shared.view_settings_boot_snapshot {
                             let current = view_settings_store::ViewSettings::snapshot(&self.model);
                             let merged = view_settings_store::ViewSettings::keep_edits(
                                 outcome.value(),
@@ -343,11 +343,11 @@ impl App {
                 };
                 // Rebaseline against whichever state now holds.
                 let new_token = view_settings_store::ViewSettings::token(&self.model);
-                self.view_settings_gate.rebaseline(new_token);
+                self.shared.view_settings_gate.rebaseline(new_token);
                 // Production issues no second boot load.
-                self.view_settings_controller = None;
-                self.view_settings_load_baseline = None;
-                self.view_settings_boot_snapshot = None;
+                self.shared.view_settings_controller = None;
+                self.shared.view_settings_load_baseline = None;
+                self.shared.view_settings_boot_snapshot = None;
                 if applied_loaded && let Some(text) = summary {
                     self.post_status(text, ToastTone::Error);
                 }
@@ -358,8 +358,8 @@ impl App {
                 }
             }
             LoadSettlement::WorkerFailed(err) => {
-                self.view_settings_controller = None;
-                self.view_settings_load_baseline = None;
+                self.shared.view_settings_controller = None;
+                self.shared.view_settings_load_baseline = None;
                 self.post_status(
                     crate::i18n::format(
                         "files-view-settings-load-worker-stopped-err-e3b40485",
@@ -394,7 +394,7 @@ impl App {
         self.close_settings_subpages();
         if was_open {
             // Closing without Apply discards plugin-setting edits.
-            self.model.downloads.reset_settings_draft();
+            self.model.shared.downloads.reset_settings_draft();
         }
         // The dialog stays hosted for the exit motion while
         // `presentation_open(false)` withdraws input, focus and AT.
@@ -433,6 +433,7 @@ impl App {
             .map(enzui_core::menu_model::EntryId::as_str)
         {
             Some(crate::view::FILES_MENU_NEW_TAB) => self.update(Msg::NewTab),
+            Some(crate::view::FILES_MENU_NEW_WINDOW) => Task::done(Msg::NewWindow(None)),
             _ => Task::none(),
         }
     }
@@ -450,7 +451,7 @@ impl App {
     // Leaves any extension or Downloads settings subpage and any shortcut
     // recording.
     fn close_settings_subpages(&mut self) {
-        self.model.extensions.expanded = None;
+        self.model.extension_expanded = None;
         self.model.downloads_settings_open = false;
         self.model.shortcut_capture = None;
         self.model.shortcut_feedback = None;
@@ -826,7 +827,7 @@ impl App {
         for (src, dst) in &outcome.renamed {
             match journal::InodeIdent::of(dst) {
                 Ok(dst_inode) => {
-                    tally.observe(self.model.journal.record(
+                    tally.observe(self.model.shared.journal.record(
                         journal::OpRecord::Rename {
                             src: src.clone(),
                             dst: dst.clone(),

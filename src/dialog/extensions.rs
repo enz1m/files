@@ -30,7 +30,7 @@ pub(super) fn subpage_header<'a>(title: String, back: Msg) -> Element<'a, Msg> {
 // The installed extensions, the install and restore actions, and any pending
 // package review or removal confirmation.
 pub(super) fn management<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg> {
-    let catalog = &model.extensions;
+    let catalog = &model.shared.extensions;
     let enabled = !catalog.busy && catalog.root.is_some();
 
     // Each extension reads like a built-in setting: its name and origin, its
@@ -172,7 +172,7 @@ fn package_review<'a>(
     theme: &'a EnzTheme,
     enabled: bool,
 ) -> Option<Element<'a, Msg>> {
-    let catalog = &model.extensions;
+    let catalog = &model.shared.extensions;
     let package = catalog.pending.as_ref()?;
     let m = &package.manifest;
     let update = catalog.entries.iter().find(|e| e.id == m.id);
@@ -275,7 +275,7 @@ pub(super) fn settings_page<'a>(
     theme: &'a EnzTheme,
     entry_id: &str,
 ) -> Option<Element<'a, Msg>> {
-    let catalog = &model.extensions;
+    let catalog = &model.shared.extensions;
     let entry = catalog.entries.iter().find(|e| e.id == entry_id)?;
     let enabled = !catalog.busy && catalog.root.is_some();
     let mut content = column![subpage_header(

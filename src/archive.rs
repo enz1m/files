@@ -581,6 +581,10 @@ impl ArchiveWork {
         }
     }
 
+    pub(crate) fn owns(&self, key: ActivityKey) -> bool {
+        self.active.contains_key(&key)
+    }
+
     pub(crate) fn has_active(&self) -> bool {
         !self.active.is_empty()
     }

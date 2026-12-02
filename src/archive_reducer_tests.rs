@@ -74,7 +74,7 @@ fn archive_activation_honors_an_external_default_without_extracting() {
     assert_eq!(launcher.calls()[0].path, archive);
     assert!(!dir.join("Bundle").exists());
     assert!(
-        app.activity_center
+        app.shared.activity_center
             .iter()
             .all(|row| row.kind != ActivityKind::Other("Extract"))
     );
@@ -134,7 +134,7 @@ fn archive_activity_reports_bytes_without_exposing_file_names() {
     let publisher =
         enzui_activity::Publisher::at_socket("io.github.enzui.Files", socket).expect("publisher");
     let token = "enzui-archive-test";
-    app.shell_activity =
+    app.shared.shell_activity =
         crate::shell_activity::ShellActivity::with_test_publisher(publisher, token.to_owned());
     app.model.select_only(source);
     let english = crate::i18n::for_locale("en-US".parse().expect("English locale"));
@@ -194,7 +194,7 @@ fn archive_activity_reports_bytes_without_exposing_file_names() {
     );
 
     let _ = app.update(Msg::ArchiveProgress);
-    assert!(app.activity_center.iter().any(|row| {
+    assert!(app.shared.activity_center.iter().any(|row| {
         row.kind == ActivityKind::Other("Compress")
             && matches!(
                 row.progress,

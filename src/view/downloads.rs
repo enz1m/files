@@ -112,7 +112,7 @@ pub(crate) fn view<'a>(
     content_width: f32,
     viewport_height: f32,
 ) -> Element<'a, Msg> {
-    let state = &model.downloads;
+    let state = &model.shared.downloads;
     let inset = theme.spacing.space9;
 
     // HTTP/HTTPS always works through the in-process transport, so Add stays

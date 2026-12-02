@@ -1111,6 +1111,7 @@ files-new-folder-a5a6acd5 = { "Neuer Ordner" }
 files-new-folder-f352e948 = { "Neuer Ordner" }
 files-new-tab-b758176e = { "Neuer Tab" }
 files-new-tab-ctrl-t-74148323 = { "Neuer Tab (Strg+T)" }
+files-new-window-action = { "Neues Fenster" }
 files-newer-b994e383 = { "Neuer" }
 files-next-tab-0453e11c = { "Nächster Tab" }
 files-no-application-is-set-to-open-27909461 = { "Keine Anwendung ist zum Öffnen von Projekten festgelegt. Wählen Sie eine unter Einstellungen → Entwickler." }

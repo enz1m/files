@@ -64,6 +64,7 @@ mod thumbnail;
 
 mod trash;
 mod view;
+mod windows;
 mod view_settings_load;
 mod view_settings_store;
 
@@ -229,7 +230,7 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
         #[cfg(feature = "center")]
         if let Some(mut app) = pending.borrow_mut().take() {
             let task = app.present_task();
-            return (app, task);
+            return windows::Desktop::new(app, task);
         }
         #[cfg_attr(
             not(feature = "center"),
@@ -238,25 +239,25 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
         let (mut app, task) = App::boot();
         #[cfg(feature = "center")]
         {
-            app.agent = background::with_graceful_stop(enzui_agent_app::AgentProcess::desktop(
+            app.shared.agent = background::with_graceful_stop(enzui_agent_app::AgentProcess::desktop(
                 service.borrow_mut().take(),
             ));
         }
         #[cfg(not(feature = "center"))]
         {
-            app.desktop_launch = desktop_service.borrow_mut().take();
+            app.shared.desktop_launch = desktop_service.borrow_mut().take();
         }
-        (app, task)
+        windows::Desktop::new(app, task)
     };
     let services = enzui_widgets::app_setup::AppServices::default()
         .localizer(i18n::app_localizer())
         .traversal(enzui_widgets::app_setup::TraversalBinding::Disabled)
         .accessibility_actions(false);
     let program = enzui_widgets::app_setup::with_services(
-        iced::daemon(boot, App::update, App::view_window)
-            .title(App::title)
-            .subscription(App::subscription)
-            .theme(App::theme),
+        iced::daemon(boot, windows::Desktop::update, windows::Desktop::view)
+            .title(windows::Desktop::title)
+            .subscription(windows::Desktop::subscription)
+            .theme(windows::Desktop::theme),
         services,
     );
     let result = enzui_widgets::app_setup::run_program(program);
@@ -337,9 +338,11 @@ enum ActiveGenericDialog {
 }
 
 struct App {
+    pub(crate) shared: crate::windows::SharedSlot<SharedApp>,
     model: Model,
-    file_clipboard: file_clipboard::Runtime,
-    themes: ThemeIntegration,
+    // Listing calls admitted while a folder was still loading.
+    #[cfg(feature = "center")]
+    waiting_center_calls: Vec<(enzui_agent::center::CenterCall, crate::center::CenterCall)>,
     // Native size feeds dialog limits and asynchronous thumbnail scheduling.
     window_width: f32,
     // The live window height from `Resized`, for the settings dialog geometry.
@@ -357,24 +360,7 @@ struct App {
     settings_presentation: enzui_widgets::modal_host::ModalPresentation<()>,
     // The XDG portal directory chooser behind Move/Copy to…, built lazily.
     picker: picker::Picker,
-    desktop_launch: Option<desktop_launch::DesktopLaunch>,
-    pending_launches: Vec<enzui_core::activation::dbus::ApplicationCall>,
     native_drop: native_drop::NativeDrop,
-    // The process-wide enzui-center session, when opted in and enrolled.
-    #[cfg(feature = "center")]
-    center: Option<enzui_agent::center::CenterHost<crate::center::CenterCall>>,
-    // Single-instance ownership and the windowless runtime's state.
-    #[cfg(feature = "center")]
-    agent: enzui_agent_app::AgentProcess<Msg>,
-    // An accepted OS stop waiting for its work to finish.
-    #[cfg(feature = "center")]
-    stopping: Option<graceful_stop::Stopping>,
-    // A windowless worker finished an accepted stop and exits.
-    #[cfg(feature = "center")]
-    stop_exit: bool,
-    // Listing calls admitted while a folder was still loading.
-    #[cfg(feature = "center")]
-    waiting_center_calls: Vec<(enzui_agent::center::CenterCall, crate::center::CenterCall)>,
 
     // Which windows are open, and therefore when the process exits.
     //
@@ -385,10 +371,8 @@ struct App {
     //
     // Window gestures name it explicitly: `iced::window::latest()` may be a preview.
     main_window: Option<iced::window::Id>,
-    // The closing window whose background retirement still owns the runtime.
-    close_pending: Option<iced::window::Id>,
-    close_deadline: Option<std::time::Instant>,
-    shutdown_helper: Option<std::thread::JoinHandle<downloads::ShutdownOutcome>>,
+    detaching_window: bool,
+    slot: u64,
 
     // The open previews, keyed by window. Ids last only for the process, so
     // placement uses `PlacementKey` instead.
@@ -398,15 +382,6 @@ struct App {
     // uploaded frame until the next one is resident there.
     preview_frames:
         std::collections::BTreeMap<iced::window::Id, enzui_widgets::video::LatestFramePresenter>,
-
-    // Persistent window geometry, keyed by [`WindowRole`].
-    //
-    // Coalesces resizes into one atomic write and refuses stale replies.
-    placement: PlacementTracker,
-
-    // Where [`Self::placement`] is flushed; `None` keeps placement in memory, so a
-    // missing `$HOME` does not stop windows opening.
-    placement_path: Option<std::path::PathBuf>,
 
     // The subprocess launcher for an explicit Open With choice; default opening
     // uses `file_opener`.
@@ -433,34 +408,6 @@ struct App {
     // The mounter; tests inject `network::RecordingMounter` to see the composed
     // URI without running `gio`.
     mounter: network::MounterHandle,
-
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "tests read which persistence mode booted")
-    )]
-    pin_mode: PinPersistenceMode,
-    pin_authority: Option<enzui_core::state_authority::StateAuthority>,
-    pin_path: Option<std::path::PathBuf>,
-
-    // The parent of the freedesktop Trash leaf, for path-shaped APIs.
-    //
-    // Gate on [`Self::home_trash`] first: when it is `Unavailable` this is empty
-    // and nothing may be scheduled against it.
-    home_data_dir: std::path::PathBuf,
-
-    // Descriptor-bound home-Trash authority.
-    //
-    // Every trash entry point checks `is_available()` and revalidates the
-    // [`enzui_security::secure_dir::SecureRoot`]; a failed revalidation makes
-    // it permanently `Unavailable`, so a pathname cannot reacquire it.
-    home_trash: private_data::HomeTrashAuthority,
-
-    // Descriptor-bound durable-thumbnail authority.
-    thumbnail_cache: private_data::ThumbnailCacheAuthority,
-    // Feature-state persistence; inert when test-disarmed.
-    features_persistence: features::FeaturesPersistence,
-    // Download settings persistence; inert when test-disarmed.
-    downloads_settings: downloads::SettingsPersistence,
     // Abort handle for the current Network-tab operation; cancelling suppresses a
     // stale completion.
     network_operation: Option<iced::task::Handle>,
@@ -499,14 +446,6 @@ struct App {
     preview_cache: enzui_resources::HandleCache<(std::path::PathBuf, u64)>,
     // Running folder-size measurements: their generations and cancel flags.
     folder_measurements: folder_size::Measurements,
-
-    // One union of file and Downloads work, rendered by the shell.
-    activity_center: ActivityCenter,
-    // At most one one-shot terminal-linger deadline.
-    activity_schedule: ActivitySchedule,
-    activity_clock: std::time::Instant,
-    next_file_activity_id: u64,
-    shell_activity: shell_activity::ShellActivity,
     startup_directory_requested: bool,
     // The file operation currently blocked in the conflict dialog.
     conflict_activity: Option<activity::FileActivity>,
@@ -529,35 +468,10 @@ struct App {
     // The one-shot expiry schedule for `toasts`, reconciled after every reducer
     // turn via [`ToastHost::sync_expiry`]; an idle host runs no timer.
     toast_expiry: ToastExpirySchedule,
+    trash_undo_toast: Option<(enzui_widgets::toast_host::ToastId, journal::JournalId)>,
     // The download failure currently raised as a sticky error toast, so a new
     // failure posts once and a resolved one withdraws its toast.
-    trash_undo_toast: Option<(enzui_widgets::toast_host::ToastId, journal::JournalId)>,
     transfer_failure_toast: Option<(String, enzui_widgets::toast_host::ToastId)>,
-
-    // The coalesced save gate for view settings; an unchanged token never
-    // serialises.
-    view_settings_gate: enzui_core::persist::SaveGate<
-        view_settings_store::ViewSettings,
-        view_settings_store::ViewSettingsToken,
-    >,
-    // The most recent view-settings save error. The gate retries on the next
-    // change.
-    view_settings_save_error: Option<String>,
-    // Default and user shortcut chords; its resolved table is installed for
-    // dispatch after every change.
-    shortcuts: keybindings::FilesShortcuts,
-    // Where shortcut overrides persist, saved off-thread after each change.
-    shortcuts_store: enzui_core::persist::Store<enzui_core::editable_shortcuts::ShortcutOverrides>,
-    // Off-thread view-settings load controller; `None` on the eager test path.
-    view_settings_controller: Option<enzui_core::persist::LoadController>,
-    // The view-settings token before the off-thread load started.
-    //
-    // The loaded record applies only if the token is unchanged, so edits made
-    // meanwhile win. `None` when no async load was armed.
-    view_settings_load_baseline: Option<view_settings_store::ViewSettingsToken>,
-    // The record the model held when the load began, so edits made meanwhile
-    // can be told apart field by field and kept on top of the loaded record.
-    view_settings_boot_snapshot: Option<view_settings_store::ViewSettings>,
     // Torrent transfers armed during construction by the capture fixture.
     //
     // Held separately because the visual-QA boot branch replaces the load task,
@@ -592,6 +506,102 @@ struct App {
     // Bumped by every event that starts or invalidates a scan, so older replies
     // are dropped.
     trash_load_generation: u64,
+}
+
+pub(crate) struct SharedApp {
+    file_clipboard: file_clipboard::Runtime,
+    themes: ThemeIntegration,
+    desktop_launch: Option<desktop_launch::DesktopLaunch>,
+    pending_launches: Vec<enzui_core::activation::dbus::ApplicationCall>,
+    download_dialog_owner: u64,
+    primary_slot: u64,
+    primary_session: Option<(Vec<PathBuf>, usize)>,
+    // The process-wide enzui-center session, when opted in and enrolled.
+    #[cfg(feature = "center")]
+    center: Option<enzui_agent::center::CenterHost<crate::center::CenterCall>>,
+    // Single-instance ownership and the windowless runtime's state.
+    #[cfg(feature = "center")]
+    agent: enzui_agent_app::AgentProcess<Msg>,
+    // An accepted OS stop waiting for its work to finish.
+    #[cfg(feature = "center")]
+    stopping: Option<graceful_stop::Stopping>,
+    // A windowless worker finished an accepted stop and exits.
+    #[cfg(feature = "center")]
+    stop_exit: bool,
+    // The closing window whose background retirement still owns the runtime.
+    close_pending: Option<iced::window::Id>,
+    close_deadline: Option<std::time::Instant>,
+    shutdown_helper: Option<std::thread::JoinHandle<downloads::ShutdownOutcome>>,
+
+    // Persistent window geometry, keyed by [`WindowRole`].
+    //
+    // Coalesces resizes into one atomic write and refuses stale replies.
+    placement: PlacementTracker,
+
+    // Where [`Self::placement`] is flushed; `None` keeps placement in memory, so a
+    // missing `$HOME` does not stop windows opening.
+    placement_path: Option<std::path::PathBuf>,
+
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "tests read which persistence mode booted")
+    )]
+    pin_mode: PinPersistenceMode,
+    pin_authority: Option<enzui_core::state_authority::StateAuthority>,
+    pin_path: Option<std::path::PathBuf>,
+
+    // The parent of the freedesktop Trash leaf, for path-shaped APIs.
+    //
+    // Gate on [`Self::home_trash`] first: when it is `Unavailable` this is empty
+    // and nothing may be scheduled against it.
+    home_data_dir: std::path::PathBuf,
+
+    // Descriptor-bound home-Trash authority.
+    //
+    // Every trash entry point checks `is_available()` and revalidates the
+    // [`enzui_security::secure_dir::SecureRoot`]; a failed revalidation makes
+    // it permanently `Unavailable`, so a pathname cannot reacquire it.
+    home_trash: private_data::HomeTrashAuthority,
+
+    // Descriptor-bound durable-thumbnail authority.
+    thumbnail_cache: private_data::ThumbnailCacheAuthority,
+    // Feature-state persistence; inert when test-disarmed.
+    features_persistence: features::FeaturesPersistence,
+    // Download settings persistence; inert when test-disarmed.
+    downloads_settings: downloads::SettingsPersistence,
+
+    // One union of file and Downloads work, rendered by the shell.
+    activity_center: ActivityCenter,
+    // At most one one-shot terminal-linger deadline.
+    activity_schedule: ActivitySchedule,
+    activity_clock: std::time::Instant,
+    next_file_activity_id: u64,
+    shell_activity: shell_activity::ShellActivity,
+
+    // The coalesced save gate for view settings; an unchanged token never
+    // serialises.
+    view_settings_gate: enzui_core::persist::SaveGate<
+        view_settings_store::ViewSettings,
+        view_settings_store::ViewSettingsToken,
+    >,
+    // The most recent view-settings save error. The gate retries on the next
+    // change.
+    view_settings_save_error: Option<String>,
+    // Default and user shortcut chords; its resolved table is installed for
+    // dispatch after every change.
+    shortcuts: keybindings::FilesShortcuts,
+    // Where shortcut overrides persist, saved off-thread after each change.
+    shortcuts_store: enzui_core::persist::Store<enzui_core::editable_shortcuts::ShortcutOverrides>,
+    // Off-thread view-settings load controller; `None` on the eager test path.
+    view_settings_controller: Option<enzui_core::persist::LoadController>,
+    // The view-settings token before the off-thread load started.
+    //
+    // The loaded record applies only if the token is unchanged, so edits made
+    // meanwhile win. `None` when no async load was armed.
+    view_settings_load_baseline: Option<view_settings_store::ViewSettingsToken>,
+    // The record the model held when the load began, so edits made meanwhile
+    // can be told apart field by field and kept on top of the loaded record.
+    view_settings_boot_snapshot: Option<view_settings_store::ViewSettings>,
 }
 
 // The resolved plan for one Attach-dialog Confirm: anonymous, or with a password

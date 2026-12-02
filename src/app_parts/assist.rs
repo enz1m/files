@@ -22,13 +22,13 @@ impl App {
 
     // A read-only state directory must not block exit.
     pub(crate) fn flush_placement(&mut self) {
-        let Some(path) = self.placement_path.clone() else {
+        let Some(path) = self.shared.placement_path.clone() else {
             return;
         };
-        if !self.placement.has_pending() {
+        if !self.shared.placement.has_pending() {
             return;
         }
-        let _ = self.placement.flush_to(&path);
+        let _ = self.shared.placement.flush_to(&path);
     }
 
     pub(crate) fn title(&self, id: iced::window::Id) -> String {
@@ -39,7 +39,7 @@ impl App {
     }
 
     pub(crate) fn theme(&self, _id: iced::window::Id) -> iced::Theme {
-        self.themes.iced_theme()
+        self.shared.themes.iced_theme()
     }
 
     pub(crate) fn recursive_search_task(&mut self) -> Task<Msg> {
@@ -60,7 +60,7 @@ impl App {
         let stamp_root = root.clone();
         let stamp_query = query.clone();
         let (task, handle) = Task::run(
-            recursive_search(root, query, self.model.show_hidden, SEARCH_SETTLE),
+            recursive_search(root, query, self.model.shared.show_hidden, SEARCH_SETTLE),
             move |batch| Msg::SearchResultsReady {
                 generation,
                 root: stamp_root.clone(),
@@ -84,7 +84,7 @@ impl App {
     }
 
     pub(crate) fn activity_now_ms(&self) -> u64 {
-        self.activity_clock.elapsed().as_millis() as u64
+        self.shared.activity_clock.elapsed().as_millis() as u64
     }
 
     // Error and warning toasts announce as alerts; identical messages coalesce.
@@ -106,7 +106,7 @@ impl App {
     }
 
     pub(crate) fn reconcile_transfer_failure_toast(&mut self) {
-        let current = self.model.downloads.banner_error();
+        let current = self.model.shared.downloads.banner_error();
         if self
             .transfer_failure_toast
             .as_ref()
@@ -142,9 +142,10 @@ impl App {
         items: usize,
     ) -> activity::FileActivity {
         let now = self.activity_now_ms();
+        let shared = &mut *self.shared;
         activity::start(
-            &mut self.activity_center,
-            &mut self.next_file_activity_id,
+            &mut shared.activity_center,
+            &mut shared.next_file_activity_id,
             kind,
             label,
             items,
@@ -158,7 +159,7 @@ impl App {
         queue: &conflict::ConflictQueue,
     ) {
         use enzui_core::operation_activity::ActivityProgress;
-        if let Some(row) = self.activity_center.get(token.key) {
+        if let Some(row) = self.shared.activity_center.get(token.key) {
             let total = match row.progress {
                 ActivityProgress::Items { total, .. } => total,
                 _ if queue.is_open() => {
@@ -167,7 +168,7 @@ impl App {
                 _ => return,
             };
             let done = queue.completed_items() as u64;
-            let _ = self.activity_center.progress(
+            let _ = self.shared.activity_center.progress(
                 token.key,
                 token.generation,
                 ActivityProgress::Items { done, total },
@@ -187,10 +188,10 @@ impl App {
             completed_items,
             outcome == TerminalOutcome::Completed,
         );
-        self.shell_activity.finish(token, outcome);
+        self.shared.shell_activity.finish(token, outcome);
         let now = self.activity_now_ms();
         let _ = activity::finish(
-            &mut self.activity_center,
+            &mut self.shared.activity_center,
             token,
             completed_items as u64,
             outcome,
@@ -207,7 +208,7 @@ impl App {
         label: impl Into<String>,
     ) -> activity::FileActivity {
         let token = self.start_file_activity(kind, label, 1);
-        let _ = self.activity_center.progress(
+        let _ = self.shared.activity_center.progress(
             token.key,
             token.generation,
             enzui_core::operation_activity::ActivityProgress::Indeterminate,
@@ -218,7 +219,7 @@ impl App {
     // Credential and choice prompts retire the activity without recording cancellation.
     pub(crate) fn drop_file_activity(&mut self, token: activity::FileActivity) {
         self.finish_file_activity(token, 0, TerminalOutcome::Cancelled, String::new());
-        let _ = self.activity_center.dismiss(token.key);
+        let _ = self.shared.activity_center.dismiss(token.key);
     }
 
     pub(crate) fn set_file_activity_phase(
@@ -226,9 +227,9 @@ impl App {
         token: activity::FileActivity,
         phase: LivePhase,
     ) {
-        self.shell_activity.phase(token, phase);
+        self.shared.shell_activity.phase(token, phase);
         let _ = self
-            .activity_center
+            .shared.activity_center
             .set_live_phase(token.key, token.generation, phase);
     }
 
@@ -236,7 +237,7 @@ impl App {
         let mut needs_reload = false;
         for id in features::FeatureId::ALL {
             let was = prior.enabled(id);
-            let now = self.model.features.enabled(id);
+            let now = self.model.shared.features.enabled(id);
             if was == now {
                 continue;
             }
@@ -257,16 +258,16 @@ impl App {
                 }
                 features::FeatureId::Downloads => {
                     if now {
-                        self.activity_center.set_provider_enabled(
+                        self.shared.activity_center.set_provider_enabled(
                             enzui_core::operation_activity::downloads::DOWNLOADS,
                             true,
                         );
                         self.publish_downloads();
                     } else {
-                        self.model.downloads.cancel_all();
-                        self.model.downloads.clear_all_torrent_telemetry();
-                        self.model.downloads.add = None;
-                        self.activity_center.set_provider_enabled(
+                        self.model.shared.downloads.cancel_all();
+                        self.model.shared.downloads.clear_all_torrent_telemetry();
+                        self.model.shared.downloads.add = None;
+                        self.shared.activity_center.set_provider_enabled(
                             enzui_core::operation_activity::downloads::DOWNLOADS,
                             false,
                         );
@@ -303,9 +304,9 @@ impl App {
 
     pub(crate) fn publish_downloads(&mut self) {
         let now = self.activity_now_ms();
-        let downloads = &self.model.downloads;
+        let downloads = &self.model.shared.downloads;
         let _ = enzui_core::operation_activity::downloads::publish(
-            &mut self.activity_center,
+            &mut self.shared.activity_center,
             downloads
                 .downloads()
                 .map(|download| (download, downloads.name_of(download.id))),
@@ -315,10 +316,10 @@ impl App {
 
     pub(crate) fn publish_download(&mut self, id: enzui_core::download::DownloadId) {
         let now = self.activity_now_ms();
-        let downloads = &self.model.downloads;
+        let downloads = &self.model.shared.downloads;
         if let Some(download) = downloads.queue.get(id) {
             let _ = enzui_core::operation_activity::downloads::publish_one(
-                &mut self.activity_center,
+                &mut self.shared.activity_center,
                 download,
                 downloads.name_of(id),
                 now,
@@ -328,10 +329,10 @@ impl App {
 
     // Promote pending transfers whenever a concurrency slot opens.
     pub(crate) fn start_promoted(&mut self) -> Task<Msg> {
-        if !self.model.features.enabled(features::FeatureId::Downloads) {
+        if !self.model.shared.features.enabled(features::FeatureId::Downloads) {
             return Task::none();
         }
-        let jobs = self.model.downloads.promote();
+        let jobs = self.model.shared.downloads.promote();
         // One provider reconcile, so every released slot shows at once.
         self.publish_downloads();
         if jobs.is_empty() {
@@ -418,7 +419,7 @@ impl App {
             Some(ActiveGenericDialog::OpenWith)
         } else if self.model.attach.is_some() {
             Some(ActiveGenericDialog::Attach)
-        } else if self.model.downloads.add.is_some() {
+        } else if self.shared.download_dialog_owner == self.slot && self.model.shared.downloads.add.is_some() {
             Some(ActiveGenericDialog::AddDownload)
         } else if self.model.view_settings_open {
             Some(ActiveGenericDialog::ViewSettings)

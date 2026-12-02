@@ -8,7 +8,7 @@ use std::fs;
 
 fn apply_and_capture_rename(app: &mut App) -> activity::FileActivity {
     let _ = app.update(Msg::ApplyBulkRename);
-    app.activity_center
+    app.shared.activity_center
         .iter()
         .find(|row| row.key.provider == activity::FILES && row.kind == ActivityKind::Rename)
         .map(|row| activity::FileActivity {
@@ -50,7 +50,7 @@ fn app_with_files(cwd: &Path, names: &[&str]) -> App {
     let (mut app, _t) = App::new();
     app.model.cwd = cwd.to_path_buf();
     app.model.screen = Screen::Directory;
-    app.model.sort_folders_first = false;
+    app.model.shared.sort_folders_first = false;
     app.model
         .set_entries(services::read_directory(cwd).unwrap());
     app

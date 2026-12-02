@@ -33,7 +33,7 @@ impl App {
 
     pub(crate) fn schedule_thumbnails(&mut self) -> Task<Msg> {
         use std::collections::{BTreeMap, BTreeSet};
-        if !self.model.features.enabled(features::FeatureId::Thumbnails) {
+        if !self.model.shared.features.enabled(features::FeatureId::Thumbnails) {
             for (_, handle) in self
                 .thumbnail_operations
                 .drain()

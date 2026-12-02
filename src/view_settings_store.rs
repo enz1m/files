@@ -170,22 +170,22 @@ impl ViewSettings {
     // [`SaveGate`](enzui_core::persist::SaveGate) runs it only on change.
     pub(crate) fn snapshot(model: &Model) -> Self {
         Self {
-            view_mode: model.default_view_mode,
-            default_sort_key: model.default_sort_key,
-            default_sort_ascending: model.default_sort_ascending,
-            sort_folders_first: model.sort_folders_first,
-            show_hidden: model.show_hidden,
-            colored_file_icons: model.colored_file_icons,
-            list_zoom: model.list_zoom,
-            grid_zoom: model.grid_zoom,
-            terminal_command: model.terminal_command.clone(),
-            folder_colors: model.folder_colors.get().clone(),
+            view_mode: model.shared.default_view_mode,
+            default_sort_key: model.shared.default_sort_key,
+            default_sort_ascending: model.shared.default_sort_ascending,
+            sort_folders_first: model.shared.sort_folders_first,
+            show_hidden: model.shared.show_hidden,
+            colored_file_icons: model.shared.colored_file_icons,
+            list_zoom: model.shared.list_zoom,
+            grid_zoom: model.shared.grid_zoom,
+            terminal_command: model.shared.terminal_command.clone(),
+            folder_colors: model.shared.folder_colors.get().clone(),
             tabs: model.session().0,
             active_tab: model.session().1,
-            single_click_open: model.single_click_open,
-            visible_columns: model.visible_columns,
-            grid_info: model.grid_info,
-            sort_overrides: model.sort_overrides.get().clone(),
+            single_click_open: model.shared.single_click_open,
+            visible_columns: model.shared.visible_columns,
+            grid_info: model.shared.grid_info,
+            sort_overrides: model.shared.sort_overrides.get().clone(),
         }
     }
 
@@ -199,23 +199,23 @@ impl ViewSettings {
 
     pub(crate) fn token(model: &Model) -> ViewSettingsToken {
         (
-            model.view_mode,
-            model.default_sort_key,
-            model.default_sort_ascending,
-            model.sort_folders_first,
-            model.show_hidden,
-            model.colored_file_icons,
-            model.single_click_open,
-            model.visible_columns,
-            model.grid_info,
-            model.sort_overrides.revision(),
+            model.shared.default_view_mode,
+            model.shared.default_sort_key,
+            model.shared.default_sort_ascending,
+            model.shared.sort_folders_first,
+            model.shared.show_hidden,
+            model.shared.colored_file_icons,
+            model.shared.single_click_open,
+            model.shared.visible_columns,
+            model.shared.grid_info,
+            model.shared.sort_overrides.revision(),
             (
-                model.list_zoom,
-                model.grid_zoom,
-                model.folder_colors.revision(),
-                session_hash(model),
+                model.shared.list_zoom,
+                model.shared.grid_zoom,
+                model.shared.folder_colors.revision(),
+                session_hash(&model.session()),
             ),
-            model.terminal_command.clone(),
+            model.shared.terminal_command.clone(),
         )
     }
 }
@@ -552,10 +552,10 @@ fn bool_name(value: bool) -> &'static str {
     if value { "true" } else { "false" }
 }
 
-fn session_hash(model: &Model) -> u64 {
+pub(crate) fn session_hash(session: &(Vec<PathBuf>, usize)) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    model.session().hash(&mut hasher);
+    session.hash(&mut hasher);
     hasher.finish().max(1)
 }
 

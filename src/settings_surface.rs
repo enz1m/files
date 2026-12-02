@@ -125,7 +125,7 @@ pub(crate) fn view_settings<'a>(
     let sort_by = menu(
         crate::i18n::tr("Sort by"),
         SettingsMenu::SortBy,
-        SORT_KEY_LABELS[sort_key_index(model.default_sort_key)],
+        SORT_KEY_LABELS[sort_key_index(model.shared.default_sort_key)],
         SORT_KEY_LABELS
             .iter()
             .zip(SORT_KEYS)
@@ -135,7 +135,7 @@ pub(crate) fn view_settings<'a>(
     let sort_order = menu(
         crate::i18n::tr("Sort order"),
         SettingsMenu::SortOrder,
-        SORT_ORDER_LABELS[if model.default_sort_ascending { 0 } else { 1 }],
+        SORT_ORDER_LABELS[if model.shared.default_sort_ascending { 0 } else { 1 }],
         SORT_ORDER_LABELS
             .iter()
             .enumerate()
@@ -145,7 +145,7 @@ pub(crate) fn view_settings<'a>(
     let view_mode = menu(
         crate::i18n::tr("View"),
         SettingsMenu::View,
-        VIEW_MODE_LABELS[view_mode_index(model.default_view_mode)],
+        VIEW_MODE_LABELS[view_mode_index(model.shared.default_view_mode)],
         VIEW_MODE_LABELS
             .iter()
             .zip(VIEW_MODES)
@@ -176,21 +176,21 @@ pub(crate) fn view_settings<'a>(
         switch(
             crate::i18n::tr("Sort folders before files"),
             crate::i18n::tr(FOLDERS_FIRST_DESCRIPTION),
-            model.sort_folders_first,
+            model.shared.sort_folders_first,
             Msg::ToggleFoldersFirst,
             "files-app-view-settings-folders-first",
         ),
         switch(
             crate::i18n::tr("Show hidden files"),
             crate::i18n::tr(SHOW_HIDDEN_DESCRIPTION),
-            model.show_hidden,
+            model.shared.show_hidden,
             Msg::ToggleHidden,
             "files-app-view-settings-hidden",
         ),
         switch(
             crate::i18n::tr("Color file-type icons"),
             crate::i18n::tr("Use familiar colors to make file formats easier to scan."),
-            model.colored_file_icons,
+            model.shared.colored_file_icons,
             Msg::ToggleColoredFileIcons,
             "files-app-view-settings-colored-icons",
         ),
@@ -245,7 +245,7 @@ pub(crate) fn view_settings<'a>(
             enz_text_field(
                 crate::i18n::tr(TERMINAL_COMMAND_LABEL),
                 crate::i18n::tr(TERMINAL_COMMAND_PLACEHOLDER),
-                &model.terminal_command,
+                &model.shared.terminal_command,
                 Msg::SetTerminalCommand,
             )
             .description(crate::i18n::tr(TERMINAL_COMMAND_DESCRIPTION))
@@ -268,7 +268,7 @@ pub(crate) fn view_settings<'a>(
         column![switch(
             crate::i18n::tr(SINGLE_CLICK_LABEL),
             crate::i18n::tr(SINGLE_CLICK_DESCRIPTION),
-            model.single_click_open,
+            model.shared.single_click_open,
             Msg::ToggleSingleClick,
             "files-app-view-settings-single-click",
         )]
@@ -284,7 +284,7 @@ pub(crate) fn view_settings<'a>(
 
     // Action names lead and chords trail; clicking a chord records a new one.
     let mut shortcuts_body = column![].spacing(sp.sm()).width(Length::Fill);
-    if let Some(notice) = &model.shortcuts_notice {
+    if let Some(notice) = &model.shared.shortcuts_notice {
         shortcuts_body = shortcuts_body.push(
             enz_text(notice.clone())
                 .size(TextSize::Caption)

@@ -14,10 +14,10 @@ impl App {
         let Msg::Theme(event) = message else {
             unreachable!("misrouted message in nav_theme");
         };
-        let before = self.themes.theme_generation();
-        let task = self.themes.update(*event);
+        let before = self.shared.themes.theme_generation();
+        let task = self.shared.themes.update(*event);
         debug_assert!(
-            self.themes.theme_generation() >= before,
+            self.shared.themes.theme_generation() >= before,
             "theme generations must be monotonic"
         );
         task.map(|event| Msg::Theme(Box::new(event)))
@@ -166,7 +166,7 @@ impl App {
                 }
             };
             // Learn the listed folders' identities for their colour tags.
-            let has_tags = !self.model.folder_colors.get().records().is_empty();
+            let has_tags = !self.model.shared.folder_colors.get().records().is_empty();
             let folders: Vec<PathBuf> = self
                 .model
                 .entries
@@ -282,7 +282,7 @@ impl App {
             }
         }
         let mut settings = desktop_identity().window_settings(MAIN_LAYOUT);
-        if let Some(p) = self.placement.get_for(&WindowRole::Main) {
+        if let Some(p) = self.shared.placement.get_for(&WindowRole::Main) {
             settings.size = p.to_iced_size();
         }
         let (_id, open) = iced::window::open(settings);
@@ -377,7 +377,7 @@ impl App {
                 .mime;
             if self
                 .model
-                .mime_defaults
+                .shared.mime_defaults
                 .get(&mime)
                 .is_some_and(|spec| spec.program() != "gio")
             {
@@ -411,7 +411,7 @@ impl App {
         else {
             unreachable!("misrouted archive handler result");
         };
-        if !self.finish_launch(generation) || self.close_pending.is_some() {
+        if !self.finish_launch(generation) || self.shared.close_pending.is_some() {
             return Task::none();
         }
         match result {
@@ -447,7 +447,7 @@ impl App {
                     .entries
                     .iter()
                     .find(|e| e.path == path)
-                    .and_then(|e| self.model.mime_defaults.get(&e.mime).cloned())
+                    .and_then(|e| self.model.shared.mime_defaults.get(&e.mime).cloned())
             })
             .flatten();
         if let Some(spec) = chosen {

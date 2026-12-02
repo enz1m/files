@@ -193,7 +193,7 @@ pub(crate) fn failure(
 
 impl crate::App {
     pub(super) fn begin_file_copy(&mut self, copy: bool) -> Task<crate::Msg> {
-        if self.close_pending.is_some() || self.modal_owns_keyboard() {
+        if self.shared.close_pending.is_some() || self.modal_owns_keyboard() {
             return Task::none();
         }
         let paths = self.model.clipboard_sources();
@@ -205,9 +205,9 @@ impl crate::App {
         } else {
             FileIntent::Cut
         };
-        match self.file_clipboard.offer(paths, intent) {
+        match self.shared.file_clipboard.offer(paths, intent) {
             Ok(task) => {
-                self.model.clipboard_pending = true;
+                self.model.shared.clipboard_pending = true;
                 task.map(crate::Msg::FileClipboardFinished)
             }
             Err(error) => {
@@ -219,18 +219,18 @@ impl crate::App {
 
     pub(super) fn begin_file_paste(&mut self, as_link: bool) -> Task<crate::Msg> {
         if !self.model.can_paste()
-            || self.close_pending.is_some()
+            || self.shared.close_pending.is_some()
             || self.modal_owns_keyboard()
             || self.native_drop.busy()
         {
             return Task::none();
         }
         match self
-            .file_clipboard
+            .shared.file_clipboard
             .paste(self.model.cwd.clone(), self.model.load_generation, as_link)
         {
             Ok(task) => {
-                self.model.clipboard_pending = true;
+                self.model.shared.clipboard_pending = true;
                 task.map(crate::Msg::FileClipboardFinished)
             }
             Err(error) => {
@@ -241,11 +241,11 @@ impl crate::App {
     }
 
     pub(super) fn file_clipboard_finished(&mut self, receipt: Receipt) -> Task<crate::Msg> {
-        let Some((context, response)) = self.file_clipboard.settle(receipt) else {
+        let Some((context, response)) = self.shared.file_clipboard.settle(receipt) else {
             return Task::none();
         };
-        self.model.clipboard_pending = false;
-        if self.close_pending.is_some() {
+        self.model.shared.clipboard_pending = false;
+        if self.shared.close_pending.is_some() {
             return Task::none();
         }
         match (context, response) {

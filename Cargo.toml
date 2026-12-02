@@ -28,6 +28,7 @@ enzui-clipboard = { git = "https://github.com/enz1m/enzui.git", rev = "97917bddc
 enzui-clipboard-runtime = { git = "https://github.com/enz1m/enzui.git", rev = "97917bddc5f97b73fbaa3b62bbe70b52210f134e" }
 enzui-wayland = { git = "https://github.com/enz1m/enzui.git", rev = "97917bddc5f97b73fbaa3b62bbe70b52210f134e" }
 iced = { default-features = false, features = ["wgpu", "tiny-skia", "crisp", "web-colors", "thread-pool", "linux-theme-detection", "wayland", "wayland-dlopen", "wayland-decorations", "canvas", "svg", "a11y", "tokio"], git = "https://github.com/enz1m/enzim-iced.git", rev = "c06e66eb467d487cb1508e5642eb9b6999c917b6" }
+iced_runtime = { git = "https://github.com/enz1m/enzim-iced.git", rev = "c06e66eb467d487cb1508e5642eb9b6999c917b6" }
 iced_renderer = { default-features = false, git = "https://github.com/enz1m/enzim-iced.git", rev = "c06e66eb467d487cb1508e5642eb9b6999c917b6" }
 enzui-core = { features = ["accesskit", "portal-dbus", "application-dbus", "activation-native-iced"], git = "https://github.com/enz1m/enzui.git", rev = "97917bddc5f97b73fbaa3b62bbe70b52210f134e" }
 # PDF thumbnails optionally load Pdfium; full previews use Poppler/Cairo.
@@ -71,7 +72,6 @@ serde_json = "1"
 tempfile = "3"
 futures-timer = "3"
 enzui-security = { features = ["fault-injection"], git = "https://github.com/enz1m/enzui.git", rev = "97917bddc5f97b73fbaa3b62bbe70b52210f134e" }
-iced_runtime = { git = "https://github.com/enz1m/enzim-iced.git", rev = "c06e66eb467d487cb1508e5642eb9b6999c917b6" }
 enzui-test-support = { git = "https://github.com/enz1m/enzui.git", rev = "97917bddc5f97b73fbaa3b62bbe70b52210f134e" }
 
 [patch.crates-io]

@@ -1108,6 +1108,7 @@ files-new-folder-a5a6acd5 = { "Nova pasta" }
 files-new-folder-f352e948 = { "Nova pasta" }
 files-new-tab-b758176e = { "Nova aba" }
 files-new-tab-ctrl-t-74148323 = { "Nova aba (Ctrl+T)" }
+files-new-window-action = { "Nova janela" }
 files-newer-b994e383 = { "Mais recentes" }
 files-next-tab-0453e11c = { "Próxima aba" }
 files-no-application-is-set-to-open-27909461 = { "Nenhum aplicativo está definido para abrir projetos. Escolha um em Configurações → Desenvolvimento." }

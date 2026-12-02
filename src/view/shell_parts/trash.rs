@@ -104,7 +104,7 @@ pub(crate) fn trash_visible_columns(content_width: f32, theme: &EnzTheme) -> [bo
 fn trash_empty_page<'a>(model: &Model) -> enzui_widgets::status_page::EnzStatusPage<'a, Msg> {
     let page = enz_status_page(crate::i18n::tr(TRASH_EMPTY_TITLE));
     match enzui_widgets::file_icon::themed_icon(&["user-trash"], TRASH_EMPTY_ART) {
-        Some(art) if model.colored_file_icons => page.artwork(art.into_element(TRASH_EMPTY_ART)),
+        Some(art) if model.shared.colored_file_icons => page.artwork(art.into_element(TRASH_EMPTY_ART)),
         _ => page.icon("trash-2"),
     }
 }

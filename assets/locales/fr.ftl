@@ -1108,6 +1108,7 @@ files-new-folder-a5a6acd5 = { "Nouveau dossier" }
 files-new-folder-f352e948 = { "Nouveau dossier" }
 files-new-tab-b758176e = { "Nouvel onglet" }
 files-new-tab-ctrl-t-74148323 = { "Nouvel onglet (Ctrl+T)" }
+files-new-window-action = { "Nouvelle fenêtre" }
 files-newer-b994e383 = { "Plus récent" }
 files-next-tab-0453e11c = { "Onglet suivant" }
 files-no-application-is-set-to-open-27909461 = { "Aucune application n’est définie pour ouvrir les projets. Choisissez-en une dans Paramètres → Développement." }

@@ -1108,6 +1108,7 @@ files-new-folder-a5a6acd5 = { "Új mappa" }
 files-new-folder-f352e948 = { "Új mappa" }
 files-new-tab-b758176e = { "Új lap" }
 files-new-tab-ctrl-t-74148323 = { "Új lap (Ctrl+T)" }
+files-new-window-action = { "Új ablak" }
 files-newer-b994e383 = { "Újabb" }
 files-next-tab-0453e11c = { "Következő lap" }
 files-no-application-is-set-to-open-27909461 = { "Nincs beállítva alkalmazás a projektek megnyitásához. Válasszon egyet a Beállítások → Fejlesztés részben." }

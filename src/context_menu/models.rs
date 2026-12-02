@@ -258,20 +258,20 @@ pub(crate) fn background_menu_model(model: &Model) -> Vec<ContextMenuItem<Comman
                 model.can_paste() && !crate::services::is_virtual(&model.cwd)
             }
             BackgroundRowKind::SelectAll => !model.visible_provider.rows.is_empty(),
-            BackgroundRowKind::Undo => model.journal.can_undo(),
-            BackgroundRowKind::Redo => model.journal.can_redo(),
+            BackgroundRowKind::Undo => model.shared.journal.can_undo(),
+            BackgroundRowKind::Redo => model.shared.journal.can_redo(),
         };
         let icon = row.icon();
         // `journal::describe` yields file names only, never paths.
         let label: String = match row {
-            BackgroundRowKind::Undo => match model.journal.peek_undo() {
+            BackgroundRowKind::Undo => match model.shared.journal.peek_undo() {
                 Some(top) => crate::i18n::format(
                     "files-undo-9f0b38d1",
                     &[("arg0", (crate::journal::describe(top)).clone())],
                 ),
                 None => crate::i18n::tr("Undo").to_owned(),
             },
-            BackgroundRowKind::Redo => match model.journal.peek_redo() {
+            BackgroundRowKind::Redo => match model.shared.journal.peek_redo() {
                 Some(top) => crate::i18n::format(
                     "files-redo-af8c5ab0",
                     &[("arg0", (crate::journal::describe(top)).clone())],
@@ -460,7 +460,7 @@ fn append_extensions(
             .cloned()
             .collect()
     };
-    let actions = model.extensions.actions(&entries, background);
+    let actions = model.shared.extensions.actions(&entries, background);
     if !actions.is_empty() {
         menu.push(ContextMenuItem::separator());
     }
@@ -474,7 +474,7 @@ fn append_extensions(
                 extension.display_text(&action.label),
             )
             .icon(&action.icon)
-            .enabled(!model.extensions.busy),
+            .enabled(!model.shared.extensions.busy),
         );
     }
 }

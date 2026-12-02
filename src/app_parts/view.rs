@@ -6,8 +6,8 @@ impl App {
     pub(crate) fn view(&self) -> Element<'_, Msg> {
         let shell = view::shell::view(
             &self.model,
-            &self.activity_center,
-            self.themes.theme(),
+            &self.shared.activity_center,
+            self.shared.themes.theme(),
             self.window_height,
             self.native_drop_allowed(),
         );
@@ -53,9 +53,9 @@ impl App {
         );
 
         let shell = settings_surface::view_settings(
-            self.themes.theme(),
+            self.shared.themes.theme(),
             &self.model,
-            &self.shortcuts,
+            &self.shared.shortcuts,
             shell,
             window,
             self.model.view_settings_open,
@@ -140,7 +140,7 @@ impl App {
         )
         .into();
         enz_toast_layer(
-            self.model.downloads.destination_view(
+            self.model.shared.downloads.destination_view(
                 self.picker.view(presentation),
                 Msg::DownloadDestinationFallback,
             ),
@@ -152,13 +152,13 @@ impl App {
         if let Some(queue) = &self.model.conflicts {
             // First: a paused paste hidden behind another dialog could not finish.
             dialog::conflicts(
-                self.themes.theme(),
+                self.shared.themes.theme(),
                 queue,
                 self.model.conflicts_busy,
                 window,
             )
         } else if let Some(asked) = &self.model.mount_question {
-            dialog::mount_question(self.themes.theme(), &asked.question, window)
+            dialog::mount_question(self.shared.themes.theme(), &asked.question, window)
         } else if let Some(state) = &self.model.unlock {
             let detail = self
                 .model
@@ -166,21 +166,21 @@ impl App {
                 .iter()
                 .find(|location| location.id == state.id)
                 .and_then(|location| location.service.as_ref()?.detail.clone());
-            dialog::unlock(self.themes.theme(), state, detail, window)
+            dialog::unlock(self.shared.themes.theme(), state, detail, window)
         } else if let Some(state) = &self.model.location_dialog {
-            dialog::location(self.themes.theme(), state, &self.model, window)
+            dialog::location(self.shared.themes.theme(), state, &self.model, window)
         } else if let Some(state) = &self.model.format {
-            dialog::format(self.themes.theme(), state, window)
+            dialog::format(self.shared.themes.theme(), state, window)
         } else if let Some(state) = &self.model.cloud {
             dialog::cloud(
-                self.themes.theme(),
+                self.shared.themes.theme(),
                 state,
                 &self.model.cloud_providers,
                 window,
             )
         } else if let Some(state) = &self.model.bulk_rename {
             dialog::bulk_rename(
-                self.themes.theme(),
+                self.shared.themes.theme(),
                 state,
                 self.model.bulk_rename_busy,
                 window,
@@ -195,11 +195,11 @@ impl App {
                     || crate::i18n::tr("this drive"),
                     |device| device.label.as_str(),
                 );
-            dialog::device_confirm(self.themes.theme(), label, *op, window)
+            dialog::device_confirm(self.shared.themes.theme(), label, *op, window)
         } else if let Some(info) = &self.model.properties {
             // Viewport-sized so the metadata can reflow to one column at 375.
             dialog::properties(
-                self.themes.theme(),
+                self.shared.themes.theme(),
                 info,
                 crate::icon::properties_art(&self.model, info),
                 self.model.properties_perms_expanded,
@@ -216,60 +216,50 @@ impl App {
                 window,
             )
         } else if let Some(ow) = &self.model.open_with {
-            dialog::open_with(self.themes.theme(), ow, window)
+            dialog::open_with(self.shared.themes.theme(), ow, window)
         } else if let Some(attach) = &self.model.attach {
-            dialog::attach(self.themes.theme(), attach, window)
-        } else if let Some(add) = &self.model.downloads.add {
+            dialog::attach(self.shared.themes.theme(), attach, window)
+        } else if self.shared.download_dialog_owner == self.slot
+            && let Some(add) = &self.model.shared.downloads.add
+        {
             dialog::add_download(
-                self.themes.theme(),
+                self.shared.themes.theme(),
                 add,
-                self.model.downloads.backend,
+                self.model.shared.downloads.backend,
                 window,
             )
         } else if self.model.select_matching_open {
-            dialog::select_matching(self.themes.theme(), &self.model, window)
+            dialog::select_matching(self.shared.themes.theme(), &self.model, window)
         } else if self.model.shortcuts_open {
             dialog::shortcuts()
         } else if let Some(history) = &self.model.history {
             match history {
                 crate::history::Dialog::Versions(d) => {
-                    dialog::previous_versions(self.themes.theme(), d, window)
+                    dialog::previous_versions(self.shared.themes.theme(), d, window)
                 }
                 crate::history::Dialog::Browse(d) => {
-                    dialog::browse_history(self.themes.theme(), d, window)
+                    dialog::browse_history(self.shared.themes.theme(), d, window)
                 }
             }
         } else if let Some(path) = &self.model.folder_color_dialog {
-            dialog::folder_color(self.themes.theme(), &self.model, path, window)
+            dialog::folder_color(self.shared.themes.theme(), &self.model, path, window)
         } else if self.model.all_activity_open {
             // Fed the same centre as the surface, so it lists exactly its rows.
-            dialog::all_activity(self.themes.theme(), &self.activity_center, window)
+            dialog::all_activity(self.shared.themes.theme(), &self.shared.activity_center, window)
         } else {
             iced::widget::Space::new().into()
         }
     }
-    pub(crate) fn subscription(&self) -> Subscription<Msg> {
-        // `Opened` is ignored: after a compositor restart it can carry the previous
-        // output's width for a frame. Escape is decoded by the modal host. The
-        // window id is kept, because a daemon delivers every window's events here.
-        let events = iced::event::listen_with(|event, status, id| {
-            classify_event_with_status(&event, status, id)
-        });
-
-        // Without `close_events()` the ledger never sees a close and the process
-        // outlives its last window.
-        let closes = iced::window::close_events().map(Msg::WindowClosed);
-        let close_requests = iced::window::close_requests().map(Msg::CloseRequested);
-
-        let retirement_retry = self.close_pending.is_some()
+    pub(crate) fn shared_subscriptions(&self) -> Subscription<Msg> {
+        let retirement_retry = self.shared.close_pending.is_some()
             && self
-                .close_deadline
+                .shared.close_deadline
                 .is_some_and(|deadline| std::time::Instant::now() < deadline);
-        let cleanup_debt = self.model.downloads.has_cleanup_debt()
-            && !self.model.downloads.is_owner_uncertain()
-            && (self.close_pending.is_none() || retirement_retry);
-        let cleanup_tick = if cleanup_debt || self.shutdown_helper.is_some() || retirement_retry {
-            let interval = if self.shutdown_helper.is_some() {
+        let cleanup_debt = self.model.shared.downloads.has_cleanup_debt()
+            && !self.model.shared.downloads.is_owner_uncertain()
+            && (self.shared.close_pending.is_none() || retirement_retry);
+        let cleanup_tick = if cleanup_debt || self.shared.shutdown_helper.is_some() || retirement_retry {
+            let interval = if self.shared.shutdown_helper.is_some() {
                 std::time::Duration::from_millis(100)
             } else {
                 std::time::Duration::from_secs(2)
@@ -280,14 +270,33 @@ impl App {
         };
 
         let mut subscriptions = vec![
-            events,
-            closes,
-            close_requests,
             cleanup_tick,
-            self.themes
+            self.shared.themes
                 .subscription()
                 .map(|event| Msg::Theme(Box::new(event))),
         ];
+        if let Some(owner) = &self.shared.desktop_launch {
+            subscriptions.push(owner.subscription(|_| Msg::DesktopLaunchWake));
+        }
+        let save_wake = self.model.shared.downloads.destination_completion_subscription();
+        subscriptions.push(save_wake.map(|_| Msg::DownloadPortalTick));
+        if let Some(deadline) = self.shared.activity_schedule.armed_deadline() {
+            let remaining = deadline.saturating_sub(self.activity_now_ms()).max(1);
+            subscriptions.push(
+                iced::time::every(std::time::Duration::from_millis(remaining))
+                    .map(|_| Msg::ActivityPrune),
+            );
+        }
+        subscriptions.push(enzui_core::app_runtime::accessibility_wake_subscription(Msg::A11yWake));
+        #[cfg(feature = "center")]
+        subscriptions.push(self.center_subscription());
+        #[cfg(feature = "center")]
+        subscriptions.push(self.agent_subscription());
+        Subscription::batch(subscriptions)
+    }
+
+    pub(crate) fn window_subscriptions(&self) -> Subscription<Msg> {
+        let mut subscriptions = Vec::new();
         for (&id, preview) in &self.previews {
             if let crate::preview::PreviewContent::Media { player, .. } = &preview.content {
                 subscriptions.push(
@@ -299,14 +308,9 @@ impl App {
                 );
             }
         }
-        if let Some(owner) = &self.desktop_launch {
-            subscriptions.push(owner.subscription(|_| Msg::DesktopLaunchWake));
-        }
         let folder_wake = self.picker.completion_subscription();
-        let save_wake = self.model.downloads.destination_completion_subscription();
         let open_wake = self.file_opener.completion_subscription();
         subscriptions.push(folder_wake.map(|_| Msg::PortalTick));
-        subscriptions.push(save_wake.map(|_| Msg::PortalTick));
         subscriptions.push(open_wake.map(|_| Msg::PortalTick));
         subscriptions.push(self.dir_watch.delivery_subscription().map(Msg::TreeWatch));
         subscriptions.push(self.dir_watch.arm_subscription());
@@ -317,13 +321,6 @@ impl App {
             subscriptions.push(
                 iced::time::every(std::time::Duration::from_millis(150))
                     .map(|_| Msg::ArchiveProgress),
-            );
-        }
-        if let Some(deadline) = self.activity_schedule.armed_deadline() {
-            let remaining = deadline.saturating_sub(self.activity_now_ms()).max(1);
-            subscriptions.push(
-                iced::time::every(std::time::Duration::from_millis(remaining))
-                    .map(|_| Msg::ActivityPrune),
             );
         }
         // One deadline-keyed wake while a toast can expire; nothing when idle.
@@ -343,14 +340,6 @@ impl App {
         };
         subscriptions
             .push(acceptance_probe::subscription("files", ready, rows).map(Msg::Acceptance));
-        subscriptions.push(enzui_core::app_runtime::accessibility_wake_subscription(
-            Msg::A11yWake,
-        ));
-        #[cfg(feature = "center")]
-        subscriptions.push(self.center_subscription());
-        #[cfg(feature = "center")]
-        subscriptions.push(self.agent_subscription());
-
         Subscription::batch(subscriptions)
     }
 }

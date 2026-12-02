@@ -6,34 +6,34 @@ impl App {
             unreachable!("misrouted message in aux_toggle_feature");
         };
         // While refusal or debt exists, toggles are inert.
-        if self.model.features_refusal.is_some() || self.model.features_durability_debt {
+        if self.model.shared.features_refusal.is_some() || self.model.shared.features_durability_debt {
             return Task::none();
         }
-        let prior = self.model.features.clone();
-        let _ = self.model.features.toggle(id);
-        if self.features_persistence.is_write_blocked() {
-            self.model.features = prior;
-            self.model.features_refusal = Some(features::FeaturesRefusal::CustodyLost);
+        let prior = self.model.shared.features.clone();
+        let _ = self.model.shared.features.toggle(id);
+        if self.shared.features_persistence.is_write_blocked() {
+            self.model.shared.features = prior;
+            self.model.shared.features_refusal = Some(features::FeaturesRefusal::CustodyLost);
             return Task::none();
         }
-        match features::save_bounded(&self.model.features, &mut self.features_persistence) {
+        match features::save_bounded(&self.model.shared.features, &mut self.shared.features_persistence) {
             Ok(_) => {}
             Err(features::FeaturesPublishOutcome::Unchanged) => {
-                self.model.features = prior;
-                self.model.features_refusal = Some(features::FeaturesRefusal::ReadFailed);
+                self.model.shared.features = prior;
+                self.model.shared.features_refusal = Some(features::FeaturesRefusal::ReadFailed);
                 return Task::none();
             }
             Err(features::FeaturesPublishOutcome::Rotated) => {
-                self.model.features_durability_debt = true;
+                self.model.shared.features_durability_debt = true;
             }
             Err(features::FeaturesPublishOutcome::Lost) => {
-                self.model.features = prior;
-                self.model.features_refusal = Some(features::FeaturesRefusal::CustodyLost);
+                self.model.shared.features = prior;
+                self.model.shared.features_refusal = Some(features::FeaturesRefusal::CustodyLost);
                 return Task::none();
             }
             Err(features::FeaturesPublishOutcome::Unavailable) => {
-                self.model.features = prior;
-                self.model.features_refusal = Some(features::FeaturesRefusal::AuthorityUnavailable);
+                self.model.shared.features = prior;
+                self.model.shared.features_refusal = Some(features::FeaturesRefusal::AuthorityUnavailable);
                 return Task::none();
             }
             #[cfg(test)]
@@ -46,40 +46,40 @@ impl App {
         let Msg::RetryFeatureSettings = message else {
             unreachable!("misrouted message in aux_retry_feature_settings");
         };
-        if self.model.features_durability_debt && self.model.features_refusal.is_none() {
-            match features::save_bounded(&self.model.features, &mut self.features_persistence) {
+        if self.model.shared.features_durability_debt && self.model.shared.features_refusal.is_none() {
+            match features::save_bounded(&self.model.shared.features, &mut self.shared.features_persistence) {
                 Ok(_) => {
-                    self.model.features_durability_debt = false;
+                    self.model.shared.features_durability_debt = false;
                 }
                 Err(features::FeaturesPublishOutcome::Unchanged) => {}
                 Err(features::FeaturesPublishOutcome::Rotated) => {}
                 Err(features::FeaturesPublishOutcome::Lost) => {
-                    self.model.features_durability_debt = false;
-                    self.model.features_refusal = Some(features::FeaturesRefusal::CustodyLost);
+                    self.model.shared.features_durability_debt = false;
+                    self.model.shared.features_refusal = Some(features::FeaturesRefusal::CustodyLost);
                 }
                 Err(features::FeaturesPublishOutcome::Unavailable) => {
-                    self.model.features_durability_debt = false;
-                    self.model.features_refusal =
+                    self.model.shared.features_durability_debt = false;
+                    self.model.shared.features_refusal =
                         Some(features::FeaturesRefusal::AuthorityUnavailable);
                 }
                 #[cfg(test)]
                 Err(features::FeaturesPublishOutcome::Disarmed) => {
-                    self.model.features_durability_debt = false;
+                    self.model.shared.features_durability_debt = false;
                 }
             }
             return Task::none();
         }
-        if self.model.features_refusal.is_some() {
-            self.features_persistence.try_reacquire_for_recovery();
-            if !self.features_persistence.is_write_blocked() {
-                let prior = self.model.features.clone();
-                let (loaded, outcome) = features::load_bounded(&self.features_persistence);
+        if self.model.shared.features_refusal.is_some() {
+            self.shared.features_persistence.try_reacquire_for_recovery();
+            if !self.shared.features_persistence.is_write_blocked() {
+                let prior = self.model.shared.features.clone();
+                let (loaded, outcome) = features::load_bounded(&self.shared.features_persistence);
                 match outcome {
                     features::FeaturesLoadOutcome::Applied
                     | features::FeaturesLoadOutcome::Absent => {
-                        self.model.features = loaded;
-                        self.model.features_refusal = None;
-                        self.model.features_durability_debt = false;
+                        self.model.shared.features = loaded;
+                        self.model.shared.features_refusal = None;
+                        self.model.shared.features_durability_debt = false;
                         return self.reconcile_feature_changes(&prior);
                     }
                     _ => {}
@@ -93,37 +93,37 @@ impl App {
         let Msg::ReplaceFeatureSettings = message else {
             unreachable!("misrouted message in aux_replace_feature_settings");
         };
-        if self.model.features_refusal.is_some() || self.features_persistence.is_write_blocked() {
-            self.features_persistence.try_reacquire_for_recovery();
-            if self.features_persistence.is_write_blocked() {
+        if self.model.shared.features_refusal.is_some() || self.shared.features_persistence.is_write_blocked() {
+            self.shared.features_persistence.try_reacquire_for_recovery();
+            if self.shared.features_persistence.is_write_blocked() {
                 return Task::none();
             }
         }
-        let prior = self.model.features.clone();
-        match features::publish_defaults(&mut self.features_persistence) {
+        let prior = self.model.shared.features.clone();
+        match features::publish_defaults(&mut self.shared.features_persistence) {
             Ok(_) => {
-                self.model.features = features::Features::default();
-                self.model.features_refusal = None;
-                self.model.features_durability_debt = false;
+                self.model.shared.features = features::Features::default();
+                self.model.shared.features_refusal = None;
+                self.model.shared.features_durability_debt = false;
                 return self.reconcile_feature_changes(&prior);
             }
             Err(features::FeaturesPublishOutcome::Rotated) => {
-                self.model.features = features::Features::default();
-                self.model.features_refusal = None;
-                self.model.features_durability_debt = true;
+                self.model.shared.features = features::Features::default();
+                self.model.shared.features_refusal = None;
+                self.model.shared.features_durability_debt = true;
                 return self.reconcile_feature_changes(&prior);
             }
             Err(features::FeaturesPublishOutcome::Unchanged) => {}
             Err(features::FeaturesPublishOutcome::Lost) => {
-                self.model.features_refusal = Some(features::FeaturesRefusal::CustodyLost);
-                self.model.features_durability_debt = false;
+                self.model.shared.features_refusal = Some(features::FeaturesRefusal::CustodyLost);
+                self.model.shared.features_durability_debt = false;
             }
             Err(features::FeaturesPublishOutcome::Unavailable) => {}
             #[cfg(test)]
             Err(features::FeaturesPublishOutcome::Disarmed) => {
-                self.model.features = features::Features::default();
-                self.model.features_refusal = None;
-                self.model.features_durability_debt = false;
+                self.model.shared.features = features::Features::default();
+                self.model.shared.features_refusal = None;
+                self.model.shared.features_durability_debt = false;
                 return self.reconcile_feature_changes(&prior);
             }
         }
@@ -345,9 +345,9 @@ impl App {
         let Msg::ActivityPrune = message else {
             unreachable!("misrouted message in aux_activity_prune");
         };
-        self.activity_schedule.fired();
+        self.shared.activity_schedule.fired();
         let now = self.activity_now_ms();
-        let _ = self.activity_center.prune(now);
+        let _ = self.shared.activity_center.prune(now);
         Task::none()
     }
 
@@ -430,7 +430,7 @@ impl App {
         let Msg::PinDrop(path) = message else {
             unreachable!("misrouted message in aux_pin_drop");
         };
-        if self.model.pins_refused.is_some() {
+        if self.model.shared.pins_refused.is_some() {
             self.post_status(
                 crate::i18n::tr("Bookmarks file is refused — pin blocked").to_owned(),
                 ToastTone::Error,
@@ -491,18 +491,18 @@ impl App {
         let Msg::ReorderSidebarPins(request) = message else {
             unreachable!("misrouted message in aux_reorder_sidebar_pins");
         };
-        if self.model.pins_refused.is_some() {
+        if self.model.shared.pins_refused.is_some() {
             return Task::none();
         }
-        let snapshot = self.model.bookmarks.clone();
-        let snapshot_rows = self.model.pin_retained_rows;
-        let snapshot_bytes = self.model.pin_retained_bytes;
+        let snapshot = self.model.shared.bookmarks.clone();
+        let snapshot_rows = self.model.shared.pin_retained_rows;
+        let snapshot_bytes = self.model.shared.pin_retained_bytes;
         if self.model.reorder_sidebar_pins(&request) {
             match self.save_bookmarks() {
                 SaveOutcome::Unchanged => {
-                    self.model.bookmarks = snapshot;
-                    self.model.pin_retained_rows = snapshot_rows;
-                    self.model.pin_retained_bytes = snapshot_bytes;
+                    self.model.shared.bookmarks = snapshot;
+                    self.model.shared.pin_retained_rows = snapshot_rows;
+                    self.model.shared.pin_retained_bytes = snapshot_bytes;
                     self.post_status(
                         crate::i18n::tr("Could not save reorder").to_owned(),
                         ToastTone::Error,
@@ -531,7 +531,7 @@ impl App {
         let Msg::PinToSidebar(path) = message else {
             unreachable!("misrouted message in aux_pin_to_sidebar");
         };
-        if self.model.pins_refused.is_some() {
+        if self.model.shared.pins_refused.is_some() {
             self.post_status(
                 crate::i18n::tr("Bookmarks file is refused — pin blocked").to_owned(),
                 ToastTone::Error,
@@ -592,23 +592,23 @@ impl App {
         let Msg::UnpinFromSidebar(path) = message else {
             unreachable!("misrouted message in aux_unpin_from_sidebar");
         };
-        if self.model.pins_refused.is_some() {
+        if self.model.shared.pins_refused.is_some() {
             self.post_status(
                 crate::i18n::tr("Bookmarks file is refused — unpin blocked").to_owned(),
                 ToastTone::Error,
             );
             return Task::none();
         }
-        let snapshot = self.model.bookmarks.clone();
-        let snapshot_rows = self.model.pin_retained_rows;
-        let snapshot_bytes = self.model.pin_retained_bytes;
+        let snapshot = self.model.shared.bookmarks.clone();
+        let snapshot_rows = self.model.shared.pin_retained_rows;
+        let snapshot_bytes = self.model.shared.pin_retained_bytes;
         if self.model.unpin_path(&path) {
             self.model.refresh_pin_counters();
             match self.save_bookmarks() {
                 SaveOutcome::Unchanged => {
-                    self.model.bookmarks = snapshot;
-                    self.model.pin_retained_rows = snapshot_rows;
-                    self.model.pin_retained_bytes = snapshot_bytes;
+                    self.model.shared.bookmarks = snapshot;
+                    self.model.shared.pin_retained_rows = snapshot_rows;
+                    self.model.shared.pin_retained_bytes = snapshot_bytes;
                     self.post_status(
                         crate::i18n::tr("Could not save unpin").to_owned(),
                         ToastTone::Error,
@@ -649,7 +649,7 @@ impl App {
             unreachable!("misrouted message in aux_retry_pins");
         };
         // Republish the current model through the retained authority.
-        if self.model.pin_durability_debt && self.pin_authority.is_some() {
+        if self.model.shared.pin_durability_debt && self.shared.pin_authority.is_some() {
             match self.save_bookmarks() {
                 SaveOutcome::Published => {
                     self.post_status(
@@ -668,9 +668,9 @@ impl App {
         }
 
         let path = self
-            .pin_path
+            .shared.pin_path
             .clone()
-            .or_else(|| self.pin_authority.as_ref().map(|a| a.path().to_path_buf()));
+            .or_else(|| self.shared.pin_authority.as_ref().map(|a| a.path().to_path_buf()));
         let Some(path) = path else {
             return Task::none();
         };
@@ -692,21 +692,21 @@ impl App {
                         retained_rows,
                         retained_bytes,
                     } => {
-                        self.model.bookmarks = pins;
-                        self.model.pin_retained_rows = retained_rows;
-                        self.model.pin_retained_bytes = retained_bytes;
-                        self.model.pins_refused = None;
-                        self.model.pin_durability_debt = false;
-                        self.pin_authority = Some(new_authority);
+                        self.model.shared.bookmarks = pins;
+                        self.model.shared.pin_retained_rows = retained_rows;
+                        self.model.shared.pin_retained_bytes = retained_bytes;
+                        self.model.shared.pins_refused = None;
+                        self.model.shared.pin_durability_debt = false;
+                        self.shared.pin_authority = Some(new_authority);
                         self.post_status(
                             crate::i18n::tr("Bookmarks reloaded successfully"),
                             ToastTone::Success,
                         );
                     }
                     services::PinLoadOutcome::Refused(refusal) => {
-                        self.model.pins_refused = Some(refusal);
-                        if self.pin_authority.is_none() {
-                            self.pin_authority = Some(new_authority);
+                        self.model.shared.pins_refused = Some(refusal);
+                        if self.shared.pin_authority.is_none() {
+                            self.shared.pin_authority = Some(new_authority);
                         }
                         self.post_status(
                             crate::i18n::tr("Bookmarks still refused"),
@@ -744,15 +744,15 @@ impl App {
         };
 
         let path = self
-            .pin_path
+            .shared.pin_path
             .clone()
-            .or_else(|| self.pin_authority.as_ref().map(|a| a.path().to_path_buf()));
+            .or_else(|| self.shared.pin_authority.as_ref().map(|a| a.path().to_path_buf()));
         let Some(path) = path else {
             #[cfg(test)]
-            if self.pin_mode == PinPersistenceMode::TestDisarmed {
-                self.model.bookmarks = defaults;
-                self.model.pins_refused = None;
-                self.model.pin_durability_debt = false;
+            if self.shared.pin_mode == PinPersistenceMode::TestDisarmed {
+                self.model.shared.bookmarks = defaults;
+                self.model.shared.pins_refused = None;
+                self.model.shared.pin_durability_debt = false;
                 self.model.refresh_pin_counters();
             }
             return Task::none();
@@ -762,10 +762,10 @@ impl App {
             Ok(mut new_authority) => {
                 match services::publish_bookmarks(&mut new_authority, &defaults) {
                     Ok(()) => {
-                        self.pin_authority = Some(new_authority);
-                        self.model.bookmarks = defaults;
-                        self.model.pins_refused = None;
-                        self.model.pin_durability_debt = false;
+                        self.shared.pin_authority = Some(new_authority);
+                        self.model.shared.bookmarks = defaults;
+                        self.model.shared.pins_refused = None;
+                        self.model.shared.pin_durability_debt = false;
                         self.model.refresh_pin_counters();
                         self.post_status(
                             crate::i18n::tr("Bookmarks replaced with defaults"),
@@ -780,10 +780,10 @@ impl App {
                             );
                         }
                         Some(PublishCustody::Rotated) => {
-                            self.pin_authority = Some(new_authority);
-                            self.model.bookmarks = defaults;
-                            self.model.pins_refused = None;
-                            self.model.pin_durability_debt = true;
+                            self.shared.pin_authority = Some(new_authority);
+                            self.model.shared.bookmarks = defaults;
+                            self.model.shared.pins_refused = None;
+                            self.model.shared.pin_durability_debt = true;
                             self.model.refresh_pin_counters();
                             self.post_status(
                                 crate::i18n::tr("Defaults written — durability uncertain"),
@@ -791,7 +791,7 @@ impl App {
                             );
                         }
                         Some(_) => {
-                            self.model.pins_refused = Some(services::PinRefusal::CustodyLost);
+                            self.model.shared.pins_refused = Some(services::PinRefusal::CustodyLost);
                             self.post_status(
                                 crate::i18n::tr("Bookmarks custody lost"),
                                 ToastTone::Error,
@@ -820,8 +820,7 @@ impl App {
             .map_or_else(Task::none, |(request, outcome)| {
                 self.finish_picker_request(request, outcome)
             });
-        let download_task = self.finish_download_destinations();
-        let mut tasks = vec![folder_task, download_task];
+        let mut tasks = vec![folder_task];
         for completion in self.file_opener.pump() {
             if portal_open::outcome_should_fallback(&completion.outcome) {
                 tasks.push(self.open_with_default_handler(completion.path));

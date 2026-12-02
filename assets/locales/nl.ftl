@@ -1108,6 +1108,7 @@ files-new-folder-a5a6acd5 = { "Nieuwe map" }
 files-new-folder-f352e948 = { "Nieuwe map" }
 files-new-tab-b758176e = { "Nieuw tabblad" }
 files-new-tab-ctrl-t-74148323 = { "Nieuw tabblad (Ctrl+T)" }
+files-new-window-action = { "Nieuw venster" }
 files-newer-b994e383 = { "Nieuwer" }
 files-next-tab-0453e11c = { "Volgend tabblad" }
 files-no-application-is-set-to-open-27909461 = { "Er is geen toepassing ingesteld om projecten te openen. Kies er een in Instellingen → Ontwikkeling." }

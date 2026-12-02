@@ -87,7 +87,7 @@ fn cancelling_a_running_transfer_reaps_before_reducer_stage_cleanup() {
         !stage.exists(),
         "the reducer must clean this owned attempt stage"
     );
-    assert!(!app.model.downloads.has_unresolved_cleanup(job.id));
+    assert!(!app.model.shared.downloads.has_unresolved_cleanup(job.id));
 }
 
 #[cfg(target_os = "linux")]
@@ -206,7 +206,7 @@ fn the_torrent_helper_runs_in_a_background_scope_and_publishes_exact_bytes() {
 
     let app = settle_torrent(state, &job, events, outcome);
     assert_eq!(
-        app.model.downloads.queue.get(job.id).unwrap().phase,
+        app.model.shared.downloads.queue.get(job.id).unwrap().phase,
         Phase::Complete
     );
     let expected: Vec<u8> = b"0123456789abcdef\n"

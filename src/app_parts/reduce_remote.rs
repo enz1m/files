@@ -142,7 +142,7 @@ impl App {
         self.model.open_with = None;
         let mut tasks: Vec<Task<Msg>> = Vec::new();
         if let Some((mime, spec, desktop_id)) = persist {
-            self.model.mime_defaults.insert(mime.clone(), spec);
+            self.model.shared.mime_defaults.insert(mime.clone(), spec);
             if let Some(desktop_id) = desktop_id {
                 let query = std::sync::Arc::clone(&self.mime_query);
                 let (generation, cancel) = self.begin_mime_write();
@@ -223,7 +223,7 @@ impl App {
         let Msg::ShowAttach = message else {
             unreachable!("misrouted message in remote_show_attach");
         };
-        if self.model.features.enabled(features::FeatureId::Network) {
+        if self.model.shared.features.enabled(features::FeatureId::Network) {
             // A new generation lets the backend refuse stale-session callbacks.
             self.next_attach_generation = self.next_attach_generation.saturating_add(1);
             let generation = self.next_attach_generation;
@@ -325,7 +325,7 @@ impl App {
         let Msg::DiscoverSmb = message else {
             unreachable!("misrouted message in remote_discover_smb");
         };
-        if !self.model.features.enabled(features::FeatureId::Network) {
+        if !self.model.shared.features.enabled(features::FeatureId::Network) {
             return Task::none();
         }
         if let Some(a) = &mut self.model.attach {
@@ -413,7 +413,7 @@ impl App {
         let Msg::ConfirmAttach = message else {
             unreachable!("misrouted message in remote_confirm_attach");
         };
-        if !self.model.features.enabled(features::FeatureId::Network) {
+        if !self.model.shared.features.enabled(features::FeatureId::Network) {
             return Task::none();
         }
         if crate::mount_service::detected() {
@@ -584,7 +584,7 @@ impl App {
         let Msg::DiscoverNetwork = message else {
             unreachable!("misrouted message in remote_discover_network");
         };
-        if !self.model.features.enabled(features::FeatureId::Network) {
+        if !self.model.shared.features.enabled(features::FeatureId::Network) {
             return Task::none();
         }
         if let Some(cancel) = self.network_cancel.take() {
@@ -624,7 +624,7 @@ impl App {
         };
         self.network_operation = None;
         self.network_cancel = None;
-        if self.model.features.enabled(features::FeatureId::Network) {
+        if self.model.shared.features.enabled(features::FeatureId::Network) {
             self.model.network.finish_scan(result, context);
         }
         Task::none()
@@ -662,7 +662,7 @@ impl App {
         let Msg::MountDiscovered(index) = message else {
             unreachable!("misrouted message in remote_mount_discovered");
         };
-        if !self.model.features.enabled(features::FeatureId::Network) {
+        if !self.model.shared.features.enabled(features::FeatureId::Network) {
             return Task::none();
         }
         let Some(uri) = self

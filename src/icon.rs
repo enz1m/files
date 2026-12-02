@@ -75,7 +75,7 @@ pub(crate) fn entry_icon_ink(
         return enzui_theme::raise_to_floor(tint, backdrop, enzui_theme::ContrastFloor::NonText)
             .color();
     }
-    icon_color_for(entry, palette, model.colored_file_icons, backdrop)
+    icon_color_for(entry, palette, model.shared.colored_file_icons, backdrop)
 }
 
 // A listed entry's accessible name: its file name, plus a tagged folder's
@@ -136,7 +136,7 @@ pub(crate) fn theme_available() -> bool {
 
 // Whether entries draw theme artwork rather than tinted glyphs.
 pub(crate) fn uses_art(model: &crate::model::Model) -> bool {
-    model.colored_file_icons && theme_available()
+    model.shared.colored_file_icons && theme_available()
 }
 
 // The icon slot for a view whose glyphs are `glyph_size`: larger when the
@@ -289,7 +289,7 @@ pub(crate) fn entry_element<'a>(
     size: f32,
 ) -> iced::Element<'a, crate::message::Msg> {
     use enzui_widgets::icon::enz_icon;
-    let art = if entry.kind == EntryKind::Dir || model.colored_file_icons {
+    let art = if entry.kind == EntryKind::Dir || model.shared.colored_file_icons {
         entry_art(entry, size)
     } else {
         None
@@ -334,7 +334,7 @@ pub(crate) fn named_element<'a>(
     };
     let art = if is_dir {
         themed_icon(&["folder"], size)
-    } else if model.colored_file_icons {
+    } else if model.shared.colored_file_icons {
         themed_file_icon(&query, size)
     } else {
         None
@@ -385,7 +385,7 @@ pub(crate) fn properties_art(
     if info.icon == "folder" {
         return folder_art(&info.path, PROPERTIES_ART);
     }
-    if !model.colored_file_icons {
+    if !model.shared.colored_file_icons {
         return None;
     }
     let query = if info.mime_type.is_empty() {

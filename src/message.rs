@@ -693,6 +693,7 @@ pub(crate) enum Msg {
     },
     // Open a tab at the current location.
     NewTab,
+    NewWindow(Option<crate::windows::Activation>),
     // Close this tab (the active one for `None`).
     CloseTab(Option<u64>),
     // Make this tab active.
@@ -966,6 +967,7 @@ pub(crate) enum Msg {
     // download choosers plus default-application OpenURI requests. No clock
     // or compositor-frame polling is involved.
     PortalTick,
+    DownloadPortalTick,
     DesktopLaunchWake,
     NativeFilesDropped {
         drop: enzui_widgets::file_drop::FileDrop,

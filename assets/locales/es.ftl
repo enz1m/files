@@ -1108,6 +1108,7 @@ files-new-folder-a5a6acd5 = { "Carpeta nueva" }
 files-new-folder-f352e948 = { "Carpeta nueva" }
 files-new-tab-b758176e = { "Pestaña nueva" }
 files-new-tab-ctrl-t-74148323 = { "Pestaña nueva (Ctrl+T)" }
+files-new-window-action = { "Ventana nueva" }
 files-newer-b994e383 = { "Más reciente" }
 files-next-tab-0453e11c = { "Pestaña siguiente" }
 files-no-application-is-set-to-open-27909461 = { "No hay ninguna aplicación configurada para abrir proyectos. Elige una en Ajustes › Desarrollo." }

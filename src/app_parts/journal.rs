@@ -2,14 +2,14 @@ use super::*;
 
 impl App {
     pub(crate) fn begin_undo(&mut self) -> Task<Msg> {
-        if self.model.journal.in_flight_direction().is_some() {
+        if self.model.shared.journal.in_flight_direction().is_some() {
             self.post_status(
                 crate::i18n::tr("Undo or Redo is already in progress"),
                 ToastTone::Info,
             );
             return Task::none();
         }
-        let Some((attempt, entry)) = self.model.journal.begin_undo_attempt() else {
+        let Some((attempt, entry)) = self.model.shared.journal.begin_undo_attempt() else {
             self.post_status(crate::i18n::tr("Nothing to undo"), ToastTone::Info);
             return Task::none();
         };
@@ -31,14 +31,14 @@ impl App {
     }
 
     pub(crate) fn begin_redo(&mut self) -> Task<Msg> {
-        if self.model.journal.in_flight_direction().is_some() {
+        if self.model.shared.journal.in_flight_direction().is_some() {
             self.post_status(
                 crate::i18n::tr("Undo or Redo is already in progress"),
                 ToastTone::Info,
             );
             return Task::none();
         }
-        let Some((attempt, entry)) = self.model.journal.begin_redo_attempt() else {
+        let Some((attempt, entry)) = self.model.shared.journal.begin_redo_attempt() else {
             self.post_status(crate::i18n::tr("Nothing to redo"), ToastTone::Info);
             return Task::none();
         };
@@ -86,7 +86,7 @@ impl App {
         };
         match self
             .model
-            .journal
+            .shared.journal
             .finish_undo_attempt(attempt, entry, placement)
         {
             journal::FinishAck::WrongAttempt => {
@@ -154,7 +154,7 @@ impl App {
         };
         match self
             .model
-            .journal
+            .shared.journal
             .finish_redo_attempt(attempt, entry, placement)
         {
             journal::FinishAck::WrongAttempt => {
@@ -211,7 +211,7 @@ impl App {
                 tally.note_capture_unavailable();
                 continue;
             };
-            tally.observe(self.model.journal.record(
+            tally.observe(self.model.shared.journal.record(
                 journal::OpRecord::Move {
                     src: item.src.clone(),
                     dst: item.dst.clone(),
@@ -243,7 +243,7 @@ impl App {
     // Called after every journal mutation so a banner never outlives
     // its entry (cap eviction, retire, or a redo-tail clear).
     pub(crate) fn sweep_journal_prompts(&mut self) {
-        let journal = &self.model.journal;
+        let journal = &self.model.shared.journal;
         self.model
             .journal_prompts
             .retain(|p| journal.generation_of(p.entry_id) == Some(p.entry_generation));
@@ -256,7 +256,7 @@ impl App {
         choice: journal::JournalConflictChoice,
     ) -> Task<Msg> {
         // A stale generation cannot route to a later entry reusing the id.
-        if self.model.journal.generation_of(entry_id) != Some(entry_generation) {
+        if self.model.shared.journal.generation_of(entry_id) != Some(entry_generation) {
             self.model
                 .journal_prompts
                 .retain(|p| p.entry_id != entry_id);
@@ -267,12 +267,12 @@ impl App {
                 self.model
                     .journal_prompts
                     .retain(|p| p.entry_id != entry_id);
-                if let Some(top) = self.model.journal.peek_undo()
+                if let Some(top) = self.model.shared.journal.peek_undo()
                     && top.id == entry_id
                 {
                     return self.begin_undo();
                 }
-                if let Some(top) = self.model.journal.peek_redo()
+                if let Some(top) = self.model.shared.journal.peek_redo()
                     && top.id == entry_id
                 {
                     return self.begin_redo();
@@ -286,7 +286,7 @@ impl App {
                 Task::none()
             }
             journal::JournalConflictChoice::Retire => {
-                self.model.journal.retire(entry_id);
+                self.model.shared.journal.retire(entry_id);
                 self.model
                     .journal_prompts
                     .retain(|p| p.entry_id != entry_id);
@@ -302,7 +302,7 @@ impl App {
     pub(crate) fn modal_owns_keyboard(&self) -> bool {
         self.active_generic_dialog().is_some()
             || self.picker.is_pending()
-            || self.model.downloads.destination_fallback_open()
+            || self.model.shared.downloads.destination_fallback_open()
             || self.model.pending_permanent_delete.is_some()
             || settings_surface::is_closing(self)
     }

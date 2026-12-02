@@ -60,13 +60,13 @@ impl NativeDrop {
 impl App {
     pub(crate) fn native_drop_allowed(&self) -> bool {
         self.main_window.is_some()
-            && self.close_pending.is_none()
+            && self.shared.close_pending.is_none()
             && !self.modal_owns_keyboard()
             && self.model.screen == crate::model::Screen::Directory
             && self.model.conflicts.is_none()
             && self.model.inline_rename.is_none()
             && !self.native_drop.busy()
-            && !self.activity_center.iter().any(|row| {
+            && !self.shared.activity_center.iter().any(|row| {
                 !row.phase.is_terminal()
                     && matches!(
                         row.kind,
@@ -95,7 +95,7 @@ impl App {
                 .model
                 .places
                 .iter()
-                .chain(&self.model.bookmarks)
+                .chain(&self.model.shared.bookmarks)
                 .any(|place| {
                     place.path == target.0
                         && crate::model::Model::screen_for_place(place)

@@ -179,26 +179,26 @@ impl App {
             return;
         };
         match CenterHost::spawn(provision, metadata(), registry()) {
-            Ok(host) => self.center = Some(host),
+            Ok(host) => self.shared.center = Some(host),
             Err(error) => eprintln!("files-app: center connector disabled: {error}"),
         }
     }
 
     pub(crate) fn center_subscription(&self) -> Subscription<Msg> {
-        self.center
+        self.shared.center
             .as_ref()
             .map_or_else(Subscription::none, |host| host.subscription(Msg::Center))
     }
 
     // Final shutdown: refuse new calls, cancel live ones, join the connector.
     pub(crate) fn shutdown_center(&mut self) {
-        if let Some(host) = self.center.take() {
+        if let Some(host) = self.shared.center.take() {
             host.shutdown();
         }
     }
 
     pub(crate) fn center_event(&mut self, event: ConnectorEvent) -> Task<Msg> {
-        let Some(host) = self.center.as_mut() else {
+        let Some(host) = self.shared.center.as_mut() else {
             return Task::none();
         };
         let update = host.receive_with_ends(event);
@@ -228,7 +228,7 @@ impl App {
             return Task::none();
         }
         let (task, outcome) = self.apply_center_call(request);
-        if let Some(host) = self.center.as_mut() {
+        if let Some(host) = self.shared.center.as_mut() {
             host.answer(call, outcome);
         }
         task
@@ -243,11 +243,11 @@ impl App {
         for (call, request) in waiting {
             // A call whose deadline passed, or whose connection went away,
             // while it waited is already answered by the host.
-            if !self.center.as_ref().is_some_and(|host| host.is_live(&call)) {
+            if !self.shared.center.as_ref().is_some_and(|host| host.is_live(&call)) {
                 continue;
             }
             let (task, outcome) = self.apply_center_call(request);
-            if let Some(host) = self.center.as_mut() {
+            if let Some(host) = self.shared.center.as_mut() {
                 host.answer(call, outcome);
             }
             tasks.push(task);

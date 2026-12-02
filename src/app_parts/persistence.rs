@@ -8,28 +8,30 @@ impl App {
         use enzui_core::state_authority::PublishCustody;
 
         #[cfg(test)]
-        if self.pin_mode == PinPersistenceMode::TestDisarmed && self.pin_authority.is_none() {
+        if self.shared.pin_mode == PinPersistenceMode::TestDisarmed
+            && self.shared.pin_authority.is_none()
+        {
             return SaveOutcome::Disarmed;
         }
-        let Some(ref mut authority) = self.pin_authority else {
+        let Some(ref mut authority) = self.shared.pin_authority else {
             return SaveOutcome::Blocked;
         };
-        if self.model.pins_refused.is_some() {
+        if self.model.shared.pins_refused.is_some() {
             return SaveOutcome::Blocked;
         }
-        match services::publish_bookmarks(authority, &self.model.bookmarks) {
+        match services::publish_bookmarks(authority, &self.model.shared.bookmarks) {
             Ok(()) => {
-                self.model.pin_durability_debt = false;
+                self.model.shared.pin_durability_debt = false;
                 SaveOutcome::Published
             }
             Err(e) => match e.custody() {
                 None | Some(PublishCustody::Unchanged) => SaveOutcome::Unchanged,
                 Some(PublishCustody::Rotated) => {
-                    self.model.pin_durability_debt = true;
+                    self.model.shared.pin_durability_debt = true;
                     SaveOutcome::Rotated
                 }
                 Some(_) => {
-                    self.model.pins_refused = Some(services::PinRefusal::CustodyLost);
+                    self.model.shared.pins_refused = Some(services::PinRefusal::CustodyLost);
                     SaveOutcome::Lost
                 }
             },
@@ -41,19 +43,14 @@ impl App {
     // A cheap token is compared first, so an unchanged model costs nothing. The
     // snapshot is serialised on the UI thread and written by `Task::perform`.
     pub(crate) fn persist_view_settings(&mut self) -> Task<Msg> {
-        let token = view_settings_store::ViewSettings::token(&self.model);
-        let model = &self.model;
-        match self
-            .view_settings_gate
-            .prepare_save_if_changed(token, || view_settings_store::ViewSettings::snapshot(model))
-        {
+        match self.prepare_view_settings_save() {
             Ok(Some(op)) => Task::perform(
                 crate::shell_work::run(move || op.execute()),
                 Msg::ViewSettingsSaved,
             ),
             Ok(None) => Task::none(),
             Err(error) => {
-                self.view_settings_save_error = Some(error.to_string());
+                self.shared.view_settings_save_error = Some(error.to_string());
                 Task::none()
             }
         }
@@ -61,7 +58,8 @@ impl App {
 
     // Reject edits while loading so defaults cannot overwrite durable view settings.
     pub(crate) fn view_settings_load_pending(&self) -> bool {
-        self.view_settings_controller
+        self.shared
+            .view_settings_controller
             .as_ref()
             .is_some_and(enzui_core::persist::LoadController::is_loading)
     }
@@ -85,19 +83,44 @@ impl App {
     // Writes the view settings synchronously before exit, since a task batched
     // after `iced::exit()` may never run. No-op when unchanged.
     pub(crate) fn flush_view_settings_blocking(&mut self) {
-        let token = view_settings_store::ViewSettings::token(&self.model);
-        let model = &self.model;
-        match self
-            .view_settings_gate
-            .prepare_save_if_changed(token, || view_settings_store::ViewSettings::snapshot(model))
-        {
+        match self.prepare_view_settings_save() {
             Ok(Some(op)) => {
                 if let Err(error) = op.execute() {
-                    self.view_settings_save_error = Some(error.to_string());
+                    self.shared.view_settings_save_error = Some(error.to_string());
                 }
             }
             Ok(None) => {}
-            Err(error) => self.view_settings_save_error = Some(error.to_string()),
+            Err(error) => self.shared.view_settings_save_error = Some(error.to_string()),
         }
+    }
+
+    fn prepare_view_settings_save(
+        &mut self,
+    ) -> Result<
+        Option<enzui_core::persist::GatedSaveOp<view_settings_store::ViewSettingsToken>>,
+        enzui_core::persist::PersistError,
+    > {
+        let model = &self.model;
+        let shared = &mut *self.shared;
+        let session = if self.slot == shared.primary_slot {
+            None
+        } else {
+            shared.primary_session.as_ref()
+        };
+        let mut token = view_settings_store::ViewSettings::token(model);
+        if let Some(session) = session {
+            token.10.3 = view_settings_store::session_hash(session);
+        }
+        let snapshot = || {
+            let mut snapshot = view_settings_store::ViewSettings::snapshot(model);
+            if let Some((tabs, active_tab)) = session {
+                snapshot.tabs.clone_from(tabs);
+                snapshot.active_tab = *active_tab;
+            }
+            snapshot
+        };
+        shared
+            .view_settings_gate
+            .prepare_save_if_changed(token, snapshot)
     }
 }

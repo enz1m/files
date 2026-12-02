@@ -5,30 +5,30 @@ impl App {
     pub(crate) fn reduce_extensions(&mut self, message: Msg) -> Task<Msg> {
         match message {
             Msg::ExtensionsLoaded(mut catalog) => {
-                catalog.pending.clone_from(&self.model.extensions.pending);
-                catalog.remove.clone_from(&self.model.extensions.remove);
-                catalog.expanded.clone_from(&self.model.extensions.expanded);
-                catalog.drafts = self.model.extensions.drafts.clone();
-                catalog.busy = self.model.extensions.busy;
-                catalog.running = self.model.extensions.running;
-                self.model.extensions = catalog;
+                catalog.pending.clone_from(&self.model.shared.extensions.pending);
+                catalog.remove.clone_from(&self.model.shared.extensions.remove);
+
+                catalog.drafts = self.model.shared.extensions.drafts.clone();
+                catalog.busy = self.model.shared.extensions.busy;
+                catalog.running = self.model.shared.extensions.running;
+                self.model.shared.extensions = catalog;
                 Task::none()
             }
             Msg::BeginInstallExtension => {
-                if self.model.extensions.busy {
+                if self.model.shared.extensions.busy {
                     return Task::none();
                 }
                 let target = picker::PickerTarget::InstallExtension;
                 self.picker.start(target, &self.model, self.main_window)
             }
             Msg::ReviewExtension(path) => {
-                if self.model.extensions.busy {
+                if self.model.shared.extensions.busy {
                     return Task::none();
                 }
                 self.model.view_settings_open = true;
                 self.model.settings_page = model::SettingsSection::Extensions;
-                self.model.extensions.busy = true;
-                self.model.extensions.pending = None;
+                self.model.shared.extensions.busy = true;
+                self.model.shared.extensions.pending = None;
                 Task::perform(
                     crate::shell_work::run(move || {
                         extensions::Prepared::open(&path).map(std::sync::Arc::new)
@@ -37,20 +37,20 @@ impl App {
                 )
             }
             Msg::ExtensionReviewed(result) => {
-                self.model.extensions.busy = false;
+                self.model.shared.extensions.busy = false;
                 match result {
-                    Ok(package) => self.model.extensions.pending = Some(package),
+                    Ok(package) => self.model.shared.extensions.pending = Some(package),
                     Err(error) => self.post_status(error, ToastTone::Error),
                 }
                 Task::none()
             }
             Msg::CancelExtensionReview => {
-                self.model.extensions.pending = None;
-                self.model.extensions.remove = None;
+                self.model.shared.extensions.pending = None;
+                self.model.shared.extensions.remove = None;
                 Task::none()
             }
             Msg::ConfirmInstallExtension => {
-                let Some(package) = self.model.extensions.pending.clone() else {
+                let Some(package) = self.model.shared.extensions.pending.clone() else {
                     return Task::none();
                 };
                 self.reduce_extensions(Msg::ChangeExtension(Change::Install(package)))
@@ -59,8 +59,8 @@ impl App {
             // the one shown.
             Msg::ExtensionDetails(id) => {
                 self.model.downloads_settings_open = false;
-                self.model.extensions.expanded =
-                    if self.model.extensions.expanded.as_ref() == Some(&id) {
+                self.model.extension_expanded =
+                    if self.model.extension_expanded.as_ref() == Some(&id) {
                         None
                     } else {
                         Some(id)
@@ -68,7 +68,7 @@ impl App {
                 Task::none()
             }
             Msg::ShowDownloadsSettings(open) => {
-                self.model.extensions.expanded = None;
+                self.model.extension_expanded = None;
                 self.model.downloads_settings_open = open;
                 Task::none()
             }
@@ -77,12 +77,12 @@ impl App {
                 key,
                 value,
             } => {
-                if self.model.extensions.busy {
+                if self.model.shared.extensions.busy {
                     return Task::none();
                 }
                 if let Some(installed) = self
                     .model
-                    .extensions
+                    .shared.extensions
                     .entries
                     .iter()
                     .find(|e| e.id == extension)
@@ -95,7 +95,7 @@ impl App {
                         &installed.settings(),
                     );
                     self.model
-                        .extensions
+                        .shared.extensions
                         .drafts
                         .entry(extension)
                         .or_insert(defaults)
@@ -104,12 +104,12 @@ impl App {
                 Task::none()
             }
             Msg::SaveExtensionSettings(id) => {
-                let Some(draft) = self.model.extensions.drafts.get(&id) else {
+                let Some(draft) = self.model.shared.extensions.drafts.get(&id) else {
                     return Task::none();
                 };
                 let Some(manifest) = self
                     .model
-                    .extensions
+                    .shared.extensions
                     .entries
                     .iter()
                     .find(|entry| entry.id == id)
@@ -123,40 +123,38 @@ impl App {
                 self.reduce_extensions(Msg::ChangeExtension(Change::Settings(id, values)))
             }
             Msg::AskRemoveExtension(id) => {
-                self.model.extensions.remove = Some(id);
-                self.model.extensions.pending = None;
+                self.model.shared.extensions.remove = Some(id);
+                self.model.shared.extensions.pending = None;
                 Task::none()
             }
             Msg::ConfirmRemoveExtension => {
-                let Some(id) = self.model.extensions.remove.clone() else {
+                let Some(id) = self.model.shared.extensions.remove.clone() else {
                     return Task::none();
                 };
                 self.reduce_extensions(Msg::ChangeExtension(Change::Remove(id)))
             }
             Msg::ChangeExtension(change) => {
-                if self.model.extensions.busy {
+                if self.model.shared.extensions.busy {
                     return Task::none();
                 }
-                let Some(root) = self.model.extensions.root.clone() else {
+                let Some(root) = self.model.shared.extensions.root.clone() else {
                     self.post_status(
                         crate::i18n::tr("Extension storage is unavailable"),
                         ToastTone::Warning,
                     );
                     return Task::none();
                 };
-                self.model.extensions.busy = true;
+                self.model.shared.extensions.busy = true;
                 Task::perform(
                     crate::shell_work::run(move || extensions::change(root, change)),
                     Msg::ExtensionsChanged,
                 )
             }
             Msg::ExtensionsChanged(result) => {
-                self.model.extensions.busy = false;
+                self.model.shared.extensions.busy = false;
                 match result {
                     Ok(catalog) => {
-                        let mut catalog = catalog;
-                        catalog.expanded.clone_from(&self.model.extensions.expanded);
-                        self.model.extensions = catalog;
+                        self.model.shared.extensions = catalog;
                         self.post_status(crate::i18n::tr("Extensions updated"), ToastTone::Success);
                     }
                     Err(error) => {
@@ -171,20 +169,20 @@ impl App {
                 path,
                 background,
             } => {
-                if self.model.extensions.busy || crate::services::is_virtual(&self.model.cwd) {
+                if self.model.shared.extensions.busy || crate::services::is_virtual(&self.model.cwd) {
                     return Task::none();
                 }
                 let entries = self.extension_selection(&path, background);
                 let Some((installed, contribution)) = self
                     .model
-                    .extensions
+                    .shared.extensions
                     .actions(&entries, background)
                     .into_iter()
                     .find(|(e, a)| e.id == extension && a.id == action)
                 else {
                     return Task::none();
                 };
-                let Some(root) = self.model.extensions.root.clone() else {
+                let Some(root) = self.model.shared.extensions.root.clone() else {
                     return Task::none();
                 };
                 let request =
@@ -201,11 +199,11 @@ impl App {
                     1,
                 );
                 let now = self.activity_now_ms();
-                activity::offer_cancel(&mut self.activity_center, activity, now);
+                activity::offer_cancel(&mut self.shared.activity_center, activity, now);
                 self.extension_activity = Some(activity);
                 self.extension_cancel = Some(cancel.clone());
-                self.model.extensions.running = true;
-                self.model.extensions.busy = true;
+                self.model.shared.extensions.running = true;
+                self.model.shared.extensions.busy = true;
                 self.post_status(
                     crate::i18n::tr("Running extension action…"),
                     ToastTone::Info,
@@ -218,7 +216,7 @@ impl App {
                 )
             }
             Msg::ExtensionFinished(result) => {
-                self.model.extensions.busy = false;
+                self.model.shared.extensions.busy = false;
                 let cancelled = self
                     .extension_cancel
                     .as_ref()
@@ -249,7 +247,7 @@ impl App {
                         detail,
                     );
                 }
-                self.model.extensions.running = false;
+                self.model.shared.extensions.running = false;
                 let task = match result {
                     Err(error) => {
                         self.post_status(
@@ -281,7 +279,7 @@ impl App {
                         Task::batch(tasks)
                     }
                 };
-                if self.close_pending.is_some() {
+                if self.shared.close_pending.is_some() {
                     Task::batch([task, Task::done(Msg::CleanupDrainComplete)])
                 } else {
                     task

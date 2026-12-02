@@ -378,6 +378,7 @@ pub(crate) fn grid_zoom_ladder() -> enzui_core::zoom_levels::ZoomLadder {
 #[derive(Debug)]
 
 pub(crate) struct Model {
+    pub(crate) shared: crate::windows::SharedSlot<SharedModel>,
     pub(crate) cwd: PathBuf,
     pub(crate) home: PathBuf,
     pub(crate) screen: Screen,
@@ -395,24 +396,6 @@ pub(crate) struct Model {
     pub(crate) forward: Vec<PathBuf>,
 
     pub(crate) places: Vec<Place>,
-    // Ordered, reorderable sidebar pins, seeded with Home and XDG folders on first run.
-    //
-    // Persisted to `$XDG_CONFIG_HOME/files-app/bookmarks`; `App::new` disables persistence.
-    pub(crate) bookmarks: Vec<Place>,
-
-    // Retained count of admitted pin rows, for diagnostic counters.
-    pub(crate) pin_retained_rows: usize,
-    // Retained byte count of admitted label+path content.
-    pub(crate) pin_retained_bytes: usize,
-
-    // Why the pins file was refused. While set, the sidebar shows Retry/Retire and
-    // every pin mutation and save is blocked.
-    pub(crate) pins_refused: Option<services::PinRefusal>,
-
-    // Set when publication reached the destination name but durability or late
-    // validation failed (`PublishCustody::Rotated`). Retry republishes the retained
-    // mutation; success clears it.
-    pub(crate) pin_durability_debt: bool,
 
     pub(crate) drives: Vec<Drive>,
     pub(crate) storage_locations: Vec<crate::storage::Location>,
@@ -431,28 +414,12 @@ pub(crate) struct Model {
     pub(crate) folder_sizes: std::collections::HashMap<PathBuf, crate::folder_size::FolderSize>,
     // Incompleteness outcome of the most recent Trash scan.
     pub(crate) trash_listing_incomplete: Option<TrashListingIncomplete>,
-
-    // The view new and restored tabs open in, and the one saved: changed
-    // only by choosing a view, never by switching to a tab that shows another.
-    pub(crate) default_view_mode: ViewMode,
     pub(crate) view_mode: ViewMode,
     pub(crate) sort_key: SortKey,
     pub(crate) sort_ascending: bool,
-    pub(crate) sort_folders_first: bool,
-    pub(crate) show_hidden: bool,
-    pub(crate) colored_file_icons: bool,
-    // The list view's zoom level, an index into [`LIST_ZOOM_FACTORS`].
-    pub(crate) list_zoom: usize,
-    // The grid view's zoom level, an index into [`GRID_ZOOM_FACTORS`].
-    pub(crate) grid_zoom: usize,
-    // The user's terminal command for Open in Terminal; empty means
-    // the first installed of `terminal::CANDIDATES`.
-    pub(crate) terminal_command: String,
     // The last Templates folder scan, refreshed on each background
     // menu opening.
     pub(crate) templates: crate::templates::Templates,
-    // Folder colour tags, persisted with the view settings.
-    pub(crate) folder_colors: enzui_core::persist::Tracked<crate::folder_colors::FolderColors>,
     // The identity of each listed folder, from the scan that follows
     // every directory load.
     pub(crate) folder_identities:
@@ -469,34 +436,6 @@ pub(crate) struct Model {
     // The window's tabs; the active one's state is the fields above.
     pub(crate) tabs: crate::tabs::Tabs,
     pub(crate) tab_list_open: bool,
-
-    // The sort axis a folder without its own override uses.
-    //
-    // The View Settings radios read and write the defaults; a column-header re-sort
-    // does not. Persisted with the other view settings in one versioned record (see
-    // `crate::view_settings_store`); the live `sort_key` is derived, not persisted.
-    pub(crate) default_sort_key: SortKey,
-    pub(crate) default_sort_ascending: bool,
-    // Per-directory sort chosen by a column-header sort ([`Self::sort_by`]).
-    //
-    // Persisted with the view settings. [`Tracked`](enzui_core::persist::Tracked)
-    // gives the save gate an O(1) revision, and every `&mut` access bumps it.
-    pub(crate) sort_overrides:
-        enzui_core::persist::Tracked<std::collections::BTreeMap<PathBuf, (SortKey, bool)>>,
-
-    // Which of the Size, Modified and Type list columns are shown, indexed by
-    // [`MetaColumn::index`]. A hidden column is absent from the table. All default on.
-    pub(crate) visible_columns: [bool; 3],
-
-    // Metadata shown below names in Grid view, indexed by [`MetaColumn`].
-    // Off by default so the compact icon view stays compact until requested.
-    pub(crate) grid_info: [bool; 3],
-
-    // Per-MIME application chosen with the Open With dialog's "Always this app".
-    //
-    // Values are structured launches whose argv is fixed when chosen. This is the
-    // in-session cache; the durable write goes through `MimeQuery::set_default_application`.
-    pub(crate) mime_defaults: std::collections::HashMap<String, crate::launch::LaunchSpec>,
 
     // The selection set, keyed by path (stable across re-sorts).
     pub(crate) selection: ListSelection<PathBuf>,
@@ -570,12 +509,12 @@ pub(crate) struct Model {
 
     // Whether the Extensions page shows the Downloads settings subpage.
     pub(crate) downloads_settings_open: bool,
+    pub(crate) extension_expanded: Option<String>,
 
     // The shortcut action whose chip is recording, its refusal feedback as
     // `(action, reason)`, and a load or save problem with the overrides file.
     pub(crate) shortcut_capture: Option<String>,
     pub(crate) shortcut_feedback: Option<(String, String)>,
-    pub(crate) shortcuts_notice: Option<String>,
 
     // The navigation-shell state read by `enz_navigation_split_view`.
     //
@@ -625,17 +564,12 @@ pub(crate) struct Model {
     // The paused paste awaiting conflict decisions, or `None`.
     pub(crate) conflicts: Option<ConflictQueue>,
 
-    pub(crate) clipboard_pending: bool,
 
     // The open right-click context menu, or `None` when none is up.
     // Carries the right-clicked path, the raw anchor point and the roving
     // keyboard cursor. Clamping and dismissal belong to the
     // `enz_positioned_overlay` in `App::view`, not here.
     pub(crate) context_menu: Option<crate::context_menu::OpenContextMenu>,
-
-    // Session-only Undo/Redo journal. Owned by `Model` so the
-    // view can read `peek_undo` / `peek_redo` at menu-open time.
-    pub(crate) journal: crate::journal::OpJournal,
 
     // Live prompts published by Undo/Redo attempts that returned
     // a typed conflict. Each prompt's captured `entry_generation`
@@ -663,8 +597,6 @@ pub(crate) struct Model {
     // The Attach-network-location dialog, or `None` when closed. Passwords render
     // only through `enz_secure_field`.
     pub(crate) attach: Option<crate::network::AttachState>,
-
-    pub(crate) single_click_open: bool,
 
     pub(crate) select_matching_open: bool,
 
@@ -695,22 +627,6 @@ pub(crate) struct Model {
 
     // The glob draft in the Select items matching field.
     pub(crate) select_matching_draft: String,
-
-    // The Downloads plugin panel: backend status, the job list and the
-    // Add-download dialog. Reached from the "Download Manager" sidebar row.
-    pub(crate) downloads: crate::downloads::DownloadsState,
-
-    // Optional module enablement, read by every surface and work scheduler.
-    pub(crate) features: crate::features::Features,
-    pub(crate) extensions: crate::extensions::Catalog,
-    // Why the feature-state source was refused at load or last publication.
-    // While set, toggles are disabled and the Extensions page surfaces the
-    // refusal with Retry/Replace actions.
-    pub(crate) features_refusal: Option<crate::features::FeaturesRefusal>,
-    // A Rotated publication means the intended document is the live model
-    // and the authority owns the new inode, but durability failed. Retry
-    // republishes the exact retained bytes.
-    pub(crate) features_durability_debt: bool,
     // Network-tab discovery state, independent of the named-server dialog.
     pub(crate) network: crate::network::NetworkState,
 
@@ -758,6 +674,96 @@ pub(crate) struct Model {
     pub(crate) last_device_press: Option<(String, std::time::Instant)>,
     // The open folder's repository and project tools.
     pub(crate) project: crate::project::Project,
+}
+
+#[derive(Debug)]
+pub(crate) struct SharedModel {
+    pub(crate) clipboard_pending: bool,
+    // Ordered, reorderable sidebar pins, seeded with Home and XDG folders on first run.
+    //
+    // Persisted to `$XDG_CONFIG_HOME/files-app/bookmarks`; `App::new` disables persistence.
+    pub(crate) bookmarks: Vec<Place>,
+
+    // Retained count of admitted pin rows, for diagnostic counters.
+    pub(crate) pin_retained_rows: usize,
+    // Retained byte count of admitted label+path content.
+    pub(crate) pin_retained_bytes: usize,
+
+    // Why the pins file was refused. While set, the sidebar shows Retry/Retire and
+    // every pin mutation and save is blocked.
+    pub(crate) pins_refused: Option<services::PinRefusal>,
+
+    // Set when publication reached the destination name but durability or late
+    // validation failed (`PublishCustody::Rotated`). Retry republishes the retained
+    // mutation; success clears it.
+    pub(crate) pin_durability_debt: bool,
+
+    // The view new and restored tabs open in, and the one saved: changed
+    // only by choosing a view, never by switching to a tab that shows another.
+    pub(crate) default_view_mode: ViewMode,
+    pub(crate) sort_folders_first: bool,
+    pub(crate) show_hidden: bool,
+    pub(crate) colored_file_icons: bool,
+    // The list view's zoom level, an index into [`LIST_ZOOM_FACTORS`].
+    pub(crate) list_zoom: usize,
+    // The grid view's zoom level, an index into [`GRID_ZOOM_FACTORS`].
+    pub(crate) grid_zoom: usize,
+    // The user's terminal command for Open in Terminal; empty means
+    // the first installed of `terminal::CANDIDATES`.
+    pub(crate) terminal_command: String,
+    // Folder colour tags, persisted with the view settings.
+    pub(crate) folder_colors: enzui_core::persist::Tracked<crate::folder_colors::FolderColors>,
+
+    // The sort axis a folder without its own override uses.
+    //
+    // The View Settings radios read and write the defaults; a column-header re-sort
+    // does not. Persisted with the other view settings in one versioned record (see
+    // `crate::view_settings_store`); the live `sort_key` is derived, not persisted.
+    pub(crate) default_sort_key: SortKey,
+    pub(crate) default_sort_ascending: bool,
+    // Per-directory sort chosen by a column-header sort ([`Self::sort_by`]).
+    //
+    // Persisted with the view settings. [`Tracked`](enzui_core::persist::Tracked)
+    // gives the save gate an O(1) revision, and every `&mut` access bumps it.
+    pub(crate) sort_overrides:
+        enzui_core::persist::Tracked<std::collections::BTreeMap<PathBuf, (SortKey, bool)>>,
+
+    // Which of the Size, Modified and Type list columns are shown, indexed by
+    // [`MetaColumn::index`]. A hidden column is absent from the table. All default on.
+    pub(crate) visible_columns: [bool; 3],
+
+    // Metadata shown below names in Grid view, indexed by [`MetaColumn`].
+    // Off by default so the compact icon view stays compact until requested.
+    pub(crate) grid_info: [bool; 3],
+
+    // Per-MIME application chosen with the Open With dialog's "Always this app".
+    //
+    // Values are structured launches whose argv is fixed when chosen. This is the
+    // in-session cache; the durable write goes through `MimeQuery::set_default_application`.
+    pub(crate) mime_defaults: std::collections::HashMap<String, crate::launch::LaunchSpec>,
+    pub(crate) shortcuts_notice: Option<String>,
+
+    // Session-only Undo/Redo journal. Owned by `Model` so the
+    // view can read `peek_undo` / `peek_redo` at menu-open time.
+    pub(crate) journal: crate::journal::OpJournal,
+
+    pub(crate) single_click_open: bool,
+
+    // The Downloads plugin panel: backend status, the job list and the
+    // Add-download dialog. Reached from the "Download Manager" sidebar row.
+    pub(crate) downloads: crate::downloads::DownloadsState,
+
+    // Optional module enablement, read by every surface and work scheduler.
+    pub(crate) features: crate::features::Features,
+    pub(crate) extensions: crate::extensions::Catalog,
+    // Why the feature-state source was refused at load or last publication.
+    // While set, toggles are disabled and the Extensions page surfaces the
+    // refusal with Retry/Replace actions.
+    pub(crate) features_refusal: Option<crate::features::FeaturesRefusal>,
+    // A Rotated publication means the intended document is the live model
+    // and the authority owns the new inode, but durability failed. Retry
+    // republishes the exact retained bytes.
+    pub(crate) features_durability_debt: bool,
 }
 
 // Character budget for the idle path field's collapsed display.

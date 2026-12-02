@@ -269,7 +269,7 @@ impl App {
         let generation = self.trash_load_generation;
         let authority = self.build_home_trash_root_authority();
         Task::perform(
-            load_trash(self.home_data_dir.clone(), authority),
+            load_trash(self.shared.home_data_dir.clone(), authority),
             move |listing| Msg::TrashLoaded {
                 generation,
                 listing,
@@ -280,7 +280,7 @@ impl App {
     // `None` when the home authority or either `files/`/`info/` sub-root is
     // unavailable; those rows are then refused per entry.
     fn build_home_trash_root_authority(&self) -> Option<private_data::TrashRootAuthority> {
-        let trash_root = std::sync::Arc::clone(self.home_trash.root()?);
+        let trash_root = std::sync::Arc::clone(self.shared.home_trash.root()?);
         let handles = private_data::TrashRootHandles::from_trash(trash_root).ok()?;
         Some(private_data::TrashRootAuthority::Home(handles))
     }
@@ -298,15 +298,15 @@ impl App {
     pub(crate) fn durable_cache_root_for_dispatch(
         &mut self,
     ) -> Option<std::sync::Arc<private_data::ThumbnailNestedRoots>> {
-        match &self.thumbnail_cache {
+        match &self.shared.thumbnail_cache {
             private_data::ThumbnailCacheAuthority::Unavailable => None,
             private_data::ThumbnailCacheAuthority::Available(root) => match root.revalidate() {
                 Ok(()) => self
-                    .thumbnail_cache
+                    .shared.thumbnail_cache
                     .nested_roots(thumbnail::FAILURE_CACHE_NAMESPACE)
                     .map(std::sync::Arc::new),
                 Err(_) => {
-                    self.thumbnail_cache = private_data::ThumbnailCacheAuthority::Unavailable;
+                    self.shared.thumbnail_cache = private_data::ThumbnailCacheAuthority::Unavailable;
                     self.post_status(
                         crate::i18n::tr(private_data::THUMBNAIL_CACHE_REFUSED),
                         ToastTone::Warning,
@@ -320,14 +320,14 @@ impl App {
     // On revalidation failure the authority becomes `Unavailable` and the
     // path-free reason is posted.
     fn enforce_home_trash_authority(&mut self) -> bool {
-        let refusal_summary = match &self.home_trash {
+        let refusal_summary = match &self.shared.home_trash {
             private_data::HomeTrashAuthority::Unavailable(reason) => Some(reason.user_summary()),
             private_data::HomeTrashAuthority::Available(root) => match root.revalidate() {
                 Ok(()) => None,
                 Err(_) => {
                     let reason = private_data::HomeTrashUnavailable::RootRefused;
                     let summary = reason.user_summary();
-                    self.home_trash = private_data::HomeTrashAuthority::Unavailable(reason);
+                    self.shared.home_trash = private_data::HomeTrashAuthority::Unavailable(reason);
                     // In-flight scan replies become stale.
                     self.trash_load_generation = self.trash_load_generation.wrapping_add(1);
                     Some(summary)

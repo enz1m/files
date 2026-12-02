@@ -65,7 +65,6 @@ pub(crate) struct Catalog {
     pub(crate) remove: Option<String>,
     pub(crate) busy: bool,
     pub(crate) running: bool,
-    pub(crate) expanded: Option<String>,
     pub(crate) drafts: BTreeMap<String, enzui_services::extension_package::SettingsDraft>,
 }
 impl Catalog {

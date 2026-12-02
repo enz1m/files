@@ -176,7 +176,7 @@ impl App {
                 }
                 let name = name_of(&path);
                 Task::perform(
-                    history::restore(path, version.number, self.home_data_dir.clone()),
+                    history::restore(path, version.number, self.shared.home_data_dir.clone()),
                     move |r| {
                         send(HistoryMsg::Done(r.map(|_| {
                             crate::i18n::format("files-version-restored", &[("name", name.clone())])
@@ -254,7 +254,7 @@ impl App {
                 let paths: Vec<PathBuf> = d.chosen.iter().map(|n| d.folder.join(n)).collect();
                 d.busy = true;
                 d.error = None;
-                let home_data_dir = self.home_data_dir.clone();
+                let home_data_dir = self.shared.home_data_dir.clone();
                 Task::perform(
                     async move {
                         let mut restored = 0;

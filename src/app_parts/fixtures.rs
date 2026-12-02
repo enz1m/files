@@ -31,7 +31,7 @@ pub(crate) struct PersistenceRoots {
     pub(crate) pin_authority: Option<enzui_core::state_authority::StateAuthority>,
     pub(crate) pin_path: Option<std::path::PathBuf>,
     // Boot refusal when the path or parent could not be provisioned or
-    // opened; becomes `model.pins_refused`.
+    // opened; becomes `model.shared.pins_refused`.
     pub(crate) pin_boot_refusal: Option<services::PinRefusal>,
     pub(crate) features_persistence: features::FeaturesPersistence,
     pub(crate) downloads_settings: downloads::SettingsPersistence,

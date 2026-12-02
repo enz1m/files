@@ -62,14 +62,14 @@ pub(crate) struct ProjectionPolicy {
 impl ProjectionPolicy {
     pub(crate) fn from_model(model: &Model) -> Self {
         Self {
-            show_hidden: model.show_hidden,
+            show_hidden: model.shared.show_hidden,
             search_active: model.search_active,
             search_query: model.search_query.clone(),
             search_scope: model.search_scope,
             search_filter_type: model.search_filter_type,
             search_filter_date: model.search_filter_date,
             sort_ascending: model.sort_ascending,
-            sort_folders_first: model.sort_folders_first,
+            sort_folders_first: model.shared.sort_folders_first,
             sort_key: model.sort_key,
         }
     }

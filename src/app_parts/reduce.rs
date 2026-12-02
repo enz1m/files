@@ -179,12 +179,13 @@ impl App {
         }
         self.reconcile_open_context_menu();
         self.reconcile_folder_sizes();
-        self.shell_activity.sync_downloads(&self.activity_center);
+        let shared = &mut *self.shared;
+        shared.shell_activity.sync_downloads(&shared.activity_center);
         self.reconcile_transfer_failure_toast();
         if let Some((id, entry)) = self.trash_undo_toast
             && self
                 .model
-                .journal
+                .shared.journal
                 .peek_undo()
                 .is_none_or(|top| top.id != entry)
         {
@@ -193,7 +194,8 @@ impl App {
         }
         // Arms only the earliest terminal expiry, so idle activity never polls.
         let now = self.activity_now_ms();
-        let _ = self.activity_schedule.sync(&self.activity_center, now);
+        let shared = &mut *self.shared;
+        let _ = shared.activity_schedule.sync(&shared.activity_center, now);
         // An unchanged earliest deadline keeps its armed identity, so unrelated
         // messages never restart or duplicate the wake.
         self.toasts
@@ -453,7 +455,7 @@ impl App {
             Msg::BeginPaste { .. } => self.reduce_begin_paste(message),
             Msg::PastePlanned { .. } => self.reduce_paste_planned(message),
             Msg::PasteProgress(activity, fraction) => {
-                let _ = self.activity_center.progress(
+                let _ = self.shared.activity_center.progress(
                     activity.key,
                     activity.generation,
                     enzui_core::operation_activity::ActivityProgress::Fraction(fraction),
@@ -550,7 +552,7 @@ impl App {
             Msg::MainWindowOpened(..) => self.reduce_main_window_opened(message),
             Msg::ActivityWindowTagged(id, tag, queued) => {
                 if self.main_window == Some(id) {
-                    self.shell_activity.confirm_tag(tag, queued);
+                    self.shared.shell_activity.confirm_tag(tag, queued);
                 }
                 Task::none()
             }
@@ -638,7 +640,7 @@ impl App {
             }
             Msg::PickerFallback(event) => self.picker.handle(event),
             Msg::DownloadDestinationFallback(event) => {
-                let (answered, focus) = self.model.downloads.handle_destination_fallback(event);
+                let (answered, focus) = self.model.shared.downloads.handle_destination_fallback(event);
                 if answered {
                     Task::batch([focus, self.finish_download_destinations()])
                 } else {
@@ -653,6 +655,7 @@ impl App {
             Msg::DesktopLaunchWake => self.desktop_launch_wake(),
             Msg::DesktopLaunchActivated => Task::none(),
             Msg::PortalTick => self.aux_portal_tick(message),
+            Msg::DownloadPortalTick => self.finish_download_destinations(),
             Msg::PortalOutcome(..) => self.aux_portal_outcome(message),
 
             Msg::ShowOpenWith(..) => self.remote_show_open_with(message),
@@ -713,7 +716,7 @@ impl App {
             Msg::RedoOperationFinished { .. } => self.tail_redo_operation_finished(message),
             Msg::ResolveJournalConflict { .. } => self.tail_resolve_journal_conflict(message),
 
-            Msg::Noop => Task::none(),
+            Msg::NewWindow(_) | Msg::Noop => Task::none(),
         }
     }
 
@@ -725,7 +728,7 @@ impl App {
                 self.preview_frames
                     .get(&id)
                     .and_then(enzui_widgets::video::LatestFramePresenter::handle),
-                self.themes.theme(),
+                self.shared.themes.theme(),
                 id,
             ),
             None => self.view(),

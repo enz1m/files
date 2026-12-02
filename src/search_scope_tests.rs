@@ -263,7 +263,7 @@ fn an_empty_search_says_where_it_looked_and_how_to_widen_it() {
         Some(home.path().to_path_buf()),
     );
     app.model.home = home.path().to_path_buf();
-    app.model.show_hidden = false;
+    app.model.shared.show_hidden = false;
     let _ = app.update(Msg::ToggleSearch);
     let _ = app.update(Msg::SearchChanged("nothing".into()));
     assert_eq!(search_empty(&app.model), SearchEmpty::Searching);

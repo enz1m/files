@@ -33,8 +33,8 @@ impl Model {
                 true
             }
         });
-        defaults.append(&mut self.bookmarks);
-        self.bookmarks = defaults;
+        defaults.append(&mut self.shared.bookmarks);
+        self.shared.bookmarks = defaults;
     }
 
     // Apply one stable-id reorder request to the pinned Places rail.
@@ -51,7 +51,7 @@ impl Model {
         }
 
         let order: Vec<ItemId> = self
-            .bookmarks
+            .shared.bookmarks
             .iter()
             .map(|place| ItemId::new(place.id.clone()))
             .collect();
@@ -66,7 +66,7 @@ impl Model {
             .order
             .iter()
             .map(|id| {
-                self.bookmarks
+                self.shared.bookmarks
                     .iter()
                     .find(|place| place.id == id.as_str())
                     .cloned()
@@ -75,7 +75,7 @@ impl Model {
         else {
             return false;
         };
-        self.bookmarks = reordered;
+        self.shared.bookmarks = reordered;
         true
     }
 
@@ -122,12 +122,12 @@ impl Model {
         if !path.is_dir() {
             return Ok(false);
         }
-        if self.bookmarks.iter().any(|b| b.path == path) {
+        if self.shared.bookmarks.iter().any(|b| b.path == path) {
             return Ok(false);
         }
-        if self.bookmarks.len() >= services::PIN_COUNT_CAP {
+        if self.shared.bookmarks.len() >= services::PIN_COUNT_CAP {
             return Err(services::PinRefusal::TooManyPins {
-                pins: self.bookmarks.len() + 1,
+                pins: self.shared.bookmarks.len() + 1,
                 cap: services::PIN_COUNT_CAP,
             });
         }
@@ -152,7 +152,7 @@ impl Model {
 
         // The retained-metadata bound covers current plus proposed bytes.
         let new_entry_bytes = sanitized_label.len() + native_path_bytes;
-        let proposed_aggregate = self.pin_retained_bytes + new_entry_bytes;
+        let proposed_aggregate = self.shared.pin_retained_bytes + new_entry_bytes;
         if proposed_aggregate as u64 > services::PIN_FILE_BYTE_CAP {
             return Err(services::PinRefusal::FileTooLarge {
                 bytes: proposed_aggregate as u64,
@@ -168,11 +168,11 @@ impl Model {
             icon: "folder".into(),
             path,
         };
-        let mut trial = self.bookmarks.clone();
+        let mut trial = self.shared.bookmarks.clone();
         trial.push(candidate.clone());
         services::serialize_bookmarks(&trial)?;
 
-        self.bookmarks.push(candidate);
+        self.shared.bookmarks.push(candidate);
         self.refresh_pin_counters();
         Ok(true)
     }
@@ -180,9 +180,9 @@ impl Model {
     // Recompute retained-row/byte counters from the current bookmarks.
     pub(crate) fn refresh_pin_counters(&mut self) {
         use std::os::unix::ffi::OsStrExt;
-        self.pin_retained_rows = self.bookmarks.len();
-        self.pin_retained_bytes = self
-            .bookmarks
+        self.shared.pin_retained_rows = self.shared.bookmarks.len();
+        self.shared.pin_retained_bytes = self
+            .shared.bookmarks
             .iter()
             .map(|p| p.label.len() + p.path.as_os_str().as_bytes().len())
             .sum();
@@ -191,15 +191,15 @@ impl Model {
     // Whether `path` is already pinned to the Places sidebar. The context
     // menu's Pin/Unpin label and effect both read this predicate.
     pub(crate) fn is_pinned(&self, path: &std::path::Path) -> bool {
-        self.bookmarks.iter().any(|b| b.path == path)
+        self.shared.bookmarks.iter().any(|b| b.path == path)
     }
 
     // Remove the pin for `path`, returning whether a bookmark was removed.
     // An already-unpinned path is a no-op.
     pub(crate) fn unpin_path(&mut self, path: &std::path::Path) -> bool {
-        let before = self.bookmarks.len();
-        self.bookmarks.retain(|b| b.path != path);
-        before != self.bookmarks.len()
+        let before = self.shared.bookmarks.len();
+        self.shared.bookmarks.retain(|b| b.path != path);
+        before != self.shared.bookmarks.len()
     }
 
     // Navigate to a virtual screen (Computer, Recent, Trash), pushing
@@ -480,7 +480,7 @@ impl Model {
     // Whether the current directory can request a desktop clipboard paste.
     // Clipboard content is read afresh when invoked, not cached between apps.
     pub(crate) fn can_paste(&self) -> bool {
-        self.screen == Screen::Directory && !self.clipboard_pending
+        self.screen == Screen::Directory && !self.shared.clipboard_pending
     }
 
     pub(crate) fn open_properties(&mut self, info: PropertiesInfo) {

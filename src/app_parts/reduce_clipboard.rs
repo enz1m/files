@@ -15,7 +15,7 @@ impl App {
             unreachable!("misrouted message in reduce_paste_shortcut");
         };
         if self.model.screen == Screen::Downloads
-            && self.model.features.enabled(features::FeatureId::Downloads)
+            && self.model.shared.features.enabled(features::FeatureId::Downloads)
         {
             iced::clipboard::read_text().map(Msg::DownloadLinkPasted)
         } else {
@@ -31,13 +31,17 @@ impl App {
             return Task::none();
         };
         let url = text.trim();
-        if downloads::is_enqueueable(url) && self.model.downloads.can_add() {
+        if downloads::is_enqueueable(url)
+            && self.model.shared.downloads.can_add()
+            && (self.model.shared.downloads.add.is_none() || self.shared.download_dialog_owner == self.slot)
+        {
+            self.shared.download_dialog_owner = self.slot;
             let mut add = downloads::AddDownloadState::new(
                 self.model.home.join("Downloads"),
-                self.model.downloads.default_download_limit_kib(),
+                self.model.shared.downloads.default_download_limit_kib(),
             );
             url.clone_into(&mut add.url);
-            self.model.downloads.add = Some(add);
+            self.model.shared.downloads.add = Some(add);
         }
         Task::none()
     }
@@ -318,13 +322,13 @@ impl App {
             self.native_drop.activity = Some((activity, count));
         }
         if copy {
-            let _ = self.activity_center.progress(
+            let _ = self.shared.activity_center.progress(
                 activity.key,
                 activity.generation,
                 ActivityProgress::Indeterminate,
             );
         }
-        self.shell_activity.start(activity, kind, count);
+        self.shared.shell_activity.start(activity, kind, count);
         Task::perform(plan_paste(sources, dest_dir.clone(), copy), move |plan| {
             Msg::PastePlanned {
                 activity,
@@ -363,7 +367,7 @@ impl App {
         if plan.copy_folders.is_empty() {
             if copy {
                 let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as u64;
-                let _ = self.activity_center.progress(
+                let _ = self.shared.activity_center.progress(
                     activity.key,
                     activity.generation,
                     ActivityProgress::Items {
@@ -377,7 +381,7 @@ impl App {
                     dest_dir,
                     mode,
                     *plan,
-                    self.shell_activity.transfer(activity),
+                    self.shared.shell_activity.transfer(activity),
                     |_| {},
                 ),
                 move |queue| Msg::PasteExecuted { activity, queue },
@@ -394,7 +398,7 @@ impl App {
                         activity: Some(activity),
                     }),
             );
-        let transfer = self.shell_activity.transfer(activity);
+        let transfer = self.shared.shell_activity.transfer(activity);
         Task::run(
             iced::stream::channel(2, async move |mut output| {
                 let (mut progress, mut snapshots) = iced::futures::channel::mpsc::channel(2);
@@ -581,7 +585,7 @@ impl App {
         self.set_file_activity_phase(activity, LivePhase::Running);
         // A `Merge` walks a tree, so the decision is applied off-thread.
         Task::perform(
-            resolve_conflict(queue, choice, self.shell_activity.transfer(activity)),
+            resolve_conflict(queue, choice, self.shared.shell_activity.transfer(activity)),
             move |queue| Msg::ConflictBatchFinished { activity, queue },
         )
     }

@@ -44,8 +44,8 @@ impl App {
             crate::i18n::format("files-extracting-name-8eeacd64", &[("name", (name))]),
         );
         let now = self.activity_now_ms();
-        activity::offer_cancel(&mut self.activity_center, activity, now);
-        self.shell_activity
+        activity::offer_cancel(&mut self.shared.activity_center, activity, now);
+        self.shared.shell_activity
             .start_archive(activity, ArchiveVerb::Extract);
         let task = self.archive_work.extract(activity.key, archive, dest_dir);
         Task::perform(task, move |settlement| Msg::ArchiveSettled {
@@ -96,8 +96,8 @@ impl App {
             ),
         );
         let now = self.activity_now_ms();
-        activity::offer_cancel(&mut self.activity_center, activity, now);
-        self.shell_activity
+        activity::offer_cancel(&mut self.shared.activity_center, activity, now);
+        self.shared.shell_activity
             .start_archive(activity, ArchiveVerb::Compress);
         let task =
             self.archive_work
@@ -120,7 +120,7 @@ impl App {
             else {
                 continue;
             };
-            let Some(row) = self.activity_center.get(key) else {
+            let Some(row) = self.shared.activity_center.get(key) else {
                 continue;
             };
             if done == 0 {
@@ -138,9 +138,9 @@ impl App {
                     generation: row.generation,
                 };
                 let _ = self
-                    .activity_center
+                    .shared.activity_center
                     .progress(key, activity.generation, progress);
-                self.shell_activity.archive_progress(activity, done, total);
+                self.shared.shell_activity.archive_progress(activity, done, total);
                 updated = true;
             }
         }
