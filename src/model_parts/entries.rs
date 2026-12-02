@@ -141,12 +141,7 @@ impl FileEntryProvider {
             enzui_widgets::sans_serif_fallback::ensure_sans_serif_fallback();
             let typography = MeasureTypography::new(TextSize::Caption);
             let mut widths = [0.0_f32; 3];
-            let mut labels: [std::collections::BTreeSet<String>; 3] = Default::default();
-            for entry in source {
-                labels[0].insert(services::format_size(entry));
-                labels[1].insert(services::format_modified(entry));
-                labels[2].insert(entry.kind.label(&entry.mime));
-            }
+            let labels = metadata_labels(source);
             for (column, values) in labels.into_iter().enumerate() {
                 for value in values {
                     widths[column] = widths[column].max(enz_text_measure_width(&value, typography));
@@ -176,6 +171,55 @@ impl FileEntryProvider {
             metadata_fingerprint: Some(fingerprint),
         }
     }
+}
+
+// Every distinct Size, Modified and Type label, formatting each distinct input
+// once.
+fn metadata_labels(source: &[FileEntry]) -> [std::collections::BTreeSet<String>; 3] {
+    let mut seen_dir = false;
+    let mut seen_sizes: std::collections::HashSet<u64> = std::collections::HashSet::new();
+    let mut seen_modified_none = false;
+    let mut seen_modified: std::collections::HashSet<i128> = std::collections::HashSet::new();
+    let mut seen_kinds: std::collections::HashSet<(EntryKind, &str)> =
+        std::collections::HashSet::new();
+    let mut labels: [std::collections::BTreeSet<String>; 3] = Default::default();
+    for entry in source {
+        if matches!(entry.kind, EntryKind::Dir) {
+            if !seen_dir {
+                seen_dir = true;
+                labels[0].insert(services::format_size(entry));
+            }
+        } else if seen_sizes.insert(entry.size) {
+            labels[0].insert(services::format_size(entry));
+        }
+
+        match entry.modified {
+            None => {
+                if !seen_modified_none {
+                    seen_modified_none = true;
+                    labels[1].insert(String::new());
+                }
+            }
+            Some(modified) => {
+                // The label depends only on the floored Unix second.
+                let second = match modified.duration_since(std::time::UNIX_EPOCH) {
+                    Ok(duration) => i128::from(duration.as_secs()),
+                    Err(error) => {
+                        let duration = error.duration();
+                        -i128::from(duration.as_secs()) - i128::from(duration.subsec_nanos() != 0)
+                    }
+                };
+                if seen_modified.insert(second) {
+                    labels[1].insert(services::format_modified(entry));
+                }
+            }
+        }
+
+        if seen_kinds.insert((entry.kind, entry.mime.as_str())) {
+            labels[2].insert(entry.kind.label(&entry.mime));
+        }
+    }
+    labels
 }
 
 impl ItemProvider<ProjectedEntry> for FileEntryProvider {
@@ -222,7 +266,7 @@ impl ThumbnailState {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub(crate) enum EntryKind {
     Dir,
     File,
@@ -281,4 +325,61 @@ pub(crate) fn glob_match(pattern: &str, name: &str) -> bool {
     pattern[pattern_index..]
         .iter()
         .all(|character| *character == '*')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, UNIX_EPOCH};
+
+    fn entry(kind: EntryKind, size: u64, modified: Option<SystemTime>, mime: &str) -> FileEntry {
+        FileEntry {
+            path: PathBuf::from("/fixture"),
+            name: String::new(),
+            kind,
+            size,
+            modified,
+            is_hidden: false,
+            mime: mime.to_owned(),
+        }
+    }
+
+    #[test]
+    fn metadata_labels_match_formatting_every_entry() {
+        let before = |seconds: u64, nanos: u32| UNIX_EPOCH - Duration::new(seconds, nanos);
+        let after = |seconds: u64, nanos: u32| UNIX_EPOCH + Duration::new(seconds, nanos);
+        let now = SystemTime::now();
+        let times = [
+            None,
+            Some(before(60, 0)),
+            Some(before(60, 500_000_000)),
+            Some(before(0, 1)),
+            Some(before(86_400, 0)),
+            Some(before(86_400, 1)),
+            Some(UNIX_EPOCH),
+            Some(after(59, 999_999_999)),
+            Some(after(60, 0)),
+            Some(now),
+            Some(now - Duration::from_secs(61)),
+        ];
+        let mut source = Vec::new();
+        for (index, modified) in times.into_iter().enumerate() {
+            for (kind, mime) in [
+                (EntryKind::Dir, "inode/directory"),
+                (EntryKind::File, ""),
+                (EntryKind::File, "text/plain"),
+                (EntryKind::File, "image/png"),
+                (EntryKind::Symlink, "text/plain"),
+            ] {
+                source.push(entry(kind, index as u64 * 1_000, modified, mime));
+            }
+        }
+        let mut expected: [std::collections::BTreeSet<String>; 3] = Default::default();
+        for entry in &source {
+            expected[0].insert(services::format_size(entry));
+            expected[1].insert(services::format_modified(entry));
+            expected[2].insert(entry.kind.label(&entry.mime));
+        }
+        assert_eq!(metadata_labels(&source), expected);
+    }
 }
