@@ -421,6 +421,57 @@ mod tests {
     use enzui_core::activation::{ApplicationIntent, launch_request};
 
     #[test]
+    fn a_conflict_received_during_close_settles_its_shared_activity() {
+        use crate::conflict::{ClipMode, Conflict, ConflictKind, ConflictQueue};
+        use enzui_core::operation_activity::ActivityKind;
+
+        let home = tempfile::tempdir().unwrap();
+        let (mut app, _) = App::new_with_start_directory(
+            crate::PersistenceRoots::disarmed(),
+            false,
+            Some(home.path().to_owned()),
+        );
+        let first = Id::unique();
+        app.main_window = Some(first);
+        app.ledger.opened_primary(first);
+        let activity = app.start_file_activity(ActivityKind::Copy, "Copying files", 1);
+        let (mut desktop, _) = Desktop::new(app, Task::none());
+        let _ = desktop.update(Message::Window(first, Msg::NewWindow(None)));
+        let second = desktop.windows[&1].app.main_window.unwrap();
+        let _ = desktop.update(Message::Window(first, Msg::CloseRequested(first)));
+
+        let queue = ConflictQueue::new(
+            home.path().to_owned(),
+            ClipMode::Copy,
+            vec![Conflict {
+                src: home.path().join("source/report.txt"),
+                dst: home.path().join("report.txt"),
+                kind: ConflictKind::FileVsFile,
+                dst_detail: String::new(),
+                src_detail: String::new(),
+                nested: false,
+            }],
+        );
+        let _ = desktop.update(Message::Work(
+            0,
+            Some(first),
+            Msg::PasteExecuted {
+                activity,
+                queue: Box::new(queue),
+            },
+        ));
+        let _ = desktop.update(Message::Window(first, Msg::WindowClosed(first)));
+
+        let row = desktop
+            .app_for(second)
+            .shared
+            .activity_center
+            .get(activity.key)
+            .unwrap();
+        assert!(row.phase.is_terminal(), "the closed window cannot answer the conflict");
+    }
+
+    #[test]
     fn showing_hidden_files_restarts_searches_in_other_windows() {
         let home = tempfile::tempdir().unwrap();
         let (mut app, _) = App::new_with_start_directory(

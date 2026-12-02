@@ -90,6 +90,13 @@ impl App {
             }
             other => self.update_inner(other),
         };
+        // A transfer can encounter another conflict after its window starts
+        // closing. Settle the decision through the usual cancel path.
+        let task = if self.detaching_window && self.model.conflicts.is_some() {
+            Task::batch([task, self.reduce_cancel_conflicts(Msg::CancelConflicts)])
+        } else {
+            task
+        };
         // A message that ended the search (navigation, closing the field,
         // narrowing it to the folder) also stops its walk.
         if !self.model.search_walking
