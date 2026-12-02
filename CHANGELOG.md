@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.11 — 2026-12-02
+
+- Folders with many items sort and lay out faster.
+
 ## Unreleased
 
 - Copy recognized text from PNG, JPEG and WebP files through the image context menu.
