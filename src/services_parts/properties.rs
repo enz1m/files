@@ -232,24 +232,26 @@ pub(crate) fn recursive_search(
             continue;
         };
         for dent in rd.flatten() {
-            let name = dent.file_name().to_string_lossy().into_owned();
+            let filename = dent.file_name();
+            let name = filename.to_string_lossy();
             if !include_hidden && name.starts_with('.') {
                 continue;
             }
-            let path = dent.path();
-            let Ok(md) = path.symlink_metadata() else {
-                continue;
-            };
-            if md.file_type().is_dir() && same_mount(&path, &md) {
-                queue.push_back(path.clone());
-            }
-            if name.to_lowercase().contains(&needle)
-                && let Ok(entry) = entry_from_path(path)
-            {
-                batch.push(entry);
-                reported += 1;
-                if reported >= MAX_SEARCH_HITS {
-                    break 'walk;
+            let matches = name.to_lowercase().contains(&needle);
+            if matches || dent.file_type().map_or(true, |kind| kind.is_dir()) {
+                let path = dent.path();
+                let Ok(md) = path.symlink_metadata() else {
+                    continue;
+                };
+                if md.file_type().is_dir() && same_mount(&path, &md) {
+                    queue.push_back(path.clone());
+                }
+                if matches && let Ok(entry) = entry_from_path(path) {
+                    batch.push(entry);
+                    reported += 1;
+                    if reported >= MAX_SEARCH_HITS {
+                        break 'walk;
+                    }
                 }
             }
             if !batch.is_empty()
