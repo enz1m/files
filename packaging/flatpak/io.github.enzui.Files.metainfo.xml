@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.16" date="2026-12-03">
+      <description><p>New Files windows keep the Locations section in the sidebar.</p></description>
+    </release>
     <release version="0.1.15" date="2026-12-02">
       <description><p>Open multiple Files windows, open a tab from the menu, and find view settings in the sidebar header. The Flatpak follows your system theme.</p></description>
     </release>
