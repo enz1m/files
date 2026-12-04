@@ -48,7 +48,7 @@ pub(crate) fn composition<'a>(
     };
     let header: Element<'a, Msg> = if model.search_active {
         enzui_widgets::responsive::enz_responsive(move |size| {
-            titlebar(model, theme, size.width, &channel)
+            titlebar(model, theme, size.width, false, &channel)
         })
         .height(Length::Shrink)
         .into()
@@ -87,7 +87,7 @@ pub(crate) fn composition<'a>(
             crate::i18n::tr("New Folder"),
             Msg::NewFolder,
         )];
-        actions.extend(toolbar_actions(model));
+        actions.extend(toolbar_actions(model, false));
         let mut bar = enz_title_bar()
             .id("files-app-window")
             .height(56.0)
