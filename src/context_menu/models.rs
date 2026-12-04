@@ -59,6 +59,14 @@ pub(crate) fn menu_model(
             // Shown for a regular `.torrent` even without the optional backend;
             // `enabled` disables it.
             RowKind::DownloadTorrent => is_regular_torrent_entry(model, path, is_dir),
+            // Text recognition is the desktop's AI service (org.enzimos.AI1): a phone without it
+            // doesn't offer a row that can only fail
+            RowKind::CopyImageText => {
+                !enzui_widgets::phone::is_phone()
+                    || ["/usr/share/dbus-1/services", "/usr/local/share/dbus-1/services"]
+                        .iter()
+                        .any(|d| std::path::Path::new(d).join("org.enzimos.AI1.service").exists())
+            }
             // Archive files only, so other menus are not padded with greyed rows.
             RowKind::ExtractHere | RowKind::ExtractTo => {
                 !is_dir && crate::archive::ArchiveFormat::detect(path).is_some()
