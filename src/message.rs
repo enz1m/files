@@ -537,6 +537,10 @@ pub(crate) enum Msg {
     // Open the Open With dialog for `path` and query its applications on a
     // worker.
     ShowOpenWith(PathBuf),
+    /// Mobile: the entry, or the selection it is in, to the phone's share sheet
+    /// (org.enzui.Share1), and whether that worked
+    ShareFiles(PathBuf),
+    Shared(Result<(), String>),
     // The two independent MIME queries completed. `mime` guards against a
     // stale reply populating a newer dialog.
     OpenWithQueried {

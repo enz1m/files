@@ -49,6 +49,7 @@ pub(crate) fn menu_model(
             RowKind::OpenPreview => row.enabled(model, path, is_dir),
             // A directory is browsed in place, so the chooser has nothing to offer.
             RowKind::OpenWith => !is_dir,
+            RowKind::Share => !is_dir && !crate::services::is_virtual(path),
             // A terminal opens in a folder; a file has none of its own.
             RowKind::OpenInTerminal => is_dir && !crate::services::is_virtual(path),
             // Only folders carry a colour tag.

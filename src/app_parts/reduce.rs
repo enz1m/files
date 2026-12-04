@@ -682,6 +682,21 @@ impl App {
             Msg::PortalOutcome(..) => self.aux_portal_outcome(message),
 
             Msg::ShowOpenWith(..) => self.remote_show_open_with(message),
+            Msg::ShareFiles(path) => {
+                // the selection when the row is part of it, else the row alone
+                let files: Vec<String> = if self.model.selection.iter().any(|p| *p == path) {
+                    self.model.selection.iter().filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned()).collect()
+                } else {
+                    vec![path.to_string_lossy().into_owned()]
+                };
+                Task::perform(crate::share::share_files(files), Msg::Shared)
+            }
+            Msg::Shared(result) => {
+                if let Err(error) = result {
+                    self.note_status(format!("Could not share: {error}"));
+                }
+                Task::none()
+            }
             Msg::OpenWithQueried { .. } => self.remote_open_with_queried(message),
             Msg::CloseOpenWith => self.remote_close_open_with(message),
             Msg::SelectOpenCandidate(..) => self.remote_select_open_candidate(message),

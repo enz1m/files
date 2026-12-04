@@ -189,6 +189,8 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::CancelConflicts => "CancelConflicts",
             Self::ConflictBatchFinished { .. } => "ConflictBatchFinished",
             Self::ShowOpenWith(..) => "ShowOpenWith",
+            Self::ShareFiles(..) => "ShareFiles",
+            Self::Shared(..) => "Shared",
             Self::OpenWithQueried { .. } => "OpenWithQueried",
             Self::CloseOpenWith => "CloseOpenWith",
             Self::SelectOpenCandidate(..) => "SelectOpenCandidate",

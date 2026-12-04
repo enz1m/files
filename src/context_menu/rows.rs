@@ -37,6 +37,8 @@ pub(crate) enum RowKind {
     RenameMultiple,
     // Open the "Open With…" chooser for the entry.
     OpenWith,
+    // Mobile: hand the entry (or the selection it is in) to the phone's share sheet.
+    Share,
     // Choose or clear the folder's colour tag.
     FolderColor,
     // Show the properties dialog for the entry.
@@ -90,9 +92,10 @@ impl RowKind {
     // cursor. Pin and Unpin are excluded: only one applies, so [`menu_model`]
     // inserts it in the Navigate group. Groups must stay monotonic for the
     // separator renderer.
-    pub(crate) const ALL: [RowKind; 25] = [
+    pub(crate) const ALL: [RowKind; 26] = [
         RowKind::Open,
         RowKind::OpenWith,
+        RowKind::Share,
         RowKind::OpenPreview,
         RowKind::MountImage,
         RowKind::RevealParent,
@@ -131,6 +134,7 @@ impl RowKind {
         match self {
             RowKind::Open
             | RowKind::OpenWith
+            | RowKind::Share
             | RowKind::OpenPreview
             | RowKind::MountImage
             | RowKind::RevealParent
@@ -177,6 +181,7 @@ impl RowKind {
             RowKind::CreateLink => "link",
             RowKind::Rename | RowKind::RenameMultiple => "pencil-line",
             RowKind::OpenWith => "app-window",
+            RowKind::Share => "share-2",
             RowKind::Properties => "info",
             RowKind::FolderColor => "palette",
             RowKind::DownloadTorrent => "download",
@@ -212,6 +217,7 @@ impl RowKind {
             RowKind::Rename => crate::i18n::tr("Rename"),
             RowKind::RenameMultiple => crate::i18n::tr("Rename Multiple\u{2026}"),
             RowKind::OpenWith => crate::i18n::tr("Open With\u{2026}"),
+            RowKind::Share => crate::i18n::tr("Share\u{2026}"),
             RowKind::Properties => crate::i18n::tr("Properties"),
             RowKind::FolderColor => crate::i18n::tr("Folder Color\u{2026}"),
             RowKind::DownloadTorrent => crate::i18n::tr("Download Torrent"),
@@ -265,6 +271,7 @@ impl RowKind {
             RowKind::Rename => model.selection.len() <= 1,
             RowKind::RenameMultiple => model.selection.len() > 1,
             RowKind::OpenWith => !is_dir,
+            RowKind::Share => !is_dir && !crate::services::is_virtual(path),
             RowKind::DownloadTorrent => {
                 is_regular_torrent_entry(model, path, is_dir)
                     && model

@@ -237,6 +237,7 @@ pub(crate) fn message_for(row: RowKind, path: &Path, kind: EntryKind) -> Msg {
         RowKind::CreateLink => Msg::LinkSelection,
         RowKind::Rename | RowKind::RenameMultiple => Msg::BeginBulkRename,
         RowKind::OpenWith => Msg::ShowOpenWith(path.to_path_buf()),
+        RowKind::Share => Msg::ShareFiles(path.to_path_buf()),
         RowKind::Properties => Msg::ShowProperties(path.to_path_buf()),
         RowKind::FolderColor => Msg::ShowFolderColor(path.to_path_buf()),
         RowKind::DownloadTorrent => Msg::EnqueueTorrent(path.to_path_buf()),

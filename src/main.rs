@@ -3,6 +3,7 @@
 #![deny(unconditional_recursion)]
 
 mod activity;
+mod share;
 mod archive;
 mod atomic_publish;
 #[cfg(feature = "center")]
