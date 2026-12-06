@@ -691,7 +691,7 @@ fn reserve_payload_and_info_names_descriptor_relative(
                 )],
             ));
         };
-        base = &base[start..];
+        base = base.get(start..).unwrap_or_default();
         i = 0;
     }
     Err(crate::i18n::format(
