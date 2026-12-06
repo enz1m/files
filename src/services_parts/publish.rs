@@ -264,7 +264,11 @@ pub(crate) fn source_kept(dst: &Path, kept: &Path) -> String {
 // Returns an empty string when the path is gone, otherwise a `" [...]"`-prefixed
 // sentence naming the surviving path for the caller's error message.
 pub(crate) fn remove_stage_residue_report(path: &Path) -> String {
-    match remove_stage_residue_fallible(path) {
+    residue_cleanup_report(path, remove_stage_residue_fallible(path))
+}
+
+fn residue_cleanup_report(path: &Path, result: io::Result<()>) -> String {
+    match result {
         Ok(()) => String::new(),
         Err(e) => crate::i18n::format(
             "files-cleanup-incomplete-residue-at-could-not-abac9d1d",
@@ -289,6 +293,44 @@ pub(crate) fn remove_stage_residue_fallible(path: &Path) -> io::Result<()> {
     } else {
         std::fs::remove_dir_all(path)
     }
+}
+
+// A copied tree can contain directories whose final mode forbids unlinking children.
+pub(crate) fn remove_copied_stage(path: &Path) -> io::Result<()> {
+    match remove_stage_residue_fallible(path) {
+        Err(err) if err.kind() == io::ErrorKind::PermissionDenied => {
+            make_staged_dirs_writable(path)?;
+            remove_stage_residue_fallible(path)
+        }
+        result => result,
+    }
+}
+
+fn make_staged_dirs_writable(path: &Path) -> io::Result<()> {
+    use rustix::fs::{CWD, Mode, OFlags, openat};
+    use std::os::fd::AsRawFd;
+    use std::os::unix::fs::PermissionsExt;
+
+    if !path.symlink_metadata()?.is_dir() {
+        return Ok(());
+    }
+    let dir = std::fs::File::from(openat(
+        CWD,
+        path,
+        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?);
+    let retained = format!("/proc/self/fd/{}", dir.as_raw_fd());
+    let writable = dir.metadata()?.permissions().mode() | 0o700;
+    std::fs::set_permissions(&retained, std::fs::Permissions::from_mode(writable))?;
+    for child in std::fs::read_dir(retained)? {
+        make_staged_dirs_writable(&child?.path())?;
+    }
+    Ok(())
+}
+
+pub(crate) fn remove_copied_stage_report(path: &Path) -> String {
+    residue_cleanup_report(path, remove_copied_stage(path))
 }
 
 // Copies the contents of `src` into `dst`, which the caller created with
@@ -440,29 +482,23 @@ pub(crate) fn marker_sibling(dst: &Path, marker: &str) -> io::Result<PathBuf> {
             ),
         )
     })?;
-    let name = dst.file_name().ok_or_else(|| {
-        io::Error::new(
+    if dst.file_name().is_none() {
+        return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             crate::i18n::format(
                 "files-cannot-stage-has-no-filename-d7b99f94",
-                &[("arg0", (dst.display()).to_string())],
+                &[("arg0", dst.display().to_string())],
             ),
-        )
-    })?;
+        ));
+    }
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let mut sib = std::ffi::OsString::from(".");
-    sib.push(name);
-    sib.push(".");
-    sib.push(marker);
-    sib.push(".");
-    sib.push(std::process::id().to_string());
-    sib.push(".");
-    sib.push(nanos.to_string());
-    sib.push(".");
-    sib.push(next_stage_counter().to_string());
-    Ok(parent.join(sib))
+    Ok(parent.join(format!(
+        ".{marker}.{:x}.{nanos:x}.{:x}",
+        std::process::id(),
+        next_stage_counter(),
+    )))
 }
 
 // Splits a paste of `srcs` into `dest_dir` into the part that needs no decision
@@ -703,7 +739,7 @@ fn copy_replacing_with_progress(
         }),
         PublishOutcome::NotPublished { publish_error } => {
             // Staged duplicates the intact source, so removing it loses no data.
-            let cleanup = remove_stage_residue_report(&staged);
+            let cleanup = remove_copied_stage_report(&staged);
             Err(format!("{publish_error}{cleanup}"))
         }
         PublishOutcome::Catastrophic {
@@ -711,7 +747,7 @@ fn copy_replacing_with_progress(
             rollback_error,
             backup,
         } => {
-            let cleanup = remove_stage_residue_report(&staged);
+            let cleanup = remove_copied_stage_report(&staged);
             Err(crate::i18n::format(
                 "files-catastrophic-copy-publish-for-publish-failed-f66070c2",
                 &[
@@ -881,6 +917,48 @@ pub(crate) fn perform_conflict_choice_with_progress(
 mod paste_failure_tests {
     use super::*;
     use crate::conflict::{ClipMode, ConflictQueue, ItemOutcome, PastePlan};
+
+    #[test]
+    fn maximum_length_name_can_be_copied_and_moved_via_staging() {
+        let root = tempfile::tempdir().expect("fixture");
+        let target = root.path().join("target");
+        std::fs::create_dir(&target).expect("target directory");
+
+        for (index, len) in [220, 240, 255].into_iter().enumerate() {
+            let name = "x".repeat(len);
+            let src = root.path().join(&name);
+            let dst = target.join(&name);
+            std::fs::write(&src, b"source").expect("source");
+            assert_eq!(
+                perform_conflict_choice(
+                    &src,
+                    &dst,
+                    crate::conflict::ConflictChoice::Place,
+                    ClipMode::Copy
+                ),
+                ItemOutcome::Copied
+            );
+            assert_eq!(std::fs::read(&src).expect("source preserved"), b"source");
+            assert_eq!(std::fs::read(&dst).expect("copy published"), b"source");
+
+            std::fs::write(&src, b"replacement").expect("replacement");
+            super::super::stage::move_replacing_with(
+                &src,
+                &dst,
+                MoveSeams {
+                    initial_rename: |_, _| Err(io::Error::from_raw_os_error(libc::EXDEV)),
+                    ..MoveSeams::PRODUCTION
+                },
+            )
+            .expect("staged replacement");
+            assert!(!src.exists());
+            assert_eq!(std::fs::read(&dst).expect("move published"), b"replacement");
+            assert_eq!(
+                std::fs::read_dir(&target).expect("inventory").count(),
+                index + 1
+            );
+        }
+    }
 
     #[test]
     fn paste_reports_destination_full_and_preserves_the_source() {

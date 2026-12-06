@@ -717,7 +717,11 @@ impl App {
         // The shipping boot alone may expose the app.
         #[cfg(all(feature = "center", not(test)))]
         app.start_center();
-        (app, task)
+        let recovery = Task::perform(
+            crate::shell_work::run(services::recover_copy_stages),
+            |()| Msg::Noop,
+        );
+        (app, Task::batch([task, recovery]))
     }
 
     pub(crate) fn boot_with_arguments(
