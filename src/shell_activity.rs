@@ -167,7 +167,9 @@ impl Transfer {
     }
 
     pub(crate) fn performed(&mut self, outcome: &conflict::ItemOutcome) {
-        if outcome.changed_destination() {
+        if outcome.changed_destination()
+            && !matches!(outcome, conflict::ItemOutcome::Cancelled { .. })
+        {
             self.done = self.done.saturating_add(1).min(self.total);
             let progress = (self.total > 0).then_some(Progress {
                 done: self.done,

@@ -321,22 +321,28 @@ impl App {
         if self.native_drop.lease.is_some() && self.native_drop.activity.is_none() {
             self.native_drop.activity = Some((activity, count));
         }
-        if copy {
+        let cancel = copy.then(|| {
+            let cancel = CancelToken::new();
+            self.copy_cancellations.insert(activity.key, cancel.share());
+            let now = self.activity_now_ms();
+            crate::activity::offer_cancel(&mut self.shared.activity_center, activity, now);
             let _ = self.shared.activity_center.progress(
                 activity.key,
                 activity.generation,
                 ActivityProgress::Indeterminate,
             );
-        }
+            cancel
+        });
         self.shared.shell_activity.start(activity, kind, count);
-        Task::perform(plan_paste(sources, dest_dir.clone(), copy), move |plan| {
-            Msg::PastePlanned {
+        Task::perform(
+            plan_paste(sources, dest_dir.clone(), copy, cancel),
+            move |plan| Msg::PastePlanned {
                 activity,
                 dest_dir: dest_dir.clone(),
                 copy,
                 plan: Box::new(plan),
-            }
-        })
+            },
+        )
     }
 
     pub(crate) fn reduce_paste_planned(&mut self, message: Msg) -> Task<Msg> {
@@ -349,6 +355,13 @@ impl App {
         else {
             unreachable!("misrouted message in reduce_paste_planned");
         };
+        let cancel = self.copy_cancellations.get(&activity.key).cloned();
+        if cancel.as_ref().is_some_and(CancelToken::is_terminal) {
+            let detail = crate::i18n::tr("Paste cancelled");
+            self.finish_file_activity(activity, 0, TerminalOutcome::Cancelled, detail);
+            self.post_outcome(detail, TerminalOutcome::Cancelled);
+            return Task::none();
+        }
         if plan.is_empty() {
             self.finish_file_activity(
                 activity,
@@ -383,6 +396,7 @@ impl App {
                     *plan,
                     self.shared.shell_activity.transfer(activity),
                     |_| {},
+                    cancel,
                 ),
                 move |queue| Msg::PasteExecuted { activity, queue },
             );
@@ -402,9 +416,16 @@ impl App {
         Task::run(
             iced::stream::channel(2, async move |mut output| {
                 let (mut progress, mut snapshots) = iced::futures::channel::mpsc::channel(2);
-                let work = open_paste_queue(dest_dir, mode, *plan, transfer, move |fraction| {
-                    let _ = progress.try_send(fraction);
-                });
+                let work = open_paste_queue(
+                    dest_dir,
+                    mode,
+                    *plan,
+                    transfer,
+                    move |fraction| {
+                        let _ = progress.try_send(fraction);
+                    },
+                    cancel,
+                );
                 let publish = async {
                     while let Some(fraction) = snapshots.next().await {
                         if output
@@ -424,7 +445,11 @@ impl App {
     }
 
     pub(crate) fn reduce_paste_executed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::PasteExecuted { activity, queue } = message else {
+        let Msg::PasteExecuted {
+            activity,
+            mut queue,
+        } = message
+        else {
             unreachable!("misrouted message in reduce_paste_executed");
         };
         let mut refresh_published_folders = false;
@@ -443,6 +468,14 @@ impl App {
             }
             published
         });
+        if queue.is_open()
+            && self
+                .copy_cancellations
+                .get(&activity.key)
+                .is_some_and(CancelToken::is_terminal)
+        {
+            queue.cancel();
+        }
         self.publish_file_activity_items(activity, &queue);
         if queue.is_open() {
             self.set_file_activity_phase(activity, LivePhase::Waiting);
@@ -455,7 +488,9 @@ impl App {
             };
         }
         let summary = queue.summary();
-        let terminal = if queue
+        let terminal = if queue.cancelled {
+            TerminalOutcome::Cancelled
+        } else if queue
             .resolved
             .iter()
             .any(|item| matches!(item.outcome, conflict::ItemOutcome::Failed(_)))
@@ -531,12 +566,17 @@ impl App {
     }
 
     pub(crate) fn reduce_cancel_conflicts(&mut self, message: Msg) -> Task<Msg> {
-        if self.model.conflicts_busy {
-            return Task::none();
-        }
         let Msg::CancelConflicts = message else {
             unreachable!("misrouted message in reduce_cancel_conflicts");
         };
+        if let Some(activity) = self.conflict_activity
+            && let Some(cancel) = self.copy_cancellations.get(&activity.key)
+        {
+            cancel.cancel(CancelCause::Cancelled);
+        }
+        if self.model.conflicts_busy {
+            return Task::none();
+        }
         let restoring = self.model.pending_trash_restore.take().is_some();
         let summary = self.model.conflicts.as_mut().map(|q| {
             q.cancel();
@@ -585,16 +625,33 @@ impl App {
         self.set_file_activity_phase(activity, LivePhase::Running);
         // A `Merge` walks a tree, so the decision is applied off-thread.
         Task::perform(
-            resolve_conflict(queue, choice, self.shared.shell_activity.transfer(activity)),
+            resolve_conflict(
+                queue,
+                choice,
+                self.shared.shell_activity.transfer(activity),
+                self.copy_cancellations.get(&activity.key).cloned(),
+            ),
             move |queue| Msg::ConflictBatchFinished { activity, queue },
         )
     }
 
     pub(crate) fn reduce_conflict_batch_finished(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::ConflictBatchFinished { activity, queue } = message else {
+        let Msg::ConflictBatchFinished {
+            activity,
+            mut queue,
+        } = message
+        else {
             unreachable!("misrouted message in reduce_conflict_batch_finished");
         };
         self.model.conflicts_busy = false;
+        if queue.is_open()
+            && self
+                .copy_cancellations
+                .get(&activity.key)
+                .is_some_and(CancelToken::is_terminal)
+        {
+            queue.cancel();
+        }
         self.publish_file_activity_items(activity, &queue);
         if queue.is_open() {
             self.set_file_activity_phase(activity, LivePhase::Waiting);

@@ -659,6 +659,7 @@ pub(crate) fn plan_paste(
     sources: Vec<PathBuf>,
     dest_dir: PathBuf,
     copy: bool,
+    cancel: Option<CancelToken>,
 ) -> impl std::future::Future<Output = conflict::PastePlan> + Send + 'static {
     crate::shell_work::run(move || {
         let mode = if copy {
@@ -666,7 +667,7 @@ pub(crate) fn plan_paste(
         } else {
             conflict::ClipMode::Cut
         };
-        services::plan_paste(&sources, &dest_dir, mode)
+        services::plan_paste(&sources, &dest_dir, mode, cancel.as_ref())
     })
 }
 
@@ -674,12 +675,16 @@ fn transfer_scope() -> enzui_services::process_transport::BackgroundScope {
     enzui_services::process_transport::BackgroundScope::worker("files-copy")
 }
 
-fn transfer_entry_count(path: &Path) -> std::io::Result<u64> {
+fn transfer_entry_count(
+    path: &Path,
+    progress: &services::CopyProgress<'_>,
+) -> std::io::Result<u64> {
     let mut count = 1u64;
     for entry in std::fs::read_dir(path)? {
+        progress.check()?;
         let entry = entry?;
         let entries = if entry.file_type()?.is_dir() {
-            transfer_entry_count(&entry.path())?
+            transfer_entry_count(&entry.path(), progress)?
         } else {
             1
         };
@@ -693,11 +698,11 @@ fn perform_transfer(
     dst: &Path,
     choice: conflict::ConflictChoice,
     mode: conflict::ClipMode,
-    entry_copied: &mut dyn FnMut(),
+    progress: &mut services::CopyProgress<'_>,
 ) -> conflict::ItemOutcome {
     #[cfg(test)]
     transfer_priority::record(dst);
-    services::perform_conflict_choice_with_progress(src, dst, choice, mode, entry_copied)
+    services::perform_conflict_choice_with_progress(src, dst, choice, mode, progress)
 }
 
 // Builds the complete paste queue on Files' bounded shell worker pool.
@@ -711,10 +716,13 @@ pub(crate) fn open_paste_queue(
     mut plan: conflict::PastePlan,
     mut status: Option<shell_activity::Transfer>,
     mut report: impl FnMut(f32) + Send + 'static,
+    cancel: Option<CancelToken>,
 ) -> impl std::future::Future<Output = Box<conflict::ConflictQueue>> + Send + 'static {
     crate::shell_work::run(move || {
-        let queue =
+        let is_cancelled = || cancel.as_ref().is_some_and(CancelToken::is_terminal);
+        let mut queue =
             enzui_services::process_transport::run_on_lowered_thread(&transfer_scope(), || {
+                let cancelled = cancel.as_ref().map(|_| &is_cancelled as &dyn Fn() -> bool);
                 let folders = std::mem::take(&mut plan.copy_folders);
                 let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as f32;
                 let mut completed = 0.0;
@@ -726,26 +734,38 @@ pub(crate) fn open_paste_queue(
                     &mut |src, dst, choice, mode| {
                         let count = folders
                             .contains(dst)
-                            .then(|| transfer_entry_count(src).ok())
+                            .then(|| {
+                                transfer_entry_count(
+                                    src,
+                                    &services::CopyProgress::new(cancelled, &mut || {}),
+                                )
+                                .ok()
+                            })
                             .flatten();
                         let mut staged = 0u64;
-                        let outcome = perform_transfer(src, dst, choice, mode, &mut || {
-                            if let Some(count) = count {
-                                staged += 1;
-                                if last_report.is_none_or(|at| {
-                                    at.elapsed() >= std::time::Duration::from_millis(125)
-                                }) {
-                                    // Keep progress below completion until the staged folder is published.
-                                    let item = (staged as f32 / count as f32).min(0.99);
-                                    let progress = (completed + item) / total;
-                                    report(progress);
-                                    if let Some(status) = &status {
-                                        status.copy_progress(progress);
+                        let outcome = perform_transfer(
+                            src,
+                            dst,
+                            choice,
+                            mode,
+                            &mut services::CopyProgress::new(cancelled, &mut || {
+                                if let Some(count) = count {
+                                    staged += 1;
+                                    if last_report.is_none_or(|at| {
+                                        at.elapsed() >= std::time::Duration::from_millis(125)
+                                    }) {
+                                        // Keep progress below completion until the staged folder is published.
+                                        let item = (staged as f32 / count as f32).min(0.99);
+                                        let progress = (completed + item) / total;
+                                        report(progress);
+                                        if let Some(status) = &status {
+                                            status.copy_progress(progress);
+                                        }
+                                        last_report = Some(std::time::Instant::now());
                                     }
-                                    last_report = Some(std::time::Instant::now());
                                 }
-                            }
-                        });
+                            }),
+                        );
                         if outcome.changed_destination() {
                             completed += 1.0;
                         }
@@ -756,6 +776,9 @@ pub(crate) fn open_paste_queue(
                     },
                 )
             });
+        if queue.is_open() && is_cancelled() {
+            queue.cancel();
+        }
         if let Some(status) = &status {
             status.settle(&queue);
         }
@@ -767,14 +790,23 @@ pub(crate) fn resolve_conflict(
     mut queue: conflict::ConflictQueue,
     choice: conflict::ConflictChoice,
     mut status: Option<shell_activity::Transfer>,
+    cancel: Option<CancelToken>,
 ) -> impl std::future::Future<Output = Box<conflict::ConflictQueue>> + Send + 'static {
     crate::shell_work::run(move || {
         if let Some(status) = &mut status {
             status.resume_from(&queue);
         }
+        let is_cancelled = || cancel.as_ref().is_some_and(CancelToken::is_terminal);
         enzui_services::process_transport::run_on_lowered_thread(&transfer_scope(), || {
+            let cancelled = cancel.as_ref().map(|_| &is_cancelled as &dyn Fn() -> bool);
             queue.resolve(choice, &mut |src, dst, choice, mode| {
-                let outcome = perform_transfer(src, dst, choice, mode, &mut || {});
+                let outcome = perform_transfer(
+                    src,
+                    dst,
+                    choice,
+                    mode,
+                    &mut services::CopyProgress::new(cancelled, &mut || {}),
+                );
                 if let Some(status) = &mut status {
                     status.performed(&outcome);
                 }
@@ -782,6 +814,9 @@ pub(crate) fn resolve_conflict(
             });
             services::remove_emptied_merge_sources(&mut queue.merged_sources);
         });
+        if queue.is_open() && is_cancelled() {
+            queue.cancel();
+        }
         if let Some(status) = &status {
             status.settle(&queue);
         }

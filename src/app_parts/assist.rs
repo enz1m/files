@@ -194,6 +194,7 @@ impl App {
         outcome: TerminalOutcome,
         detail: impl Into<String>,
     ) {
+        self.copy_cancellations.remove(&token.key);
         self.native_drop.finish(
             token,
             completed_items,

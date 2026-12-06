@@ -190,6 +190,7 @@ impl Desktop {
             && key.provider == crate::activity::FILES
             && let Some((&owner, lane)) = self.windows.iter().find(|(_, lane)| {
                 lane.app.archive_work.owns(*key)
+                    || lane.app.copy_cancellations.contains_key(key)
                     || lane
                         .app
                         .extension_activity

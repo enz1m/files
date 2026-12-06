@@ -288,6 +288,19 @@ impl App {
         {
             return self.reduce_extensions(Msg::CancelExtensionAction);
         }
+        if control == ActivityControl::Cancel
+            && let Some(cancel) = self.copy_cancellations.get(&key)
+        {
+            cancel.cancel(CancelCause::Cancelled);
+            if self
+                .conflict_activity
+                .is_some_and(|activity| activity.key == key)
+                && !self.model.conflicts_busy
+            {
+                return self.reduce_cancel_conflicts(Msg::CancelConflicts);
+            }
+            return Task::none();
+        }
         // The archive worker removes its staging, and settlement finishes the row.
         if key.provider == crate::activity::FILES
             && control == ActivityControl::Cancel

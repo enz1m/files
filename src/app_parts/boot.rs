@@ -630,6 +630,7 @@ impl App {
             folder_measurements: folder_size::Measurements::default(),
             startup_directory_requested,
             conflict_activity: None,
+            copy_cancellations: Default::default(),
             archive_work: archive::ArchiveWork::new(),
             extension_cancel: None,
             extension_activity: None,

@@ -677,8 +677,8 @@ mod stage;
 #[cfg(test)]
 pub(crate) use publish::perform_conflict_choice;
 pub(crate) use publish::{
-    CopiedSources, perform_conflict_choice_with_progress, plan_paste, plan_trash_restore,
-    remove_emptied_merge_sources, remove_stage_residue_fallible, source_kept,
+    CopiedSources, CopyProgress, perform_conflict_choice_with_progress, plan_paste,
+    plan_trash_restore, remove_emptied_merge_sources, remove_stage_residue_fallible, source_kept,
 };
 #[cfg(test)]
 pub(crate) use stage::{MoveSeams, move_replacing_with};

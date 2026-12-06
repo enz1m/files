@@ -122,12 +122,13 @@ fn swap_dst_to_backup(dst: &Path, seams: &MoveSeams) -> Result<PathBuf, String> 
 //
 // Directories are synced recursively; a symlink's dirent is covered by the
 // parent fsync.
-pub(crate) fn fsync_staged(staged: &Path) -> Result<(), String> {
+pub(crate) fn fsync_staged(staged: &Path, progress: &CopyProgress<'_>) -> Result<(), String> {
+    progress.check().map_err(transfer_error)?;
     let md = staged.symlink_metadata().map_err(|e| e.to_string())?;
     let ft = md.file_type();
     if ft.is_symlink() {
     } else if ft.is_dir() {
-        fsync_tree(staged)?;
+        fsync_tree(staged, progress)?;
     } else {
         fsync_file(staged).map_err(transfer_error)?;
     }
@@ -139,9 +140,10 @@ pub(crate) fn fsync_staged(staged: &Path) -> Result<(), String> {
 
 // Fsyncs every regular file under `root`, then the directories bottom-up, without
 // following symlinks. Any enumeration error fails the whole call.
-fn fsync_tree(root: &Path) -> Result<(), String> {
+fn fsync_tree(root: &Path, progress: &CopyProgress<'_>) -> Result<(), String> {
     let rd = std::fs::read_dir(root).map_err(|e| e.to_string())?;
     for dent in rd {
+        progress.check().map_err(transfer_error)?;
         let dent = dent.map_err(|e| {
             crate::i18n::format(
                 "files-aborting-fsync-of-could-not-read-1737dd35",
@@ -158,7 +160,7 @@ fn fsync_tree(root: &Path) -> Result<(), String> {
             continue;
         }
         if ft.is_dir() {
-            fsync_tree(&path)?;
+            fsync_tree(&path, progress)?;
         } else {
             fsync_file(&path).map_err(transfer_error)?;
         }
@@ -333,6 +335,36 @@ pub(crate) fn remove_copied_stage_report(path: &Path) -> String {
     residue_cleanup_report(path, remove_copied_stage(path))
 }
 
+pub(crate) struct CopyProgress<'a> {
+    cancelled: Option<&'a dyn Fn() -> bool>,
+    entry_copied: &'a mut dyn FnMut(),
+    interrupted: std::cell::Cell<bool>,
+}
+
+impl<'a> CopyProgress<'a> {
+    pub(crate) fn new(
+        cancelled: Option<&'a dyn Fn() -> bool>,
+        entry_copied: &'a mut dyn FnMut(),
+    ) -> Self {
+        Self {
+            cancelled,
+            entry_copied,
+            interrupted: std::cell::Cell::new(false),
+        }
+    }
+
+    pub(crate) fn check(&self) -> io::Result<()> {
+        if self.cancelled.is_some_and(|cancelled| cancelled()) {
+            self.interrupted.set(true);
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                crate::i18n::tr("Paste cancelled"),
+            ));
+        }
+        Ok(())
+    }
+}
+
 // Copies the contents of `src` into `dst`, which the caller created with
 // `create_dir`, recording each source entry in `copied`.
 //
@@ -342,11 +374,12 @@ pub(crate) fn remove_copied_stage_report(path: &Path) -> String {
 pub(crate) fn copy_tree_into(
     src: &Path,
     dst: &Path,
-    entry_copied: &mut dyn FnMut(),
+    progress: &mut CopyProgress<'_>,
     copied: &mut CopiedSources,
 ) -> Result<(), String> {
     let rd = std::fs::read_dir(src).map_err(|e| e.to_string())?;
     for dent in rd {
+        progress.check().map_err(transfer_error)?;
         let dent = dent.map_err(|e| {
             crate::i18n::format(
                 "files-aborting-staging-of-could-not-read-fdc1d8c4",
@@ -366,11 +399,12 @@ pub(crate) fn copy_tree_into(
             copied.record(&child_src, &md);
         } else if ft.is_dir() {
             create_private_dir(&child_dst).map_err(transfer_error)?;
-            copy_tree_into(&child_src, &child_dst, entry_copied, copied)?;
+            copy_tree_into(&child_src, &child_dst, progress, copied)?;
             finish_copied_dir(&md, &child_dst).map_err(transfer_error)?;
             copied.record(&child_src, &md);
         } else if ft.is_file() {
-            let read = copy_file_preserving(&child_src, &child_dst).map_err(transfer_error)?;
+            let read =
+                copy_file_preserving(&child_src, &child_dst, progress).map_err(transfer_error)?;
             copied.record(&child_src, &read);
         } else {
             return Err(crate::i18n::format(
@@ -381,7 +415,7 @@ pub(crate) fn copy_tree_into(
                 ],
             ));
         }
-        entry_copied();
+        (progress.entry_copied)();
     }
     Ok(())
 }
@@ -408,7 +442,12 @@ fn copied_times(metadata: &std::fs::Metadata) -> std::fs::FileTimes {
 // access/modification times. The file is created with the source's mode, so
 // a private file is never readable by others mid-copy, and the data is
 // synced before returning. Returns the source metadata read before the copy.
-pub(crate) fn copy_file_preserving(src: &Path, dst: &Path) -> io::Result<std::fs::Metadata> {
+pub(crate) fn copy_file_preserving(
+    src: &Path,
+    dst: &Path,
+    progress: &CopyProgress<'_>,
+) -> io::Result<std::fs::Metadata> {
+    use std::io::Read;
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let mut src_file = std::fs::File::open(src)?;
     let metadata = src_file.metadata()?;
@@ -418,11 +457,36 @@ pub(crate) fn copy_file_preserving(src: &Path, dst: &Path) -> io::Result<std::fs
         .create_new(true)
         .mode(mode & 0o777)
         .open(dst)?;
-    std::io::copy(&mut src_file, &mut dst_file)?;
-    // The umask narrowed the creation mode; set the exact bits.
-    dst_file.set_permissions(std::fs::Permissions::from_mode(mode))?;
-    dst_file.set_times(copied_times(&metadata))?;
-    dst_file.sync_all()?;
+    let result = (|| {
+        if progress.cancelled.is_some() {
+            const CHUNK_BYTES: u64 = 1024 * 1024;
+            loop {
+                progress.check()?;
+                if io::copy(&mut src_file.by_ref().take(CHUNK_BYTES), &mut dst_file)? < CHUNK_BYTES
+                {
+                    break;
+                }
+            }
+            progress.check()?;
+        } else {
+            io::copy(&mut src_file, &mut dst_file)?;
+        }
+        // The umask narrowed the creation mode; set the exact bits.
+        dst_file.set_permissions(std::fs::Permissions::from_mode(mode))?;
+        dst_file.set_times(copied_times(&metadata))?;
+        dst_file.sync_all()?;
+        Ok::<(), io::Error>(())
+    })();
+    if let Err(err) = result {
+        if let Err(cleanup) = enzui_security::tempstage::remove_if_path_names_file(dst, &dst_file) {
+            return Err(io::Error::other(format!(
+                "{}{}",
+                transfer_error(err),
+                residue_cleanup_report(dst, Err(cleanup)),
+            )));
+        }
+        return Err(err);
+    }
     Ok(metadata)
 }
 
@@ -511,10 +575,14 @@ pub(crate) fn plan_paste(
     srcs: &[PathBuf],
     dest_dir: &Path,
     mode: crate::conflict::ClipMode,
+    cancel: Option<&CancelToken>,
 ) -> crate::conflict::PastePlan {
     let mut plan = crate::conflict::PastePlan::default();
     let mut reserved = std::collections::BTreeSet::new();
     for src in srcs {
+        if cancel.is_some_and(CancelToken::is_terminal) {
+            break;
+        }
         let Some(name) = src.file_name() else {
             continue;
         };
@@ -685,22 +753,23 @@ fn describe_for_conflict(path: &Path) -> String {
 // The old destination stays intact until the replacement is staged, fsynced and
 // published, so a failure never leaves a truncated final path. The source is
 // never removed, whatever the [`PublishOutcome`].
-pub(crate) fn copy_replacing(src: &Path, dst: &Path) -> Result<(), String> {
-    copy_replacing_with(src, dst, MoveSeams::PRODUCTION)
+#[cfg(test)]
+fn copy_replacing_with(src: &Path, dst: &Path, seams: MoveSeams) -> Result<(), String> {
+    copy_replacing_with_progress(src, dst, seams, &mut CopyProgress::new(None, &mut || {}))
 }
 
-// Copy preserves source bytes for every publication outcome, including retained-backup and durability failures.
-pub(crate) fn copy_replacing_with(src: &Path, dst: &Path, seams: MoveSeams) -> Result<(), String> {
-    copy_replacing_with_progress(src, dst, seams, &mut || {})
-}
-
+// A requested cancellation can discard the stage until publication begins.
 fn copy_replacing_with_progress(
     src: &Path,
     dst: &Path,
     seams: MoveSeams,
-    entry_copied: &mut dyn FnMut(),
+    progress: &mut CopyProgress<'_>,
 ) -> Result<(), String> {
-    let (staged, _) = stage_source_and_flush_with_progress(src, dst, &seams, entry_copied)?;
+    let (staged, _) = stage_source_and_flush_with_progress(src, dst, &seams, progress)?;
+    if let Err(err) = progress.check() {
+        let cleanup = remove_copied_stage_report(&staged);
+        return Err(format!("{err}{cleanup}"));
+    }
     match publish_with_backup(&staged, dst, &seams) {
         PublishOutcome::Published => Ok(()),
         PublishOutcome::PublishedBackupRetained {
@@ -769,26 +838,19 @@ fn copy_replacing_with_progress(
 // subfolders merge recursively. Every other collision is returned undecided:
 // merging authorises neither replacing a file nor swapping a file and a folder.
 // A `Cut` removes each source folder once empty. An entry read error aborts.
-pub(crate) fn merge_into(
-    src: &Path,
-    dst: &Path,
-    mode: crate::conflict::ClipMode,
-) -> Result<crate::conflict::MergeRemainder, String> {
-    let mut remainder = crate::conflict::MergeRemainder::default();
-    merge_children(src, dst, mode, &mut remainder)?;
-    Ok(remainder)
-}
-
 fn merge_children(
     src: &Path,
     dst: &Path,
     mode: crate::conflict::ClipMode,
     remainder: &mut crate::conflict::MergeRemainder,
+    progress: &mut CopyProgress<'_>,
+    published_children: &mut bool,
 ) -> Result<(), String> {
     use crate::conflict::{ClipMode, is_real_dir};
     let undecided_before = remainder.conflicts.len();
     let rd = std::fs::read_dir(src).map_err(|e| e.to_string())?;
     for dent in rd {
+        progress.check().map_err(transfer_error)?;
         let dent = dent.map_err(|e| {
             crate::i18n::format(
                 match mode {
@@ -805,7 +867,14 @@ fn merge_children(
         let child_src = dent.path();
         let child_dst = dst.join(dent.file_name());
         if is_real_dir(&child_src) && is_real_dir(&child_dst) {
-            merge_children(&child_src, &child_dst, mode, remainder)?;
+            merge_children(
+                &child_src,
+                &child_dst,
+                mode,
+                remainder,
+                progress,
+                published_children,
+            )?;
         } else if child_dst.symlink_metadata().is_ok() {
             remainder.conflicts.push(crate::conflict::Conflict {
                 kind: crate::conflict::classify(&child_src, &child_dst),
@@ -820,8 +889,16 @@ fn merge_children(
                 ClipMode::Cut => {
                     super::stage::move_replacing_with(&child_src, &child_dst, MoveSeams::PLACE)?;
                 }
-                ClipMode::Copy => copy_replacing_with(&child_src, &child_dst, MoveSeams::PLACE)?,
+                ClipMode::Copy => {
+                    copy_replacing_with_progress(
+                        &child_src,
+                        &child_dst,
+                        MoveSeams::PLACE,
+                        progress,
+                    )?;
+                }
             }
+            *published_children = true;
         }
     }
     if mode == ClipMode::Copy {
@@ -866,7 +943,13 @@ pub(crate) fn perform_conflict_choice(
     choice: crate::conflict::ConflictChoice,
     mode: crate::conflict::ClipMode,
 ) -> crate::conflict::ItemOutcome {
-    perform_conflict_choice_with_progress(src, dst, choice, mode, &mut || {})
+    perform_conflict_choice_with_progress(
+        src,
+        dst,
+        choice,
+        mode,
+        &mut CopyProgress::new(None, &mut || {}),
+    )
 }
 
 pub(crate) fn perform_conflict_choice_with_progress(
@@ -874,10 +957,16 @@ pub(crate) fn perform_conflict_choice_with_progress(
     dst: &Path,
     choice: crate::conflict::ConflictChoice,
     mode: crate::conflict::ClipMode,
-    entry_copied: &mut dyn FnMut(),
+    progress: &mut CopyProgress<'_>,
 ) -> crate::conflict::ItemOutcome {
     use crate::conflict::{ClipMode, ConflictChoice, ItemOutcome, is_real_dir};
-    match (mode, choice) {
+    if progress.check().is_err() {
+        return ItemOutcome::Cancelled {
+            published_children: false,
+        };
+    }
+    let mut published_children = false;
+    let outcome = match (mode, choice) {
         (_, ConflictChoice::Skip) => ItemOutcome::Skipped,
         (_, ConflictChoice::Merge) if !(is_real_dir(src) && is_real_dir(dst)) => {
             ItemOutcome::Failed(crate::i18n::format(
@@ -885,19 +974,31 @@ pub(crate) fn perform_conflict_choice_with_progress(
                 &[("arg0", dst.display().to_string())],
             ))
         }
-        (_, ConflictChoice::Merge) => match merge_into(src, dst, mode) {
-            Ok(remainder) if remainder.conflicts.is_empty() => ItemOutcome::Merged,
-            Ok(remainder) => ItemOutcome::MergedPartly(remainder),
-            Err(e) => ItemOutcome::Failed(e),
-        },
+        (_, ConflictChoice::Merge) => {
+            let mut remainder = crate::conflict::MergeRemainder::default();
+            match merge_children(
+                src,
+                dst,
+                mode,
+                &mut remainder,
+                progress,
+                &mut published_children,
+            ) {
+                Ok(()) if remainder.conflicts.is_empty() => ItemOutcome::Merged,
+                Ok(()) => ItemOutcome::MergedPartly(remainder),
+                Err(e) => ItemOutcome::Failed(e),
+            }
+        }
         (ClipMode::Cut, ConflictChoice::Replace) => match move_replacing(src, dst) {
             Ok(()) => ItemOutcome::Replaced,
             Err(e) => ItemOutcome::Failed(e),
         },
-        (ClipMode::Copy, ConflictChoice::Replace) => match copy_replacing(src, dst) {
-            Ok(()) => ItemOutcome::Replaced,
-            Err(e) => ItemOutcome::Failed(e),
-        },
+        (ClipMode::Copy, ConflictChoice::Replace) => {
+            match copy_replacing_with_progress(src, dst, MoveSeams::PRODUCTION, progress) {
+                Ok(()) => ItemOutcome::Replaced,
+                Err(e) => ItemOutcome::Failed(e),
+            }
+        }
         (ClipMode::Cut, ConflictChoice::Place) => {
             match super::stage::move_replacing_with(src, dst, MoveSeams::PLACE) {
                 Ok(()) => ItemOutcome::Moved,
@@ -905,11 +1006,16 @@ pub(crate) fn perform_conflict_choice_with_progress(
             }
         }
         (ClipMode::Copy, ConflictChoice::Place) => {
-            match copy_replacing_with_progress(src, dst, MoveSeams::PLACE, entry_copied) {
+            match copy_replacing_with_progress(src, dst, MoveSeams::PLACE, progress) {
                 Ok(()) => ItemOutcome::Copied,
                 Err(e) => ItemOutcome::Failed(e),
             }
         }
+    };
+    if matches!(outcome, ItemOutcome::Failed(_)) && progress.interrupted.get() {
+        ItemOutcome::Cancelled { published_children }
+    } else {
+        outcome
     }
 }
 
@@ -917,6 +1023,110 @@ pub(crate) fn perform_conflict_choice_with_progress(
 mod paste_failure_tests {
     use super::*;
     use crate::conflict::{ClipMode, ConflictQueue, ItemOutcome, PastePlan};
+
+    #[test]
+    fn cancelled_batch_preserves_published_file_and_discards_partial_file() {
+        let root = tempfile::tempdir().expect("fixture");
+        let target = root.path().join("target");
+        std::fs::create_dir(&target).expect("target");
+        let first = root.path().join("first");
+        let large = root.path().join("large");
+        let last = root.path().join("last");
+        std::fs::write(&first, b"complete").expect("first");
+        const LENGTH: u64 = 8 * 1024 * 1024;
+        std::fs::File::create(&large)
+            .unwrap()
+            .set_len(LENGTH)
+            .unwrap();
+        std::fs::write(&last, b"last").expect("last");
+        let plan = plan_paste(&[first, large.clone(), last], &target, ClipMode::Copy, None);
+
+        let observed = std::cell::Cell::new(0);
+        let cancelled = || {
+            if !target.join("first").is_file() {
+                return false;
+            }
+            for entry in std::fs::read_dir(&target).unwrap() {
+                let entry = entry.unwrap();
+                if entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".files-app-stage.")
+                    && entry
+                        .path()
+                        .join("entry")
+                        .metadata()
+                        .map_or(0, |md| md.len())
+                        > 0
+                {
+                    observed.set(
+                        entry
+                            .path()
+                            .join("entry")
+                            .metadata()
+                            .map_or(0, |md| md.len()),
+                    );
+                    return true;
+                }
+            }
+            observed.get() > 0
+        };
+        let queue = ConflictQueue::from_plan(
+            target.clone(),
+            ClipMode::Copy,
+            plan,
+            &mut |src, dst, choice, mode| {
+                perform_conflict_choice_with_progress(
+                    src,
+                    dst,
+                    choice,
+                    mode,
+                    &mut CopyProgress::new(Some(&cancelled), &mut || {}),
+                )
+            },
+        );
+        assert!((1..LENGTH).contains(&observed.get()));
+        assert!(queue.cancelled);
+        assert_eq!(queue.completed_items(), 1);
+        assert_eq!(std::fs::read_dir(&target).unwrap().count(), 1);
+        assert_eq!(std::fs::read(target.join("first")).unwrap(), b"complete");
+        assert_eq!(std::fs::metadata(large).unwrap().len(), LENGTH);
+    }
+
+    #[test]
+    fn cancelled_folder_stage_removes_read_only_subdirectories() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().expect("fixture");
+        let source = root.path().join("source");
+        let nested = source.join("nested");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(nested.join("child"), b"child").unwrap();
+        std::fs::set_permissions(&nested, std::fs::Permissions::from_mode(0o500)).unwrap();
+        let target = root.path().join("target");
+        let copied_entries = std::cell::Cell::new(0);
+        let outcome = perform_conflict_choice_with_progress(
+            &source,
+            &target,
+            crate::conflict::ConflictChoice::Place,
+            ClipMode::Copy,
+            &mut CopyProgress::new(Some(&|| copied_entries.get() >= 2), &mut || {
+                copied_entries.set(copied_entries.get() + 1)
+            }),
+        );
+        assert_eq!(
+            std::fs::metadata(&nested).unwrap().permissions().mode() & 0o777,
+            0o500
+        );
+        std::fs::set_permissions(&nested, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(
+            outcome,
+            ItemOutcome::Cancelled {
+                published_children: false
+            }
+        );
+        assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 1);
+        assert_eq!(std::fs::read(nested.join("child")).unwrap(), b"child");
+    }
 
     #[test]
     fn maximum_length_name_can_be_copied_and_moved_via_staging() {

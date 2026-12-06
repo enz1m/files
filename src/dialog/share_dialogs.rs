@@ -118,7 +118,9 @@ pub(crate) fn conflicts<'a>(
     }
 
     for action in &mut actions {
-        action.enabled &= !busy;
+        action.enabled &= !busy
+            || (queue.clip_mode == crate::conflict::ClipMode::Copy
+                && matches!(action.message, Msg::CancelConflicts));
     }
     present(
         theme,

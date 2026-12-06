@@ -449,6 +449,8 @@ struct App {
     startup_directory_requested: bool,
     // The file operation currently blocked in the conflict dialog.
     conflict_activity: Option<activity::FileActivity>,
+    copy_cancellations:
+        std::collections::BTreeMap<enzui_core::operation_activity::ActivityKey, CancelToken>,
     // The bounded owner for archive work and each operation's cancel handle.
     archive_work: archive::ArchiveWork,
     extension_cancel: Option<enzui_core::cancellation::CancelToken>,

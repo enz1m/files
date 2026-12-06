@@ -104,6 +104,7 @@ pub(crate) enum ItemOutcome {
     MergedPartly(MergeRemainder),
     // The operation was attempted and failed.
     Failed(String),
+    Cancelled { published_children: bool },
 }
 
 impl ItemOutcome {
@@ -115,6 +116,9 @@ impl ItemOutcome {
                 | ItemOutcome::MergedPartly(_)
                 | ItemOutcome::Moved
                 | ItemOutcome::Copied
+                | ItemOutcome::Cancelled {
+                    published_children: true
+                }
         )
     }
 }
@@ -230,12 +234,18 @@ impl ConflictQueue {
                 },
                 other => other,
             };
+            let cancelled = matches!(outcome, ItemOutcome::Cancelled { .. });
             moved.push(ResolvedItem {
                 src,
                 dst,
                 outcome,
                 nested: false,
             });
+            if cancelled {
+                queue.cancel();
+                queue.resolved = moved;
+                return queue;
+            }
         }
         for (src, dst, reason) in plan.refused {
             moved.push(ResolvedItem {
@@ -390,6 +400,10 @@ impl ConflictQueue {
             return ItemOutcome::Skipped;
         }
         match perform(&conflict.src, &conflict.dst, choice, self.clip_mode) {
+            cancelled @ ItemOutcome::Cancelled { .. } => {
+                self.cancel();
+                cancelled
+            }
             ItemOutcome::MergedPartly(remainder) => {
                 self.remaining.splice(0..0, remainder.conflicts);
                 self.merged_sources.extend(remainder.source_dirs);
@@ -403,7 +417,11 @@ impl ConflictQueue {
     pub(crate) fn completed_items(&self) -> usize {
         self.resolved
             .iter()
-            .filter(|item| !item.nested && item.outcome.changed_destination())
+            .filter(|item| {
+                !item.nested
+                    && item.outcome.changed_destination()
+                    && !matches!(item.outcome, ItemOutcome::Cancelled { .. })
+            })
             .count()
     }
 

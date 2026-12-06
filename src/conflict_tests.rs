@@ -75,7 +75,12 @@ impl Fixture {
     }
     fn paste(&self, app: &mut App, sources: &[PathBuf], copy: bool) {
         let mode = if copy { ClipMode::Copy } else { ClipMode::Cut };
-        let plan = block_on(crate::plan_paste(sources.to_vec(), self.dst.clone(), copy));
+        let plan = block_on(crate::plan_paste(
+            sources.to_vec(),
+            self.dst.clone(),
+            copy,
+            None,
+        ));
         let empty = plan.is_empty();
         // An empty plan short-circuits in `PastePlanned` and never spawns
         // `open_paste_queue`.
@@ -101,6 +106,7 @@ impl Fixture {
                 plan,
                 None,
                 |_| {},
+                None,
             ));
             let _ = app.update(Msg::PasteExecuted { activity, queue });
         }
@@ -112,7 +118,7 @@ impl Fixture {
             .clone()
             .expect("a conflict must be on screen");
         assert!(!app.model.conflicts_busy);
-        let q = block_on(crate::resolve_conflict(queue, choice, None));
+        let q = block_on(crate::resolve_conflict(queue, choice, None, None));
         let activity = app
             .conflict_activity
             .expect("an open conflict carries its activity identity");
@@ -456,7 +462,7 @@ fn two_same_name_items_in_one_cut_both_survive() {
     fs::write(b.join("report.txt"), b"from b").unwrap();
 
     let sources = vec![a.join("report.txt"), b.join("report.txt")];
-    let plan = services::plan_paste(&sources, &dest, ClipMode::Cut);
+    let plan = services::plan_paste(&sources, &dest, ClipMode::Cut, None);
     assert!(plan.conflicts.is_empty());
     let queue = perform_plan(plan, &dest, ClipMode::Cut);
     assert!(
@@ -484,7 +490,7 @@ fn a_name_that_appears_after_planning_is_not_overwritten() {
         let src = tmp.path().join("notes.txt");
         fs::write(&src, b"new").unwrap();
 
-        let plan = services::plan_paste(std::slice::from_ref(&src), &dest, mode);
+        let plan = services::plan_paste(std::slice::from_ref(&src), &dest, mode, None);
         assert_eq!(plan.clear.len(), 1);
         // Something else writes the name between planning and the transfer.
         fs::write(dest.join("notes.txt"), b"precious").unwrap();
@@ -617,7 +623,12 @@ fn pasting_a_folder_into_its_own_subfolder_is_refused() {
     fs::create_dir_all(folder.join("sub")).unwrap();
     fs::write(folder.join("file.txt"), b"x").unwrap();
     for mode in [ClipMode::Copy, ClipMode::Cut] {
-        let plan = services::plan_paste(std::slice::from_ref(&folder), &folder.join("sub"), mode);
+        let plan = services::plan_paste(
+            std::slice::from_ref(&folder),
+            &folder.join("sub"),
+            mode,
+            None,
+        );
         assert!(plan.clear.is_empty() && plan.conflicts.is_empty());
         let queue = perform_plan(plan, &folder.join("sub"), mode);
         assert!(matches!(
