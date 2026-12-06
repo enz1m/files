@@ -94,6 +94,53 @@ fn unusual_names_round_trip_through_the_listing() {
     }
 }
 
+#[test]
+fn maximum_length_trash_names_keep_distinct_twins_and_restore_the_original() {
+    let root = tempfile::tempdir().unwrap();
+    let home_data = root.path().join("data");
+    fs::create_dir(&home_data).unwrap();
+    let mut sources = Vec::new();
+    let mut payloads = Vec::new();
+    let name = format!("{}.jpeg", "é".repeat(125));
+    assert_eq!(name.len(), 255);
+    for folder in ["left", "right"] {
+        let parent = root.path().join(folder);
+        fs::create_dir(&parent).unwrap();
+        let source = parent.join(&name);
+        fs::write(&source, folder.as_bytes()).unwrap();
+        let payload = move_to_trash_with(&source, &home_data).unwrap();
+        assert!(!source.exists());
+        assert_eq!(fs::read(&payload).unwrap(), folder.as_bytes());
+        sources.push(source);
+        payloads.push(payload);
+    }
+    assert_ne!(payloads[0], payloads[1]);
+    let entries = list_trash(&home_data);
+    for (source, payload) in sources.iter().zip(payloads) {
+        let entry = entries
+            .iter()
+            .find(|entry| entry.trashed_path == payload)
+            .unwrap();
+        assert_eq!(&entry.original_path, source);
+        assert_eq!(entry.name, name);
+        let twin = format!(
+            "{}.trashinfo",
+            payload.file_name().unwrap().to_str().unwrap()
+        );
+        assert_eq!(entry.info_path.file_name().unwrap(), twin.as_str());
+        restore_without_replacing(entry).unwrap();
+        assert_eq!(
+            fs::read(source).unwrap(),
+            source
+                .parent()
+                .unwrap()
+                .file_name()
+                .unwrap()
+                .as_encoded_bytes()
+        );
+    }
+}
+
 use enzui_core::tempstage as core_tempstage;
 use enzui_security::durable as security_durable;
 

@@ -641,34 +641,58 @@ fn reserve_payload_and_info_names_descriptor_relative(
     info_root: &enzui_security::secure_dir::SecureRoot,
     base: &str,
 ) -> Result<(String, std::fs::File), String> {
-    for i in 0..=MAX_DISAMBIGUATION_RETRIES {
+    const INFO_SUFFIX: &str = ".trashinfo";
+    let mut base = base;
+    let mut i = 0;
+    while i <= MAX_DISAMBIGUATION_RETRIES {
         let candidate = if i == 0 {
             base.to_owned()
         } else {
             format!("{base}.{i}")
         };
-        let info_name = std::ffi::OsString::from(format!("{candidate}.trashinfo"));
-        // Preflight payload absence through the retained files-root fd.
-        match files_root.entry_identity(std::ffi::OsStr::new(&candidate)) {
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
-            Ok(_) => continue,
+        let info_name = format!("{candidate}{INFO_SUFFIX}");
+        let too_long = match files_root.entry_identity(std::ffi::OsStr::new(&candidate)) {
+            Ok(_) => false,
+            Err(err) if err.raw_os_error() == Some(libc::ENAMETOOLONG) => true,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                match info_root.create_entry_private(std::ffi::OsStr::new(&info_name)) {
+                    Ok(file) => return Ok((candidate, file)),
+                    Err(err) if err.kind() == io::ErrorKind::AlreadyExists => false,
+                    Err(err) if err.raw_os_error() == Some(libc::ENAMETOOLONG) => true,
+                    Err(err) => {
+                        return Err(crate::i18n::format(
+                            "files-trashinfo-reservation-failed-err-e3fad048",
+                            &[("err", err.to_string())],
+                        ));
+                    }
+                }
+            }
             Err(err) => {
                 return Err(crate::i18n::format(
                     "files-trash-files-precheck-failed-err-d5fb5d2b",
-                    &[("err", (err).to_string())],
+                    &[("err", err.to_string())],
                 ));
             }
+        };
+        if !too_long {
+            i += 1;
+            continue;
         }
-        match info_root.create_entry_private(&info_name) {
-            Ok(file) => return Ok((candidate, file)),
-            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(err) => {
-                return Err(crate::i18n::format(
-                    "files-trashinfo-reservation-failed-err-e3fad048",
-                    &[("err", (err).to_string())],
-                ));
-            }
-        }
+        // Keep the extension and preserve the original name in the Path field.
+        let Some((start, _)) = base
+            .char_indices()
+            .find(|(index, _)| *index >= INFO_SUFFIX.len())
+        else {
+            return Err(crate::i18n::format(
+                "files-trashinfo-reservation-failed-err-e3fad048",
+                &[(
+                    "err",
+                    io::Error::from_raw_os_error(libc::ENAMETOOLONG).to_string(),
+                )],
+            ));
+        };
+        base = &base[start..];
+        i = 0;
     }
     Err(crate::i18n::format(
         "files-trash-disambiguation-exhausted-after-max-disambiguation-d342a6cf",
