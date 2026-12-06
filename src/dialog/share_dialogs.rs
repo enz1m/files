@@ -678,6 +678,7 @@ struct AllActivityRow {
     key: enzui_core::operation_activity::ActivityKey,
     label: String,
     detail: Option<String>,
+    phase: enzui_core::operation_activity::ActivityPhase,
     announcement: String,
     fraction: Option<f32>,
     controls: Vec<enzui_core::operation_activity::ActivityControl>,
@@ -694,6 +695,7 @@ pub(crate) fn all_activity<'a>(
 ) -> Element<'a, Msg> {
     use enzui_core::operation_activity::ActivityControl;
     use enzui_core::semantics::{Role, Semantics};
+    use enzui_widgets::activity_surface::{outcome_icon, phase_tone};
     use enzui_widgets::gauge::Sampled;
     use enzui_widgets::progress_bar::enz_progress_bar_sampled;
     use enzui_widgets::semantics_container::SemanticsContainer;
@@ -709,8 +711,9 @@ pub(crate) fn all_activity<'a>(
             .iter()
             .map(|row| AllActivityRow {
                 key: row.key,
-                label: row.label.clone(),
+                label: enzui_widgets::activity_surface::row_title(row),
                 detail: row.detail.clone(),
+                phase: row.phase,
                 announcement: row.announcement(),
                 fraction: row.progress.fraction(),
                 controls: row.controls.clone(),
@@ -730,22 +733,41 @@ pub(crate) fn all_activity<'a>(
                 key,
                 label,
                 detail,
+                phase,
                 announcement,
                 fraction,
                 controls,
             } = row;
-            let mut lines = column![enz_text(label.clone()).size(TextSize::Body)]
-                .spacing(sp.xs())
-                .width(Length::Fill);
-            if let Some(detail) = detail {
-                lines = lines.push(
-                    enz_text(detail)
-                        .size(TextSize::Caption)
-                        .tone(TextTone::Muted),
-                );
-            }
-            let sample: Sampled<f32> = fraction.into();
-            lines = lines.push(enz_progress_bar_sampled(sample));
+            // A settled row reads as its outcome, as in the shared activity
+            // surface, so a cancelled copy does not look paused or failed.
+            let lines = if let Some((icon, tone)) = outcome_icon(phase) {
+                column![
+                    iced::widget::row![
+                        enzui_widgets::icon::enz_icon(icon)
+                            .size(theme.sizing.icon_sm)
+                            .tint_theme_tone(tone)
+                            .into_element(),
+                        enz_text(label.clone()).size(TextSize::Body)
+                    ]
+                    .mirrored(crate::i18n::rtl())
+                    .spacing(sp.sm())
+                    .align_y(iced::Alignment::Center)
+                ]
+                .width(Length::Fill)
+            } else {
+                let mut lines = column![enz_text(label.clone()).size(TextSize::Body)]
+                    .spacing(sp.xs())
+                    .width(Length::Fill);
+                if let Some(detail) = detail {
+                    lines = lines.push(
+                        enz_text(detail)
+                            .size(TextSize::Caption)
+                            .tone(TextTone::Muted),
+                    );
+                }
+                let sample: Sampled<f32> = fraction.into();
+                lines.push(enz_progress_bar_sampled(sample).tone(phase_tone(phase)))
+            };
             // The row's own controls, as quiet icon buttons beside it: the
             // sidebar status is only a summary, so this is where an operation
             // is paused, resumed, retried or cancelled.
@@ -756,7 +778,8 @@ pub(crate) fn all_activity<'a>(
                 let icon = match control {
                     ActivityControl::Pause => "pause",
                     ActivityControl::Resume => "play",
-                    ActivityControl::Cancel => "x",
+                    // Distinct from the dialog's own close button.
+                    ActivityControl::Cancel => "circle-x",
                     ActivityControl::Retry => "rotate-cw",
                     ActivityControl::Resolve => "circle-question-mark",
                     ActivityControl::OpenPanel => "arrow-up-right",
