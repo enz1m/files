@@ -95,6 +95,10 @@ fn trash_dispatch(
         return InverseResult::Conflict(conflict);
     }
     (hooks.after_precheck)(trashed_path);
+    let retained_root = trashed_path
+        .parent()
+        .and_then(Path::parent)
+        .and_then(|root| crate::trash::try_admit_existing_trash_root(root, false));
     let entry = crate::trash::TrashEntry {
         trashed_path: trashed_path.to_path_buf(),
         info_path: info_path.to_path_buf(),
@@ -104,15 +108,18 @@ fn trash_dispatch(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default(),
         deletion_date: String::new(),
-        retained_root: None,
+        retained_root,
         mime: String::new(),
     };
     use crate::trash::{PublishCustody, RestoreError};
     // The twin at `info_path` survives payload rollback. `Pending { custody: Source }`
     // put no bytes at `origin` and collapses into `Failed`; other custody may have,
     // so it becomes `TrashUndoSettlementUncertain` and the twin is kept.
-    match crate::trash::restore_payload_without_replacing(&entry) {
-        Ok(()) => {}
+    let restored = match crate::trash::restore_payload_with_outcome(
+        &entry,
+        Some((expected_payload.dev, expected_payload.ino)),
+    ) {
+        Ok(outcome) => outcome,
         Err(RestoreError::DestinationOccupied { at }) => {
             return InverseResult::Conflict(InverseConflict::DestinationOccupied { to: at });
         }
@@ -124,6 +131,13 @@ fn trash_dispatch(
                 parent: origin
                     .parent()
                     .map_or_else(|| origin.to_path_buf(), Path::to_path_buf),
+            });
+        }
+        Err(RestoreError::SourceIdentityChanged) => {
+            return InverseResult::Conflict(InverseConflict::IdentityChanged {
+                path: trashed_path.to_path_buf(),
+                expected: *expected_payload,
+                actual: InodeIdent::of(trashed_path).ok(),
             });
         }
         Err(RestoreError::Pending {
@@ -141,22 +155,44 @@ fn trash_dispatch(
             });
         }
         Err(other) => return InverseResult::Failed(other.to_string()),
-    }
+    };
     (hooks.after_inverse)(trashed_path, origin);
     let post_check = InodeIdent::of(origin);
-    match &post_check {
-        Ok(actual) if actual == expected_payload => {}
-        Ok(actual) => {
-            return rollback_after_mismatch(
-                trashed_path,
-                origin,
-                expected_payload,
-                Some(*actual),
-                hooks,
-            );
+    if restored.copied_across_devices {
+        match &post_check {
+            Ok(actual)
+                if (actual.dev, actual.ino) == restored.destination_identity
+                    && actual.kind == expected_payload.kind => {}
+            _ => {
+                return InverseResult::Conflict(InverseConflict::TrashUndoSettlementUncertain {
+                    payload_at: origin.to_path_buf(),
+                    twin_at: info_path.to_path_buf(),
+                    detail: "restored entry identity changed after cross-filesystem copy"
+                        .to_owned(),
+                });
+            }
         }
-        Err(_) => {
-            return rollback_after_mismatch(trashed_path, origin, expected_payload, None, hooks);
+    } else {
+        match &post_check {
+            Ok(actual) if actual == expected_payload => {}
+            Ok(actual) => {
+                return rollback_after_mismatch(
+                    trashed_path,
+                    origin,
+                    expected_payload,
+                    Some(*actual),
+                    hooks,
+                );
+            }
+            Err(_) => {
+                return rollback_after_mismatch(
+                    trashed_path,
+                    origin,
+                    expected_payload,
+                    None,
+                    hooks,
+                );
+            }
         }
     }
     // Identity-bound retire: a mismatched inode is refused untouched; a match
@@ -164,7 +200,14 @@ fn trash_dispatch(
     use crate::trash::RetireError;
     match (hooks.retire_impl)(info_path, expected_info_bytes) {
         Ok(()) | Err(RetireError::Vanished) => {}
-        Err(RetireError::Substituted { detail: _ }) => {
+        Err(RetireError::Substituted { detail }) => {
+            if restored.copied_across_devices {
+                return InverseResult::Conflict(InverseConflict::TrashUndoSettlementUncertain {
+                    payload_at: origin.to_path_buf(),
+                    twin_at: info_path.to_path_buf(),
+                    detail,
+                });
+            }
             return rollback_after_twin_substitution(
                 trashed_path,
                 origin,
@@ -174,6 +217,13 @@ fn trash_dispatch(
             );
         }
         Err(RetireError::RemovalFailed { detail }) => {
+            if restored.copied_across_devices {
+                return InverseResult::Conflict(InverseConflict::TrashUndoSettlementUncertain {
+                    payload_at: origin.to_path_buf(),
+                    twin_at: info_path.to_path_buf(),
+                    detail,
+                });
+            }
             return rollback_after_twin_retire_failure(
                 trashed_path,
                 origin,

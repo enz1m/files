@@ -931,7 +931,7 @@ pub(crate) use listing::{
 pub(crate) use listing::{list_trash, list_trash_roots};
 pub(crate) use restore::{PublishError, RestoreError, RetireError, restore_without_replacing};
 pub(crate) use restore::{
-    capture_admitted_metadata_twin, publish_metadata_twin, restore_payload_without_replacing,
+    capture_admitted_metadata_twin, publish_metadata_twin, restore_payload_with_outcome,
     retire_metadata_twin,
 };
 #[cfg(test)]
