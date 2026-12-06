@@ -340,7 +340,8 @@ impl App {
                 model::Screen::Trash,
                 PathBuf::from(services::TRASH_VIEW_ROOT),
             );
-            model.trash_entries = trash::list_trash(&home_data_dir);
+            let authority = trash::try_admit_existing_trash_root(&home_data_dir.join("Trash"), true);
+            model.trash_entries = trash::list_trash_with_mounts(&home_data_dir, authority).entries;
         } else if open == "network" {
             model.navigate_screen(
                 model::Screen::Network,

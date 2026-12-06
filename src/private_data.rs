@@ -128,20 +128,36 @@ impl TrashRootHandles {
         );
         Ok(Self { trash, files, info })
     }
+
+    // Open existing `<trash>/files` and `<trash>/info` without creating missing directories.
+    pub(crate) fn open_existing(trash: Arc<SecureRoot>) -> Result<Self, SecureDirRefusal> {
+        let files = Arc::new(
+            trash
+                .open_subroot(std::ffi::OsStr::new("files"))
+                .map_err(|_| SecureDirRefusal::CreateFailed)?,
+        );
+        let info = Arc::new(
+            trash
+                .open_subroot(std::ffi::OsStr::new("info"))
+                .map_err(|_| SecureDirRefusal::CreateFailed)?,
+        );
+        Ok(Self { trash, files, info })
+    }
 }
 
-// Per-entry / per-source Trash root authority: the process-wide home
-// Trash handles.
+// Per-entry / per-source Trash root authority: either home Trash or a
+// mount-local Trash root (`$topdir/.Trash/$uid` or `$topdir/.Trash-$uid`).
 #[derive(Clone, Debug)]
 pub(crate) enum TrashRootAuthority {
     Home(TrashRootHandles),
+    MountLocal(TrashRootHandles),
 }
 
 impl TrashRootAuthority {
     #[must_use]
     pub(crate) fn handles(&self) -> &TrashRootHandles {
         match self {
-            Self::Home(h) => h,
+            Self::Home(h) | Self::MountLocal(h) => h,
         }
     }
 

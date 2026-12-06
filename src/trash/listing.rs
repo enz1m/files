@@ -1,6 +1,9 @@
 // Trash listing: entries, trashinfo scan and admission, deletion.
 
-use super::{PermanentDeleteOutcome, permanent_delete_batch_descriptor_bound, permanently_delete};
+use super::{
+    PermanentDeleteOutcome, admit_shared_trash_uid, current_uid, existing_ancestor,
+    permanent_delete_batch_descriptor_bound, permanently_delete, shared_trash_dir_is_valid,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -164,8 +167,9 @@ pub(crate) enum TrashInfoScanError {
 // The length is taken from the descriptor before allocating; a body of another
 // length is `Altered`, and the pathname is reverified against the descriptor
 // after the read so a replacement cannot publish foreign bytes.
-pub(crate) fn scan_admitted_trashinfo(
+fn scan_admitted_trashinfo_with_topdir(
     info_path: &Path,
+    topdir: Option<&Path>,
 ) -> Result<TrashInfoFields, TrashInfoScanError> {
     use enzui_security::platform;
     use std::os::unix::fs::OpenOptionsExt;
@@ -175,19 +179,31 @@ pub(crate) fn scan_admitted_trashinfo(
         .custom_flags(libc::O_NOFOLLOW | platform::libc_o_nonblock())
         .open(info_path)
         .map_err(|_| TrashInfoScanError::Unavailable)?;
-    scan_open_trashinfo(&file, Some(info_path))
+    scan_open_trashinfo(&file, Some(info_path), topdir)
 }
 
 // Descriptor-relative variant: opens `info_name` under the retained info-root fd
 // with the same caps and checks, without pathname re-resolution.
-pub(crate) fn scan_admitted_trashinfo_at(
+fn scan_admitted_trashinfo_at_with_topdir(
     info_root: &enzui_security::secure_dir::SecureRoot,
     info_name: &std::ffi::OsStr,
+    topdir: Option<&Path>,
 ) -> Result<TrashInfoFields, TrashInfoScanError> {
     let file = info_root
         .open_entry_read(info_name)
         .map_err(|_| TrashInfoScanError::Unavailable)?;
-    scan_open_trashinfo(&file, None)
+    scan_open_trashinfo(&file, None, topdir)
+}
+
+fn is_safe_relative_trash_path(path: &Path) -> bool {
+    let mut has_component = false;
+    for component in path.components() {
+        match component {
+            std::path::Component::Normal(_) => has_component = true,
+            _ => return false,
+        }
+    }
+    has_component
 }
 
 // `verify_path` is `Some` for the pathname entry, which must catch a same-length
@@ -195,6 +211,7 @@ pub(crate) fn scan_admitted_trashinfo_at(
 fn scan_open_trashinfo(
     file: &std::fs::File,
     verify_path: Option<&Path>,
+    topdir: Option<&Path>,
 ) -> Result<TrashInfoFields, TrashInfoScanError> {
     use enzui_security::tempstage as sec_tempstage;
     use std::io::Read;
@@ -259,76 +276,149 @@ fn scan_open_trashinfo(
     drop(bytes);
     let path_str = path_value.ok_or(TrashInfoScanError::Malformed)?;
     let deletion_date = date_value.unwrap_or_default();
+    let decoded = percent_decode_path(&path_str);
+    let original_path = if decoded.is_absolute() {
+        decoded
+    } else if let Some(top) = topdir {
+        if !is_safe_relative_trash_path(&decoded) {
+            return Err(TrashInfoScanError::Malformed);
+        }
+        top.join(decoded)
+    } else {
+        decoded
+    };
     Ok(TrashInfoFields {
-        original_path: percent_decode_path(&path_str),
+        original_path,
         deletion_date,
     })
 }
 
-// Lists the home Trash under production caps.
-//
-// Entries carry no authority; the reducer uses
-// [`list_trash_admitted_with_authority`] instead.
+// Lists home Trash plus existing mount-local Trash directories on `mount_topdirs`.
 #[must_use]
-pub(crate) fn list_trash_admitted(home_data_dir: &Path) -> TrashListing {
-    list_trash_admitted_with_caps_and_root(
-        home_data_dir,
-        MAX_RETAINED_TRASH_ENTRIES,
-        MAX_CANDIDATES_SCANNED,
-        None,
-    )
-}
-
-// Lists the home Trash with every entry carrying `retained_root`.
-//
-// Later operations go through `SecureRoot` at the pinned inode, closing the
-// pathname substitution race after dispatch.
-#[must_use]
-pub(crate) fn list_trash_admitted_with_authority(
+pub(crate) fn list_trash_roots(
     home_data_dir: &Path,
-    authority: crate::private_data::TrashRootAuthority,
+    home_authority: Option<crate::private_data::TrashRootAuthority>,
+    mount_topdirs: &[PathBuf],
 ) -> TrashListing {
-    list_trash_admitted_with_caps_and_root(
+    list_trash_roots_with_caps(
         home_data_dir,
+        home_authority,
+        mount_topdirs,
         MAX_RETAINED_TRASH_ENTRIES,
         MAX_CANDIDATES_SCANNED,
-        Some(authority),
     )
 }
 
-// Caller-supplied caps let tests reach the ceilings without thousands of files.
-
-fn list_trash_admitted_with_caps_and_root(
+// Lists home Trash plus all mounted filesystems' mount-local Trash directories.
+#[must_use]
+pub(crate) fn list_trash_with_mounts(
     home_data_dir: &Path,
+    home_authority: Option<crate::private_data::TrashRootAuthority>,
+) -> TrashListing {
+    let mount_topdirs = discover_mount_trash_topdirs(home_data_dir);
+    list_trash_roots(home_data_dir, home_authority, &mount_topdirs)
+}
+
+fn list_trash_roots_with_caps(
+    home_data_dir: &Path,
+    home_authority: Option<crate::private_data::TrashRootAuthority>,
+    mount_topdirs: &[PathBuf],
     entry_cap: usize,
     candidate_cap: usize,
-    retained_root: Option<crate::private_data::TrashRootAuthority>,
 ) -> TrashListing {
     let trash = home_data_dir.join("Trash");
     let files = trash.join("files");
     let info = trash.join("info");
     let mut listing = TrashListing::default();
-    // With an authority, enumeration and info reads use the retained fds only.
-    if let Some(authority) = retained_root.as_ref() {
-        return list_trash_admitted_descriptor_relative(
+    let mut candidates_scanned: usize = 0;
+
+    if let Some(authority) = home_authority.as_ref() {
+        scan_admitted_trash_root_into(
             authority,
             &files,
             &info,
+            None,
             entry_cap,
             candidate_cap,
+            &mut candidates_scanned,
+            &mut listing,
+        );
+    } else {
+        scan_pathname_trash_root_into(
+            &files,
+            &info,
+            None,
+            entry_cap,
+            candidate_cap,
+            &mut candidates_scanned,
+            &mut listing,
         );
     }
-    let Ok(dir) = fs::read_dir(&files) else {
+
+    let uid = current_uid();
+    for topdir in mount_topdirs {
+        if listing.entry_cap_reached || listing.candidate_cap_reached {
+            break;
+        }
+        let mut admitted_roots = Vec::with_capacity(2);
+        if let Some(shared) = admit_shared_trash_uid(topdir, uid, None, false) {
+            admitted_roots.push(shared);
+        }
+        let user_trash = topdir.join(format!(".Trash-{uid}"));
+        if let Some(authority) = try_admit_existing_trash_root(&user_trash, false) {
+            admitted_roots.push((user_trash, authority));
+        }
+        for (trash_dir, authority) in admitted_roots {
+            if listing.entry_cap_reached || listing.candidate_cap_reached {
+                break;
+            }
+            let mount_files = trash_dir.join("files");
+            let mount_info = trash_dir.join("info");
+            scan_admitted_trash_root_into(
+                &authority,
+                &mount_files,
+                &mount_info,
+                Some(topdir),
+                entry_cap,
+                candidate_cap,
+                &mut candidates_scanned,
+                &mut listing,
+            );
+        }
+    }
+
+    for entry in &mut listing.entries {
+        entry.mime = crate::services::file_mime(&entry.trashed_path, &entry.name);
+    }
+    // Total order: date descending, then trashed path descending.
+    listing.entries.sort_by(|a, b| {
+        b.deletion_date
+            .cmp(&a.deletion_date)
+            .then_with(|| b.trashed_path.cmp(&a.trashed_path))
+    });
+    read_payloads(&mut listing);
+    listing
+}
+
+fn scan_pathname_trash_root_into(
+    files: &Path,
+    info: &Path,
+    topdir: Option<&Path>,
+    entry_cap: usize,
+    candidate_cap: usize,
+    candidates_scanned: &mut usize,
+    listing: &mut TrashListing,
+) {
+    let Ok(dir) = fs::read_dir(files) else {
         listing.unavailable = true;
-        return listing;
+        return;
     };
-    let mut candidates_scanned: usize = 0;
     for entry in dir {
-        if candidates_scanned >= candidate_cap {
+        if *candidates_scanned >= candidate_cap {
             listing.candidate_cap_reached = true;
             break;
         }
-        candidates_scanned = candidates_scanned.saturating_add(1);
+        *candidates_scanned = candidates_scanned.saturating_add(1);
         let Ok(dent) = entry else {
             listing.iterator_failed = true;
             continue;
@@ -345,7 +435,7 @@ fn list_trash_admitted_with_caps_and_root(
             continue;
         };
         let info_path = info.join(format!("{stem}.trashinfo"));
-        match scan_admitted_trashinfo(&info_path) {
+        match scan_admitted_trashinfo_with_topdir(&info_path, topdir) {
             Ok(fields) => {
                 let name = fields
                     .original_path
@@ -357,7 +447,7 @@ fn list_trash_admitted_with_caps_and_root(
                     original_path: fields.original_path,
                     name,
                     deletion_date: fields.deletion_date,
-                    retained_root: retained_root.clone(),
+                    retained_root: None,
                     mime: String::new(),
                 });
             }
@@ -369,49 +459,43 @@ fn list_trash_admitted_with_caps_and_root(
                     original_path: trashed_path,
                     name: stem,
                     deletion_date: String::new(),
-                    retained_root: retained_root.clone(),
+                    retained_root: None,
                     mime: String::new(),
                 });
             }
         }
     }
-    for entry in &mut listing.entries {
-        entry.mime = crate::services::file_mime(&entry.trashed_path, &entry.name);
-    }
-    // Total order: date descending, then trashed path descending.
-    listing.entries.sort_by(|a, b| {
-        b.deletion_date
-            .cmp(&a.deletion_date)
-            .then_with(|| b.trashed_path.cmp(&a.trashed_path))
-    });
-    read_payloads(&mut listing);
-    listing
 }
 
 // Enumerates via `getdents` on the retained `files/` fd and reads each info twin
 // through the retained `info/` fd, so a pathname substitution cannot redirect
 // either. The produced path strings are display-only; operations use the fds.
-fn list_trash_admitted_descriptor_relative(
+#[allow(
+    clippy::too_many_arguments,
+    reason = "shared caps and output accumulator across home and mount-local roots"
+)]
+fn scan_admitted_trash_root_into(
     authority: &crate::private_data::TrashRootAuthority,
     files_path_display: &Path,
     info_path_display: &Path,
+    topdir: Option<&Path>,
     entry_cap: usize,
     candidate_cap: usize,
-) -> TrashListing {
-    let mut listing = TrashListing::default();
+    candidates_scanned: &mut usize,
+    listing: &mut TrashListing,
+) {
     let files_root = authority.files_root();
     let info_root = authority.info_root();
     let Ok(names) = files_root.entry_names() else {
         listing.iterator_failed = true;
-        return listing;
+        return;
     };
-    let mut candidates_scanned: usize = 0;
     for stat in names {
-        if candidates_scanned >= candidate_cap {
+        if *candidates_scanned >= candidate_cap {
             listing.candidate_cap_reached = true;
             break;
         }
-        candidates_scanned = candidates_scanned.saturating_add(1);
+        *candidates_scanned = candidates_scanned.saturating_add(1);
         if listing.entries.len() >= entry_cap {
             listing.entry_cap_reached = true;
             break;
@@ -421,7 +505,7 @@ fn list_trash_admitted_descriptor_relative(
         let info_name = std::ffi::OsString::from(format!("{stem}.trashinfo"));
         let trashed_path = files_path_display.join(&stem_os);
         let info_path = info_path_display.join(&info_name);
-        match scan_admitted_trashinfo_at(&info_root, &info_name) {
+        match scan_admitted_trashinfo_at_with_topdir(&info_root, &info_name, topdir) {
             Ok(fields) => {
                 let name = fields
                     .original_path
@@ -451,16 +535,109 @@ fn list_trash_admitted_descriptor_relative(
             }
         }
     }
-    for entry in &mut listing.entries {
-        entry.mime = crate::services::file_mime(&entry.trashed_path, &entry.name);
+}
+
+fn is_non_trash_mount(mount: &str, fstype: &str) -> bool {
+    if matches!(
+        fstype,
+        "proc"
+            | "sysfs"
+            | "devtmpfs"
+            | "devpts"
+            | "securityfs"
+            | "efivarfs"
+            | "cgroup"
+            | "cgroup2"
+            | "pstore"
+            | "bpf"
+            | "autofs"
+            | "hugetlbfs"
+            | "tracefs"
+            | "debugfs"
+            | "configfs"
+            | "mqueue"
+            | "fusectl"
+            | "binfmt_misc"
+            | "nsfs"
+            | "rpc_pipefs"
+            | "fuse.portal"
+            | "fuse.gvfsd-fuse"
+            | "squashfs"
+            | "ramfs"
+            | "sockfs"
+            | "pipefs"
+            | "anon_inodefs"
+            | "selinuxfs"
+            | "cifs"
+            | "smb3"
+            | "nfs"
+            | "nfs4"
+            | "sshfs"
+            | "fuse.sshfs"
+            | "webdav"
+            | "davfs"
+            | "fuse.davfs2"
+    ) {
+        return true;
     }
-    listing.entries.sort_by(|a, b| {
-        b.deletion_date
-            .cmp(&a.deletion_date)
-            .then_with(|| b.trashed_path.cmp(&a.trashed_path))
-    });
-    read_payloads(&mut listing);
-    listing
+    mount == "/proc"
+        || mount.starts_with("/proc/")
+        || mount == "/sys"
+        || mount.starts_with("/sys/")
+        || mount == "/dev"
+        || mount.starts_with("/dev/")
+        || mount.starts_with("/run/credentials")
+        || mount.starts_with("/run/systemd")
+}
+
+// Discover mounted filesystems distinct from `home_data_dir`'s `st_dev` that
+// currently hold an existing mount-local Trash directory for this user.
+pub(crate) fn discover_mount_trash_topdirs(home_data_dir: &Path) -> Vec<PathBuf> {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(raw) = fs::read_to_string("/proc/mounts") else {
+        return Vec::new();
+    };
+    let uid = current_uid();
+    let uid_str = uid.to_string();
+    let user_trash_name = format!(".Trash-{uid}");
+    let mut seen_devs = std::collections::HashSet::new();
+    if let Some(home_dev) = existing_ancestor(home_data_dir)
+        .and_then(|home_ref| fs::metadata(&home_ref).ok())
+        .map(|meta| meta.dev())
+    {
+        seen_devs.insert(home_dev);
+    }
+
+    let mut topdirs = Vec::new();
+    for line in raw.lines() {
+        let mut cols = line.split_whitespace();
+        let Some(_source) = cols.next() else { continue };
+        let Some(raw_mount) = cols.next() else {
+            continue;
+        };
+        let Some(fstype) = cols.next() else { continue };
+        let mount = crate::services::decode_mount_field(raw_mount);
+        if is_non_trash_mount(&mount, fstype) {
+            continue;
+        }
+        let mount_path = PathBuf::from(&mount);
+        let Ok(meta) = fs::metadata(&mount_path) else {
+            continue;
+        };
+        let dev = meta.dev();
+        if !seen_devs.insert(dev) {
+            continue;
+        }
+        let has_user_trash = fs::symlink_metadata(mount_path.join(&user_trash_name))
+            .is_ok_and(|md| md.file_type().is_dir());
+        let has_shared_trash = shared_trash_dir_is_valid(&mount_path, Some(dev))
+            && fs::symlink_metadata(mount_path.join(".Trash").join(&uid_str))
+                .is_ok_and(|md| md.file_type().is_dir());
+        if has_user_trash || has_shared_trash {
+            topdirs.push(mount_path);
+        }
+    }
+    topdirs
 }
 
 // The admitted entries for delete-flow and test callers.
@@ -468,23 +645,49 @@ fn list_trash_admitted_descriptor_relative(
 // Tries descriptor-bound admission of `<home_data_dir>/Trash`; a hostile root
 // (wrong owner, group/world writable, symlinked leaf) falls back to the pathname
 // scan, which reports the admission error.
+#[cfg(test)]
 #[must_use]
 pub(crate) fn list_trash(home_data_dir: &Path) -> Vec<TrashEntry> {
-    if let Some(authority) = try_admit_home_trash(home_data_dir) {
-        return list_trash_admitted_with_authority(home_data_dir, authority).entries;
-    }
-    list_trash_admitted(home_data_dir).entries
+    let authority = try_admit_trash_root(&home_data_dir.join("Trash"), true).ok();
+    list_trash_roots(home_data_dir, authority, &[]).entries
 }
 
-// Best-effort; never mutates process state, and failure yields `None`.
-pub(super) fn try_admit_home_trash(
-    home_data_dir: &Path,
+pub(super) fn try_admit_trash_root(
+    trash_path: &Path,
+    is_home: bool,
+) -> Result<crate::private_data::TrashRootAuthority, enzui_security::secure_dir::SecureDirRefusal> {
+    let trash = enzui_security::secure_dir::SecureRoot::open(trash_path)?;
+    let handles = crate::private_data::TrashRootHandles::from_trash(std::sync::Arc::new(trash))?;
+    Ok(if is_home {
+        crate::private_data::TrashRootAuthority::Home(handles)
+    } else {
+        crate::private_data::TrashRootAuthority::MountLocal(handles)
+    })
+}
+
+// Admits an existing Trash directory without creating missing directories.
+pub(crate) fn try_admit_existing_trash_root(
+    trash_path: &Path,
+    is_home: bool,
 ) -> Option<crate::private_data::TrashRootAuthority> {
-    let trash_path = home_data_dir.join("Trash");
-    let trash = enzui_security::secure_dir::SecureRoot::open(&trash_path).ok()?;
+    for dir in [
+        trash_path.to_path_buf(),
+        trash_path.join("files"),
+        trash_path.join("info"),
+    ] {
+        let md = fs::symlink_metadata(&dir).ok()?;
+        if !md.file_type().is_dir() {
+            return None;
+        }
+    }
+    let trash = enzui_security::secure_dir::SecureRoot::open(trash_path).ok()?;
     let handles =
-        crate::private_data::TrashRootHandles::from_trash(std::sync::Arc::new(trash)).ok()?;
-    Some(crate::private_data::TrashRootAuthority::Home(handles))
+        crate::private_data::TrashRootHandles::open_existing(std::sync::Arc::new(trash)).ok()?;
+    Some(if is_home {
+        crate::private_data::TrashRootAuthority::Home(handles)
+    } else {
+        crate::private_data::TrashRootAuthority::MountLocal(handles)
+    })
 }
 
 // Permanently deletes captured Trash entries and their `.trashinfo` twins.

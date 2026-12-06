@@ -242,17 +242,14 @@ pub(crate) fn load_drives() -> impl std::future::Future<Output = Vec<model::Driv
     crate::shell_work::run(services::list_drives)
 }
 
-// Lists the home Trash off the render thread with a bounded, nofollow scan.
-// Each entry carries the descriptor-bound authority that later restore and
-// permanent delete check, rather than a re-derived path.
+// Lists home Trash and admitted mount-local Trash directories off the render
+// thread with a bounded, nofollow scan. Each entry carries the descriptor-bound
+// authority that later restore and permanent delete check.
 pub(crate) fn load_trash(
     home_data_dir: PathBuf,
     authority: Option<private_data::TrashRootAuthority>,
 ) -> impl std::future::Future<Output = crate::trash::TrashListing> + Send + 'static {
-    crate::shell_work::run(move || match authority {
-        Some(auth) => crate::trash::list_trash_admitted_with_authority(&home_data_dir, auth),
-        None => crate::trash::list_trash_admitted(&home_data_dir),
-    })
+    crate::shell_work::run(move || crate::trash::list_trash_with_mounts(&home_data_dir, authority))
 }
 
 pub(crate) fn plan_trash_restore(
