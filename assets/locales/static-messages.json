@@ -2452,6 +2452,10 @@
     "files-skip-b07229c6"
   ],
   [
+    "Skipped (non-UTF-8 filename)",
+    "files-rename-skipped-non-utf8"
+  ],
+  [
     "Software",
     "files-software-e3e8ab88"
   ],

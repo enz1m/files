@@ -696,6 +696,7 @@ files-label-79d3a1f108e8 = { "Wbudowane" }
 files-label-7b3ffc4c2065 = { "Numerowanie" }
 files-label-8851aaa7d08c = { "Scal" }
 files-label-88b6f7429ce7 = { "Bez zmian" }
+files-rename-skipped-non-utf8 = { "Pominięto (nazwa pliku nie jest zapisana w UTF-8)" }
 files-label-8c4eef5ab253 = { "W tym tygodniu" }
 files-label-9b9a8d05a7ec = { "Odczyt" }
 files-label-9befc92892dc = { "Sortuj według rozmiaru" }

@@ -664,6 +664,7 @@ files-label-79d3a1f108e8 = { "Bundled" }
 files-label-7b3ffc4c2065 = { "Numbering" }
 files-label-8851aaa7d08c = { "Merge" }
 files-label-88b6f7429ce7 = { "Unchanged" }
+files-rename-skipped-non-utf8 = { "Skipped (non-UTF-8 filename)" }
 files-label-8c4eef5ab253 = { "This week" }
 files-label-9b9a8d05a7ec = { "Read" }
 files-label-9befc92892dc = { "Sort by Size" }

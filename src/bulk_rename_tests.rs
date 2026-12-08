@@ -191,3 +191,46 @@ fn a_rename_permutation_survives_the_two_phase_pass() {
     );
     assert_eq!(fs::read(tmp.path().join("b")).unwrap(), b"A".to_vec());
 }
+
+#[test]
+fn bulk_rules_report_non_utf8_names_without_blocking_renamable_files() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let tmp = TmpDir::new("non-utf8");
+    let raw = tmp.path().join(OsStr::from_bytes(b"bad-\xff.bin"));
+    fs::write(&raw, b"raw name").expect("raw file");
+    let mut app = app_with_files(tmp.path(), &["bad-good.bin"]);
+    select(&mut app, &["bad-good.bin"]);
+    let _ = app.update(Msg::ToggleSelect(raw.clone()));
+    let _ = app.update(Msg::BeginBulkRename);
+    let _ = app.update(Msg::BulkRenameFindChanged("bad-".into()));
+    let _ = app.update(Msg::BulkRenameReplaceChanged("fixed-".into()));
+
+    for mode in bulk_rename::BULK_RENAME_MODES {
+        let _ = app.update(Msg::SetBulkRenameMode(mode));
+        let state = app.model.bulk_rename.as_ref().expect("dialog");
+        let plan = state.plan();
+        let skipped = plan
+            .rows
+            .iter()
+            .find(|row| row.original == raw)
+            .expect("raw file in preview");
+        assert_eq!(skipped.status, bulk_rename::RenameStatus::SkippedNonUtf8);
+        assert_eq!(
+            skipped.status.notice(),
+            Some(crate::i18n::tr("Skipped (non-UTF-8 filename)"))
+        );
+        assert!(state.can_apply());
+        assert_eq!(plan.rename_count(), 1);
+        assert!(plan.operations().iter().all(|(source, _)| *source != raw));
+    }
+    let _ = app.update(Msg::SetBulkRenameMode(
+        bulk_rename::BulkRenameMode::FindReplace,
+    ));
+    let state = app.model.bulk_rename.as_ref().expect("dialog");
+    let outcome = services::apply_bulk_rename(&state.plan().operations());
+    assert_eq!(outcome.renamed.len(), 1);
+    assert_eq!(fs::read(&raw).expect("raw file preserved"), b"raw name");
+    assert!(tmp.path().join("fixed-good.bin").is_file());
+}

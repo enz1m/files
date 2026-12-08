@@ -57,6 +57,7 @@ pub(crate) const MAX_PAD: u32 = 8;
 pub(crate) enum RenameStatus {
     // The rule produced the current name; skipped without blocking the batch.
     Unchanged,
+    SkippedNonUtf8,
     // Will be renamed.
     Ready,
     // The rule produced an empty name.
@@ -74,9 +75,6 @@ impl RenameStatus {
         matches!(self, RenameStatus::Ready)
     }
 
-    //
-    // [`RenameStatus::Unchanged`] does not block: renaming only the matching subset
-    // of a selection is normal.
     pub(crate) const fn blocks(self) -> bool {
         matches!(
             self,
@@ -91,6 +89,7 @@ impl RenameStatus {
     pub(crate) fn notice(self) -> Option<&'static str> {
         match self {
             RenameStatus::Unchanged => Some(crate::i18n::tr("Unchanged")),
+            RenameStatus::SkippedNonUtf8 => Some(crate::i18n::tr("Skipped (non-UTF-8 filename)")),
             RenameStatus::Ready => None,
             RenameStatus::Empty => Some(crate::i18n::tr("Name would be empty")),
             RenameStatus::Illegal => Some(crate::i18n::tr("Illegal character")),
@@ -234,7 +233,7 @@ impl BulkRename {
 
     // The single planner: the preview renders this and apply performs it.
     pub(crate) fn plan(&self) -> RenamePlan {
-        let proposed: Vec<String> = self
+        let proposed: Vec<Option<String>> = self
             .targets
             .iter()
             .enumerate()
@@ -246,35 +245,42 @@ impl BulkRename {
         // folders is no clash.
         let destination = |path: &Path, name: &str| path.with_file_name(name);
         let mut wanted: HashMap<PathBuf, usize> = HashMap::new();
-        for (i, name) in proposed.iter().enumerate() {
-            let current = file_name_of(&self.targets[i]);
-            if *name != current {
-                *wanted
-                    .entry(destination(&self.targets[i], name))
-                    .or_insert(0) += 1;
+        for (path, name) in self.targets.iter().zip(&proposed) {
+            if let Some(name) = name
+                && *name != file_name_of(path)
+            {
+                *wanted.entry(destination(path, name)).or_insert(0) += 1;
             }
         }
 
         let rows = self
             .targets
             .iter()
-            .zip(proposed.iter())
-            .map(|(path, new_name)| {
+            .zip(proposed)
+            .map(|(path, proposed)| {
                 let original_name = file_name_of(path);
-                let status = if *new_name == original_name {
+                let Some(new_name) = proposed else {
+                    return RenameRow {
+                        original: path.clone(),
+                        new_name: original_name.clone(),
+                        original_name,
+                        status: RenameStatus::SkippedNonUtf8,
+                    };
+                };
+                let status = if new_name == original_name {
                     RenameStatus::Unchanged
                 } else if new_name.is_empty() {
                     RenameStatus::Empty
                 } else if new_name.contains('/') || new_name.contains('\0') {
                     RenameStatus::Illegal
                 } else if wanted
-                    .get(&destination(path, new_name))
+                    .get(&destination(path, &new_name))
                     .copied()
                     .unwrap_or(0)
                     > 1
                 {
                     RenameStatus::CollidesInBatch
-                } else if self.occupied.contains(&destination(path, new_name)) {
+                } else if self.occupied.contains(&destination(path, &new_name)) {
                     RenameStatus::CollidesOnDisk
                 } else {
                     RenameStatus::Ready
@@ -282,7 +288,7 @@ impl BulkRename {
                 RenameRow {
                     original: path.clone(),
                     original_name,
-                    new_name: new_name.clone(),
+                    new_name,
                     status,
                 }
             })
@@ -322,27 +328,14 @@ impl BulkRename {
         }
     }
 
-    // Applies the active rule to target `i`, returning the proposed file name.
-    //
-    // A single target returns [`Self::direct`] trimmed, so an all-space name
-    // classifies as [`RenameStatus::Empty`].
-    fn propose(&self, i: usize, path: &Path) -> String {
+    fn propose(&self, i: usize, path: &Path) -> Option<String> {
         if self.is_single() {
-            return self.direct.trim().to_owned();
+            return Some(self.direct.trim().to_owned());
         }
-        if path.file_name().and_then(|name| name.to_str()).is_none() {
-            // A rule over a name that is not UTF-8 would write replacement
-            // characters in place of its bytes; such a file keeps its name.
-            return file_name_of(path);
-        }
-        match self.mode {
-            BulkRenameMode::FindReplace => {
-                let name = file_name_of(path);
-                if self.find.is_empty() {
-                    return name;
-                }
-                name.replace(&self.find, &self.replace)
-            }
+        let name = path.file_name()?.to_str()?;
+        Some(match self.mode {
+            BulkRenameMode::FindReplace if self.find.is_empty() => name.to_owned(),
+            BulkRenameMode::FindReplace => name.replace(&self.find, &self.replace),
             BulkRenameMode::Numbering => {
                 let stem = path
                     .file_stem()
@@ -358,7 +351,7 @@ impl BulkRename {
                 }
                 name
             }
-        }
+        })
     }
 }
 

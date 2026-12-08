@@ -9363,6 +9363,12 @@
     "pattern": "{ \"Sort by Modified\" }"
   },
   {
+    "source": "Skipped (non-UTF-8 filename)",
+    "kind": "text",
+    "id": "files-rename-skipped-non-utf8",
+    "pattern": "{ \"Skipped (non-UTF-8 filename)\" }"
+  },
+  {
     "source": "Unchanged",
     "kind": "text",
     "id": "files-label-88b6f7429ce7",
