@@ -664,6 +664,7 @@ files-label-79d3a1f108e8 = { "Beépített" }
 files-label-7b3ffc4c2065 = { "Számozás" }
 files-label-8851aaa7d08c = { "Egyesítés" }
 files-label-88b6f7429ce7 = { "Változatlan" }
+files-rename-skipped-non-utf8 = { "Kihagyva (a fájlnév nem UTF-8 kódolású)" }
 files-label-8c4eef5ab253 = { "Ezen a héten" }
 files-label-9b9a8d05a7ec = { "Olvasás" }
 files-label-9befc92892dc = { "Rendezés méret szerint" }

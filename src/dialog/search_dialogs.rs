@@ -118,8 +118,6 @@ pub(crate) fn search_filters_surface<'a>(
         .into()
 }
 
-// One preview row, `Original:` over `New:`, plus a notice for unchanged or
-// blocked rows.
 fn preview_row<'a>(theme: &EnzTheme, row: &crate::bulk_rename::RenameRow) -> Element<'a, Msg> {
     let sp = &theme.spacing;
     let mut col = column![
@@ -132,7 +130,6 @@ fn preview_row<'a>(theme: &EnzTheme, row: &crate::bulk_rename::RenameRow) -> Ele
     ]
     .spacing(sp.space0);
     if let Some(notice) = row.status.notice() {
-        // Blocked rows warn and unchanged rows are muted.
         let tone = if row.status.blocks() {
             BadgeTone::Warning
         } else {

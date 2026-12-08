@@ -664,6 +664,7 @@ files-label-79d3a1f108e8 = { "Meegeleverd" }
 files-label-7b3ffc4c2065 = { "Nummering" }
 files-label-8851aaa7d08c = { "Samenvoegen" }
 files-label-88b6f7429ce7 = { "Ongewijzigd" }
+files-rename-skipped-non-utf8 = { "Overgeslagen (bestandsnaam is niet in UTF-8)" }
 files-label-8c4eef5ab253 = { "Deze week" }
 files-label-9b9a8d05a7ec = { "Lezen" }
 files-label-9befc92892dc = { "Sorteren op grootte" }

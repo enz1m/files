@@ -664,6 +664,7 @@ files-label-79d3a1f108e8 = { "Incluse" }
 files-label-7b3ffc4c2065 = { "Numerazione" }
 files-label-8851aaa7d08c = { "Unisci" }
 files-label-88b6f7429ce7 = { "Invariato" }
+files-rename-skipped-non-utf8 = { "Ignorato (il nome del file non è in UTF-8)" }
 files-label-8c4eef5ab253 = { "Questa settimana" }
 files-label-9b9a8d05a7ec = { "Lettura" }
 files-label-9befc92892dc = { "Ordina per dimensione" }

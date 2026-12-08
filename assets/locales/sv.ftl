@@ -664,6 +664,7 @@ files-label-79d3a1f108e8 = { "Medföljande" }
 files-label-7b3ffc4c2065 = { "Numrering" }
 files-label-8851aaa7d08c = { "Slå samman" }
 files-label-88b6f7429ce7 = { "Oförändrad" }
+files-rename-skipped-non-utf8 = { "Hoppades över (filnamnet är inte UTF-8-kodat)" }
 files-label-8c4eef5ab253 = { "Den här veckan" }
 files-label-9b9a8d05a7ec = { "Läsa" }
 files-label-9befc92892dc = { "Sortera efter storlek" }
