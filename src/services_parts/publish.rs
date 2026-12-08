@@ -1,5 +1,7 @@
 // Publish with backup, copy, paste plans, and conflict choices.
 
+use std::collections::HashMap;
+
 use super::stage::{
     MoveSeams, PublishOutcome, STAGE_RESERVE_RETRIES, describe_special_type,
     stage_source_and_flush_with_progress,
@@ -183,7 +185,7 @@ pub(crate) fn fsync_dir(path: &Path) -> io::Result<()> {
 #[derive(Debug, Default)]
 pub(crate) struct CopiedSources(Vec<(PathBuf, EntryIdentity)>);
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, Eq, Hash, PartialEq)]
 struct EntryIdentity {
     dev: u64,
     ino: u64,
@@ -365,17 +367,22 @@ impl<'a> CopyProgress<'a> {
     }
 }
 
-// Copies the contents of `src` into `dst`, which the caller created with
-// `create_dir`, recording each source entry in `copied`.
-//
-// Owns every nested create, so a symlink race after `dst` exists still lands each
-// child under the caller's name. FIFOs, sockets, devices and entry read errors
-// abort before `stage_cross_fs_replace` replaces the destination.
+// Unsupported entries abort the private tree before it can be published.
 pub(crate) fn copy_tree_into(
     src: &Path,
     dst: &Path,
     progress: &mut CopyProgress<'_>,
     copied: &mut CopiedSources,
+) -> Result<(), String> {
+    copy_tree_entries(src, dst, progress, copied, &mut HashMap::new())
+}
+
+fn copy_tree_entries(
+    src: &Path,
+    dst: &Path,
+    progress: &mut CopyProgress<'_>,
+    copied: &mut CopiedSources,
+    links: &mut HashMap<EntryIdentity, PathBuf>,
 ) -> Result<(), String> {
     let rd = std::fs::read_dir(src).map_err(|e| e.to_string())?;
     for dent in rd {
@@ -399,12 +406,12 @@ pub(crate) fn copy_tree_into(
             copied.record(&child_src, &md);
         } else if ft.is_dir() {
             create_private_dir(&child_dst).map_err(transfer_error)?;
-            copy_tree_into(&child_src, &child_dst, progress, copied)?;
+            copy_tree_entries(&child_src, &child_dst, progress, copied, links)?;
             finish_copied_dir(&md, &child_dst).map_err(transfer_error)?;
             copied.record(&child_src, &md);
         } else if ft.is_file() {
-            let read =
-                copy_file_preserving(&child_src, &child_dst, progress).map_err(transfer_error)?;
+            let read = copy_file_with_links(&child_src, &child_dst, progress, Some(links))
+                .map_err(transfer_error)?;
             copied.record(&child_src, &read);
         } else {
             return Err(crate::i18n::format(
@@ -447,9 +454,43 @@ pub(crate) fn copy_file_preserving(
     dst: &Path,
     progress: &CopyProgress<'_>,
 ) -> io::Result<std::fs::Metadata> {
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-    let mut src_file = std::fs::File::open(src)?;
+    copy_file_with_links(src, dst, progress, None)
+}
+
+fn copy_file_with_links(
+    src: &Path,
+    dst: &Path,
+    progress: &CopyProgress<'_>,
+    links: Option<&mut HashMap<EntryIdentity, PathBuf>>,
+) -> io::Result<std::fs::Metadata> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+
+    let mut src_file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(src)?;
     let metadata = src_file.metadata()?;
+    if !metadata.is_file() {
+        return Err(io::Error::from(io::ErrorKind::InvalidInput));
+    }
+    let links = links.filter(|_| metadata.nlink() > 1);
+    let identity = links.as_ref().map(|_| EntryIdentity::of(&metadata));
+    if let Some(previous) = links
+        .as_ref()
+        .zip(identity.as_ref())
+        .and_then(|(links, identity)| links.get(identity))
+    {
+        // Only a staged destination may supply the inode of a copied link.
+        match std::fs::hard_link(previous, dst) {
+            Ok(()) => return Ok(metadata),
+            Err(error)
+                if matches!(
+                    error.raw_os_error(),
+                    Some(libc::EOPNOTSUPP | libc::EPERM | libc::EMLINK)
+                ) => {}
+            Err(error) => return Err(error),
+        }
+    }
     let mode = copied_mode(&metadata);
     let mut dst_file = std::fs::OpenOptions::new()
         .write(true)
@@ -473,6 +514,9 @@ pub(crate) fn copy_file_preserving(
             )));
         }
         return Err(err);
+    }
+    if let Some((links, identity)) = links.zip(identity) {
+        links.insert(identity, dst.to_path_buf());
     }
     Ok(metadata)
 }
@@ -1135,6 +1179,51 @@ mod paste_failure_tests {
         assert_eq!(
             std::fs::read(&target).expect("copy"),
             std::fs::read(&source).expect("source")
+        );
+    }
+
+    #[test]
+    fn copying_a_tree_preserves_hard_links_without_linking_back_to_the_source() {
+        use std::os::unix::fs::MetadataExt;
+
+        let root = tempfile::tempdir().expect("fixture");
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        std::fs::create_dir_all(source.join("nested")).expect("nested folder");
+        std::fs::write(source.join("original"), b"shared").expect("original");
+        std::fs::hard_link(source.join("original"), source.join("nested/link")).expect("link");
+        std::fs::hard_link(source.join("original"), root.path().join("external"))
+            .expect("external link");
+        std::fs::write(source.join("independent"), b"shared").expect("independent");
+
+        assert_eq!(
+            perform_conflict_choice(
+                &source,
+                &target,
+                crate::conflict::ConflictChoice::Place,
+                ClipMode::Copy
+            ),
+            ItemOutcome::Copied
+        );
+        let original = source.join("original").metadata().expect("source");
+        let copy = target.join("original").metadata().expect("copy");
+        let link = target.join("nested/link").metadata().expect("copied link");
+        let independent = target
+            .join("independent")
+            .metadata()
+            .expect("copied independent file");
+        assert_eq!(copy.nlink(), 2);
+        assert_eq!(copy.ino(), link.ino());
+        assert_ne!(copy.ino(), original.ino());
+        assert_ne!(copy.ino(), independent.ino());
+        std::fs::write(target.join("nested/link"), b"edited").expect("edit link");
+        assert_eq!(
+            std::fs::read(target.join("original")).expect("copy"),
+            b"edited"
+        );
+        assert_eq!(
+            std::fs::read(source.join("original")).expect("source"),
+            b"shared"
         );
     }
 
