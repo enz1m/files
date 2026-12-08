@@ -447,7 +447,6 @@ pub(crate) fn copy_file_preserving(
     dst: &Path,
     progress: &CopyProgress<'_>,
 ) -> io::Result<std::fs::Metadata> {
-    use std::io::Read;
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let mut src_file = std::fs::File::open(src)?;
     let metadata = src_file.metadata()?;
@@ -458,19 +457,7 @@ pub(crate) fn copy_file_preserving(
         .mode(mode & 0o777)
         .open(dst)?;
     let result = (|| {
-        if progress.cancelled.is_some() {
-            const CHUNK_BYTES: u64 = 1024 * 1024;
-            loop {
-                progress.check()?;
-                if io::copy(&mut src_file.by_ref().take(CHUNK_BYTES), &mut dst_file)? < CHUNK_BYTES
-                {
-                    break;
-                }
-            }
-            progress.check()?;
-        } else {
-            io::copy(&mut src_file, &mut dst_file)?;
-        }
+        copy_file_data(&mut src_file, &mut dst_file, metadata.len(), progress)?;
         // The umask narrowed the creation mode; set the exact bits.
         dst_file.set_permissions(std::fs::Permissions::from_mode(mode))?;
         dst_file.set_times(copied_times(&metadata))?;
@@ -488,6 +475,93 @@ pub(crate) fn copy_file_preserving(
         return Err(err);
     }
     Ok(metadata)
+}
+
+fn copy_file_data(
+    src: &mut std::fs::File,
+    dst: &mut std::fs::File,
+    len: u64,
+    progress: &CopyProgress<'_>,
+) -> io::Result<()> {
+    use rustix::fs::{SeekFrom, seek};
+    use rustix::io::Errno;
+
+    progress.check()?;
+    if len != 0 {
+        match data_extent(src, 0, len) {
+            Ok(Some((0, end))) if end == len => {
+                seek(&*src, SeekFrom::Start(0))?;
+            }
+            Err(Errno::INVAL | Errno::OPNOTSUPP | Errno::NOSYS) => {
+                seek(&*src, SeekFrom::Start(0))?;
+            }
+            Err(Errno::SPIPE) => {}
+            first => {
+                let mut extent = first?;
+                while let Some((start, end)) = extent {
+                    seek(&*src, SeekFrom::Start(start))?;
+                    seek(&*dst, SeekFrom::Start(start))?;
+                    if copy_bytes(src, dst, end - start, progress)? != end - start {
+                        return Err(io::Error::from(io::ErrorKind::UnexpectedEof));
+                    }
+                    progress.check()?;
+                    extent = data_extent(src, end, len)?;
+                }
+                dst.set_len(len)?;
+                return progress.check();
+            }
+        }
+    }
+    if progress.cancelled.is_some() {
+        copy_bytes(src, dst, u64::MAX, progress)?;
+    } else {
+        io::copy(src, dst)?;
+    }
+    progress.check()
+}
+
+fn data_extent(
+    src: &std::fs::File,
+    offset: u64,
+    len: u64,
+) -> rustix::io::Result<Option<(u64, u64)>> {
+    use rustix::fs::{SeekFrom, seek};
+    use rustix::io::Errno;
+
+    if offset >= len {
+        return Ok(None);
+    }
+    let start = match seek(src, SeekFrom::Data(offset)) {
+        Ok(start) if start < len => start,
+        Ok(_) | Err(Errno::NXIO) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let end = seek(src, SeekFrom::Hole(start))?.min(len);
+    if start < offset || end <= start {
+        return Err(Errno::IO);
+    }
+    Ok(Some((start, end)))
+}
+
+fn copy_bytes(
+    src: &mut std::fs::File,
+    dst: &mut std::fs::File,
+    limit: u64,
+    progress: &CopyProgress<'_>,
+) -> io::Result<u64> {
+    use std::io::Read;
+
+    let mut remaining = limit;
+    while remaining != 0 {
+        progress.check()?;
+        let chunk = remaining.min(1024 * 1024);
+        let copied = io::copy(&mut src.by_ref().take(chunk), dst)?;
+        remaining -= copied;
+        if copied < chunk {
+            break;
+        }
+    }
+    Ok(limit - remaining)
 }
 
 // A folder being filled by a copy: private to its owner until
@@ -1025,6 +1099,46 @@ mod paste_failure_tests {
     use crate::conflict::{ClipMode, ConflictQueue, ItemOutcome, PastePlan};
 
     #[test]
+    fn copying_a_sparse_file_preserves_holes_and_contents() {
+        use std::os::unix::fs::{FileExt, MetadataExt};
+
+        let root = tempfile::tempdir().expect("fixture");
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        let input = std::fs::File::create(&source).expect("source");
+        const LENGTH: u64 = 32 * 1024 * 1024;
+        input.set_len(LENGTH).expect("size");
+        input.write_all_at(b"first", 4096).expect("first extent");
+        input
+            .write_all_at(b"second", LENGTH / 2)
+            .expect("second extent");
+        input.sync_all().expect("sync source");
+
+        assert_eq!(
+            perform_conflict_choice(
+                &source,
+                &target,
+                crate::conflict::ConflictChoice::Place,
+                ClipMode::Copy
+            ),
+            ItemOutcome::Copied
+        );
+        let before = input.metadata().expect("source metadata");
+        let after = target.metadata().expect("copy metadata");
+        assert_eq!(after.len(), LENGTH);
+        assert!(
+            after.blocks() <= before.blocks() + 16,
+            "source blocks {}, copy blocks {}",
+            before.blocks(),
+            after.blocks()
+        );
+        assert_eq!(
+            std::fs::read(&target).expect("copy"),
+            std::fs::read(&source).expect("source")
+        );
+    }
+
+    #[test]
     fn cancelled_batch_preserves_published_file_and_discards_partial_file() {
         let root = tempfile::tempdir().expect("fixture");
         let target = root.path().join("target");
@@ -1034,10 +1148,7 @@ mod paste_failure_tests {
         let last = root.path().join("last");
         std::fs::write(&first, b"complete").expect("first");
         const LENGTH: u64 = 8 * 1024 * 1024;
-        std::fs::File::create(&large)
-            .unwrap()
-            .set_len(LENGTH)
-            .unwrap();
+        std::fs::write(&large, vec![1; LENGTH as usize]).unwrap();
         std::fs::write(&last, b"last").expect("last");
         let plan = plan_paste(&[first, large.clone(), last], &target, ClipMode::Copy, None);
 
