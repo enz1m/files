@@ -39,9 +39,7 @@ pub(crate) fn menu_model(
     for row in RowKind::ALL {
         let include = match row {
             RowKind::MountImage => !is_dir && crate::storage::is_disk_image(path),
-            RowKind::RevealParent => {
-                model.search_active && model.search_scope == crate::model::SearchScope::Everywhere
-            }
+            RowKind::RevealParent => crate::model::ProjectionPolicy::from_model(model).recursive(),
             RowKind::OpenPreview => row.enabled(model, path, is_dir),
             // A directory is browsed in place, so the chooser has nothing to offer.
             RowKind::OpenWith => !is_dir,

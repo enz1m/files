@@ -264,7 +264,7 @@ pub(crate) fn grid_info_lines(model: &Model) -> usize {
 }
 
 fn searching_everywhere(model: &Model) -> bool {
-    model.search_active && model.search_scope == crate::model::SearchScope::Everywhere
+    crate::model::ProjectionPolicy::from_model(model).recursive()
 }
 
 // The metadata band's height excluding the gap above, from the framework's

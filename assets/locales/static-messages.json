@@ -1648,6 +1648,10 @@
     "files-no-file-chooser-on-this-system-ec4e5806"
   ],
   [
+    "No items match the filters",
+    "files-no-items-match-the-filters"
+  ],
+  [
     "No media inserted",
     "files-no-media-inserted-8e2444ac"
   ],
@@ -1790,10 +1794,6 @@
   [
     "Only the name Files shows changes, not the server.",
     "files-only-the-name-files-shows-changes-not-baa10ecd"
-  ],
-  [
-    "Only this folder was searched.",
-    "files-only-this-folder-was-searched"
   ],
   [
     "Open",
@@ -3046,10 +3046,6 @@
   [
     "Try Again",
     "files-try-again-df0fe9e0"
-  ],
-  [
-    "Try a different search.",
-    "files-try-a-different-search-456051c2"
   ],
   [
     "Two files want this name",

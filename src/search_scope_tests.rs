@@ -282,15 +282,19 @@ fn an_empty_search_says_where_it_looked_and_how_to_widen_it() {
                 title,
                 description,
                 actions,
-            } => (crate::i18n::unisolated(&title), description, actions),
+            } => (
+                crate::i18n::unisolated(&title),
+                crate::i18n::unisolated(&description),
+                actions,
+            ),
             SearchEmpty::Searching => panic!("the walk finished"),
         })
     };
     assert_eq!(
         page(&app),
         (
-            "No matches in Home or its subfolders".to_owned(),
-            crate::view::NO_MATCHES_DESCRIPTION,
+            "No results for “nothing”".to_owned(),
+            "Searched Home and its subfolders.".to_owned(),
             vec![WidenSearch::ShowHidden]
         )
     );
@@ -307,9 +311,71 @@ fn an_empty_search_says_where_it_looked_and_how_to_widen_it() {
     assert_eq!(
         page(&app),
         (
-            "No matches in Home".to_owned(),
-            crate::view::FOLDER_ONLY_DESCRIPTION,
+            "No results for “nothing”".to_owned(),
+            "Only Home was searched.".to_owned(),
             vec![WidenSearch::SearchSubfolders]
         )
     );
+}
+
+#[test]
+fn opening_search_keeps_listing_the_folder_until_a_query_is_typed() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["notes.txt", "photo.png"] {
+        std::fs::write(dir.path().join(name), []).unwrap();
+    }
+    std::fs::create_dir(dir.path().join("Documents")).unwrap();
+    let (mut app, _) = crate::App::new_with_start_directory(
+        crate::PersistenceRoots::disarmed(),
+        false,
+        Some(dir.path().to_path_buf()),
+    );
+    app.model
+        .set_entries(crate::services::read_directory(dir.path()).unwrap());
+    let listed = |app: &crate::App| {
+        let mut names: Vec<_> = app
+            .model
+            .projected_entries()
+            .into_iter()
+            .map(|entry| entry.name.clone())
+            .collect();
+        names.sort();
+        names
+    };
+    let folder = listed(&app);
+    assert_eq!(folder.len(), 3);
+
+    let _ = app.update(Msg::ToggleSearch);
+    assert_eq!(app.model.search_scope, SearchScope::Everywhere);
+    assert_eq!(listed(&app), folder);
+
+    let _ = app.update(Msg::SetFilterType(SearchFilterType::Image));
+    assert_eq!(listed(&app), ["photo.png"]);
+    let _ = app.update(Msg::SetFilterType(SearchFilterType::Audio));
+    assert!(listed(&app).is_empty());
+    let page = english(|| search_empty(&app.model));
+    let SearchEmpty::NoMatches { title, actions, .. } = page else {
+        panic!("a filtered listing is not a walk");
+    };
+    assert_eq!(
+        crate::i18n::unisolated(&title),
+        "No items match the filters"
+    );
+    assert_eq!(actions, [WidenSearch::ClearFilters]);
+    let _ = app.update(Msg::ClearSearchFilters);
+    assert_eq!(listed(&app), folder);
+
+    // Clearing a query returns to the folder rather than its stale hits.
+    let _ = app.update(Msg::SearchChanged("zzz".into()));
+    let generation = app.model.search_generation;
+    let _ = app.update(Msg::SearchResultsReady {
+        generation,
+        root: dir.path().to_path_buf(),
+        query: "zzz".into(),
+        hits: Vec::new(),
+        finished: true,
+    });
+    assert!(listed(&app).is_empty());
+    let _ = app.update(Msg::SearchChanged(String::new()));
+    assert_eq!(listed(&app), folder);
 }

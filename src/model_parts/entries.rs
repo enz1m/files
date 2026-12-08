@@ -74,8 +74,12 @@ impl ProjectionPolicy {
         }
     }
 
+    // An empty query keeps the folder listing until there is something to
+    // look for.
     pub(crate) fn recursive(&self) -> bool {
-        self.search_active && self.search_scope == SearchScope::Everywhere
+        self.search_active
+            && self.search_scope == SearchScope::Everywhere
+            && !self.search_query.is_empty()
     }
 }
 

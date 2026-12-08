@@ -22,8 +22,6 @@ pub(crate) const EMPTY_FOLDER_TITLE: &str = "This folder is empty";
 
 pub(crate) const EMPTY_FOLDER_DESCRIPTION: &str = "Drop files or create a new one to get started.";
 
-pub(crate) const NO_MATCHES_DESCRIPTION: &str = "Try a different search.";
-pub(crate) const FOLDER_ONLY_DESCRIPTION: &str = "Only this folder was searched.";
 pub(crate) const SEARCHING_TITLE: &str = "Searching\u{2026}";
 
 // A command the no-matches page offers to widen the search.
@@ -57,16 +55,28 @@ pub(crate) enum SearchEmpty {
     Searching,
     NoMatches {
         title: String,
-        description: &'static str,
+        description: String,
         // At most two, primary first.
         actions: Vec<WidenSearch>,
     },
 }
 
-// The page for a search with no rows: where it looked, and what would widen
-// it.
+// A query short enough for a page title.
+fn bounded_query(query: &str) -> String {
+    const MAX_CHARS: usize = 40;
+    let query = query.trim();
+    if query.chars().count() <= MAX_CHARS {
+        return query.to_owned();
+    }
+    let mut short: String = query.chars().take(MAX_CHARS - 1).collect();
+    short.push('\u{2026}');
+    short
+}
+
+// The page for a search with no rows: what it looked for, where, and what
+// would widen it.
 pub(crate) fn search_empty(model: &Model) -> SearchEmpty {
-    let recursive = model.search_scope == crate::model::SearchScope::Everywhere;
+    let recursive = crate::model::ProjectionPolicy::from_model(model).recursive();
     if recursive && model.search_walking {
         return SearchEmpty::Searching;
     }
@@ -78,7 +88,7 @@ pub(crate) fn search_empty(model: &Model) -> SearchEmpty {
     let filtered = model.search_filter_type != crate::model::SearchFilterType::Any
         || model.search_filter_date != crate::model::SearchFilterDate::Any;
     let mut actions = Vec::new();
-    if !recursive {
+    if !recursive && !model.search_query.is_empty() {
         actions.push(WidenSearch::SearchSubfolders);
     }
     if filtered {
@@ -88,20 +98,22 @@ pub(crate) fn search_empty(model: &Model) -> SearchEmpty {
         actions.push(WidenSearch::ShowHidden);
     }
     actions.truncate(2);
-    let (title, description) = if recursive {
-        (
-            crate::i18n::format(
-                "files-no-matches-in-place-or-subfolders",
-                &[("place", place)],
-            ),
-            NO_MATCHES_DESCRIPTION,
-        )
+    let title = if model.search_query.is_empty() {
+        crate::i18n::tr("No items match the filters").to_owned()
     } else {
-        (
-            crate::i18n::format("files-no-matches-in-place", &[("place", place)]),
-            FOLDER_ONLY_DESCRIPTION,
+        crate::i18n::format(
+            "files-no-results-for-query",
+            &[("query", bounded_query(&model.search_query))],
         )
     };
+    let description = crate::i18n::format(
+        if recursive {
+            "files-searched-place-and-subfolders"
+        } else {
+            "files-searched-only-place"
+        },
+        &[("place", place)],
+    );
     SearchEmpty::NoMatches {
         title,
         description,
@@ -115,7 +127,11 @@ pub(crate) fn empty_directory_page(model: &Model) -> iced::Element<'static, crat
     use enzui_widgets::action_emphasis::ActionEmphasis;
     use enzui_widgets::status_page::enz_status_page;
 
-    if model.search_active && !model.search_query.is_empty() {
+    // Search with an empty query lists the folder through any filters, so
+    // only a query or a filter turns an empty page into a search result.
+    let filtered = model.search_filter_type != crate::model::SearchFilterType::Any
+        || model.search_filter_date != crate::model::SearchFilterDate::Any;
+    if model.search_active && (!model.search_query.is_empty() || filtered) {
         return match search_empty(model) {
             SearchEmpty::Searching => enz_status_page(tr(SEARCHING_TITLE))
                 .icon("search")
@@ -126,7 +142,7 @@ pub(crate) fn empty_directory_page(model: &Model) -> iced::Element<'static, crat
                 actions,
             } => {
                 let mut page = enz_status_page(title)
-                    .description(tr(description))
+                    .description(description)
                     .icon("search-x");
                 let mut actions = actions.into_iter();
                 if let Some(primary) = actions.next() {
