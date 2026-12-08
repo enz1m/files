@@ -48,6 +48,7 @@ impl App {
                 | Msg::NavigateScreen(_, _)
                 | Msg::GoBack
                 | Msg::GoForward
+                | Msg::HistoryButton { .. }
                 | Msg::GoUp
         );
         // Scroll offsets are app state: re-parenting by a modal or sidebar toggle
@@ -272,8 +273,9 @@ impl App {
             }
 
             Msg::NavigateScreen(..) => self.nav_navigate_screen(message),
-            Msg::GoBack => self.nav_go_back(message),
-            Msg::GoForward => self.nav_go_forward(message),
+            Msg::GoBack => self.nav_history(false, false),
+            Msg::GoForward => self.nav_history(true, false),
+            Msg::HistoryButton { forward } => self.nav_history(forward, true),
             Msg::GoUp => self.nav_go_up(message),
             Msg::OpenEntry(..) => self.nav_open_entry(message),
             Msg::TrashSelection => self.reduce_trash_selection(message),

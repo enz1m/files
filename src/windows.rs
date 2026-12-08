@@ -428,6 +428,75 @@ mod tests {
     use enzui_core::activation::{ApplicationIntent, launch_request};
 
     #[test]
+    fn spent_history_button_focuses_its_partner_in_the_same_window() {
+        use crate::view::shell::{HISTORY_BACK_ID, HISTORY_FORWARD_ID};
+        use iced::advanced::renderer::{Headless, Settings};
+        use iced::advanced::widget::{Id as WidgetId, Operation, operation};
+        use iced::futures::{StreamExt, executor::block_on};
+        use iced_runtime::user_interface::{Cache, UserInterface};
+
+        let home = tempfile::tempdir().unwrap();
+        let folder = home.path().join("folder");
+        std::fs::create_dir(&folder).unwrap();
+        let (mut app, _) = App::new_with_start_directory(
+            crate::PersistenceRoots::disarmed(),
+            false,
+            Some(home.path().to_owned()),
+        );
+        let window = Id::unique();
+        app.main_window = Some(window);
+        app.model.navigate_to(folder.clone());
+        let (mut desktop, _) = Desktop::new(app, Task::none());
+        let _ = desktop.update(Message::Window(window, Msg::NewWindow(None)));
+        assert_eq!(desktop.windows.len(), 2);
+        let mut renderer = block_on(<iced::Renderer as Headless>::new(
+            Settings::default(),
+            Some("tiny-skia"),
+        ))
+        .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+
+        for (forward, expected_path, partner) in [
+            (false, home.path(), HISTORY_FORWARD_ID),
+            (true, folder.as_path(), HISTORY_BACK_ID),
+        ] {
+            let task = desktop.update(Message::Window(window, Msg::HistoryButton { forward }));
+            assert_eq!(desktop.app_for(window).model.cwd, expected_path);
+            let mut actions = iced_runtime::task::into_stream(task).unwrap();
+            let operation = runtime.block_on(async {
+                while let Some(action) = actions.next().await {
+                    if let iced_runtime::Action::WidgetIn {
+                        window: target,
+                        operation,
+                    } = action
+                    {
+                        assert_eq!(target, window);
+                        return Some(operation);
+                    }
+                }
+                None
+            });
+            let mut operation = operation.expect("focus handoff");
+            let mut ui = UserInterface::build(
+                desktop.view(window),
+                iced::Size::new(1000.0, 700.0),
+                Cache::default(),
+                &mut renderer,
+            );
+            ui.operate(&renderer, &mut *operation);
+            let mut focused = operation::focusable::find_focused();
+            ui.operate(&renderer, &mut operation::black_box(&mut focused));
+            assert!(matches!(
+                focused.finish(),
+                operation::Outcome::Some(id) if id == WidgetId::new(partner)
+            ));
+        }
+    }
+
+    #[test]
     fn a_conflict_received_during_close_settles_its_shared_activity() {
         use crate::conflict::{ClipMode, Conflict, ConflictKind, ConflictQueue};
         use enzui_core::operation_activity::ActivityKind;

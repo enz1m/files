@@ -314,26 +314,27 @@ impl App {
         self.after_screen_change(screen)
     }
 
-    pub(crate) fn nav_go_back(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::GoBack = message else {
-            unreachable!("misrouted message in nav_go_back");
-        };
-        if let Some((_, screen)) = self.model.go_back() {
-            self.after_screen_change(screen)
-        } else {
-            Task::none()
-        }
-    }
+    pub(crate) fn nav_history(&mut self, forward: bool, toolbar: bool) -> Task<Msg> {
+        use crate::view::shell::{HISTORY_BACK_ID, HISTORY_FORWARD_ID};
 
-    pub(crate) fn nav_go_forward(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::GoForward = message else {
-            unreachable!("misrouted message in nav_go_forward");
-        };
-        if let Some((_, screen)) = self.model.go_forward() {
-            self.after_screen_change(screen)
+        let destination = if forward {
+            self.model.go_forward()
         } else {
-            Task::none()
+            self.model.go_back()
+        };
+        let Some((_, screen)) = destination else {
+            return Task::none();
+        };
+        let task = self.after_screen_change(screen);
+        if !toolbar {
+            return task;
         }
+        let partner = match forward {
+            true if !self.model.can_go_forward() => HISTORY_BACK_ID,
+            false if !self.model.can_go_back() => HISTORY_FORWARD_ID,
+            _ => return task,
+        };
+        Task::batch([iced::widget::operation::focus(partner), task])
     }
 
     pub(crate) fn nav_go_up(&mut self, message: Msg) -> Task<Msg> {

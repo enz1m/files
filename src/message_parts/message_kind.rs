@@ -39,6 +39,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::NavigateScreen(..) => "NavigateScreen",
             Self::GoBack => "GoBack",
             Self::GoForward => "GoForward",
+            Self::HistoryButton { .. } => "HistoryButton",
             Self::GoUp => "GoUp",
             Self::OpenEntry(..) => "OpenEntry",
             Self::OpenLaunched { .. } => "OpenLaunched",

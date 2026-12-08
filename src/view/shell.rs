@@ -35,6 +35,9 @@ use super::{computer, downloads, grid, list, network, sidebar};
 use crate::message::Msg;
 use crate::model::{Model, Screen, ViewMode};
 
+pub(crate) const HISTORY_BACK_ID: &str = "files-app-navigation-back";
+pub(crate) const HISTORY_FORWARD_ID: &str = "files-app-navigation-forward";
+
 // The parent-folder control's accessible name; the control runs `Msg::GoUp`.
 pub(crate) const PARENT_FOLDER_LABEL: &str = "Go to parent folder";
 /// The location bar keeps room for the current folder name and Copy path.
@@ -111,9 +114,9 @@ fn titlebar<'a>(
         // one icon step.
         .padding_x(theme.spacing.xs())
         .leading(
-            enz_toolbar_icon("navigation.back", Msg::GoBack)
+            enz_toolbar_icon("navigation.back", Msg::HistoryButton { forward: false })
                 .label(crate::i18n::tr("Back"))
-                .id(iced::advanced::widget::Id::new("files-app-navigation-back"))
+                .id(iced::advanced::widget::Id::new(HISTORY_BACK_ID))
                 .enabled(model.can_go_back())
                 .into_element(),
         )
@@ -121,11 +124,9 @@ fn titlebar<'a>(
         // browser and file manager; Forward among the trailing commands put
         // the pair a window-width apart.
         .leading(
-            enz_toolbar_icon("navigation.forward", Msg::GoForward)
+            enz_toolbar_icon("navigation.forward", Msg::HistoryButton { forward: true })
                 .label(crate::i18n::tr("Forward"))
-                .id(iced::advanced::widget::Id::new(
-                    "files-app-navigation-forward",
-                ))
+                .id(iced::advanced::widget::Id::new(HISTORY_FORWARD_ID))
                 .enabled(model.can_go_forward())
                 .into_element(),
         )

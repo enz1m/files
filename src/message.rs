@@ -106,6 +106,9 @@ pub(crate) enum Msg {
     NavigateScreen(Screen, PathBuf),
     GoBack,
     GoForward,
+    HistoryButton {
+        forward: bool,
+    },
     GoUp,
     OpenEntry(PathBuf, crate::model::EntryKind),
     // A bounded desktop command finished.
