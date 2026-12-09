@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " háttérművelet" }
 files-background-bcff44e4 = { "Háttér" }
 files-backup-aeadfce0 = { "Biztonsági mentés" }
 files-backup-started-you-can-keep-working-98a0298c = { "A biztonsági mentés elindult. Futás közben folytathatja a munkát." }
-files-backup-was-removed-but-the-removal-ff915778 = { "a biztonsági mentés eltávolítva, de az eltávolítás még nem tartós: " }{ $e }
 files-backups-3334fee2 = { "Biztonsági mentések" }
 files-backups-are-busy-try-again-in-5415dcfa = { "A biztonsági mentések foglaltak. Próbálja újra egy pillanat múlva." }
 files-bare-repository-a86ef95d = { "Csupasz tároló" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " a Kukába helyezve, " }{ $f }{ " sikertelen" }
 files-moved-name-to-trash-4d5d36b2 = { "A(z) " }{ $name }{ " a Kukába helyezve" }
+files-replace-name = { "A(z) " }{ $name }{ " cseréje" }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] { $count } elem áthelyezése a Kukába
    *[other] { $count } elem áthelyezése a Kukába

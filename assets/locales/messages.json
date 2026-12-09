@@ -470,13 +470,6 @@
     "pattern": "{ \"Background\" }"
   },
   {
-    "source": "backup was removed but the removal is not yet durable: {e}",
-    "kind": "format",
-    "id": "files-backup-was-removed-but-the-removal-ff915778",
-    "pattern": "{ \"backup was removed but the removal is not yet durable: \" }{ $e }",
-    "numeric": []
-  },
-  {
     "source": "Bare repository",
     "kind": "text",
     "id": "files-bare-repository-a86ef95d",
@@ -5316,6 +5309,13 @@
     "kind": "format",
     "id": "files-moved-name-to-trash-4d5d36b2",
     "pattern": "{ \"Moved \" }{ $name }{ \" to Trash\" }",
+    "numeric": []
+  },
+  {
+    "source": "Replace {name}",
+    "kind": "format",
+    "id": "files-replace-name",
+    "pattern": "{ \"Replace \" }{ $name }",
     "numeric": []
   },
   {

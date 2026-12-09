@@ -1,11 +1,12 @@
 // Session-only bounded Undo/Redo journal for settled Rename,
-// Trash and Move operations.
+// Trash, Move and Replace operations.
 //
 // Absolute paths never leave the process; a restart yields an
 // empty history. Every inverse re-verifies the recorded
 // `(dev, ino, kind)` identity under nofollow metadata and refuses
-// to overwrite. Copy, Merge, Replaced, permanent-delete, mount,
-// failed and cancelled operations are outside the journal.
+// to overwrite. Replace can be undone but not redone. Copy to a
+// free name, Merge, permanent-delete, mount, failed and cancelled
+// operations are outside the journal.
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -135,6 +136,38 @@ impl InodeIdent {
     }
 }
 
+// Where Replace put the item it displaced: in the Trash, or left beside the
+// destination under a private name when that filesystem has no usable Trash.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Displaced {
+    Trashed {
+        trashed_path: PathBuf,
+        info_path: PathBuf,
+        trashed_inode: InodeIdent,
+        info_bytes: Vec<u8>,
+    },
+    Kept {
+        at: PathBuf,
+        inode: InodeIdent,
+    },
+}
+
+impl Displaced {
+    fn path_bytes(&self) -> usize {
+        match self {
+            Self::Trashed {
+                trashed_path,
+                info_path,
+                info_bytes,
+                ..
+            } => path_bytes(trashed_path)
+                .saturating_add(path_bytes(info_path))
+                .saturating_add(info_bytes.len()),
+            Self::Kept { at, .. } => path_bytes(at),
+        }
+    }
+}
+
 // Forward operation captured by an admitted entry. Trash carries
 // the admitted `.trashinfo` bytes and the twin's captured
 // `(dev, ino)` so Undo can refuse a substituted twin and Redo
@@ -158,6 +191,15 @@ pub(crate) enum OpRecord {
         src: PathBuf,
         dst: PathBuf,
         dst_inode: InodeIdent,
+    },
+    // `src` was moved (or copied, when `copied`) over `dst`; the old `dst`
+    // is at `displaced`. `incoming` is the identity published at `dst`.
+    Replace {
+        src: PathBuf,
+        dst: PathBuf,
+        copied: bool,
+        incoming: InodeIdent,
+        displaced: Displaced,
     },
 }
 
@@ -202,6 +244,18 @@ pub(crate) enum InverseOp {
         to: PathBuf,
         expected_from_inode: InodeIdent,
     },
+    // Take the incoming item off `dst` (back to `src` after a move, removed
+    // after a copy), then return the displaced item to `dst`. A failed
+    // return puts the incoming item back.
+    UndoReplace {
+        src: PathBuf,
+        dst: PathBuf,
+        copied: bool,
+        incoming: InodeIdent,
+        displaced: Displaced,
+    },
+    // Replace is not redone: the source may have changed since.
+    NotRedoable,
 }
 
 // Terminal outcome of one inverse attempt. `Conflict` and
@@ -576,6 +630,19 @@ pub(crate) fn compute_inverse(entry: &JournalEntry) -> InverseOp {
             to: src.clone(),
             expected_from_inode: *dst_inode,
         },
+        OpRecord::Replace {
+            src,
+            dst,
+            copied,
+            incoming,
+            displaced,
+        } => InverseOp::UndoReplace {
+            src: src.clone(),
+            dst: dst.clone(),
+            copied: *copied,
+            incoming: *incoming,
+            displaced: displaced.clone(),
+        },
     }
 }
 
@@ -616,7 +683,14 @@ pub(crate) fn compute_redo(entry: &JournalEntry) -> InverseOp {
             to: dst.clone(),
             expected_from_inode: *dst_inode,
         },
+        OpRecord::Replace { .. } => InverseOp::NotRedoable,
     }
+}
+
+// Whether an applied Undo of `op` may be redone; a Replace entry is retired
+// once undone instead.
+pub(crate) const fn is_redoable(op: &OpRecord) -> bool {
+    !matches!(op, OpRecord::Replace { .. })
 }
 
 // Fault-injection seams held module-private so no public API
@@ -688,6 +762,14 @@ pub(crate) fn entry_bytes_of(op: &OpRecord) -> usize {
             .saturating_add(path_bytes(info_path))
             .saturating_add(info_bytes.len()),
         OpRecord::Move { src, dst, .. } => path_bytes(src).saturating_add(path_bytes(dst)),
+        OpRecord::Replace {
+            src,
+            dst,
+            displaced,
+            ..
+        } => path_bytes(src)
+            .saturating_add(path_bytes(dst))
+            .saturating_add(displaced.path_bytes()),
     };
     variable_sum.saturating_add(SCALAR_OVERHEAD_BYTES)
 }
@@ -719,6 +801,9 @@ pub(crate) fn describe(entry: &JournalEntry) -> String {
             "files-move-to-c1d93b7a",
             &[("arg0", (name(src))), ("arg1", (name(dst)))],
         ),
+        OpRecord::Replace { dst, .. } => {
+            crate::i18n::format("files-replace-name", &[("name", name(dst))])
+        }
     }
 }
 

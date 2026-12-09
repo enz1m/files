@@ -35,6 +35,9 @@ impl App {
             thumbnail_cache,
             async_view_settings_boot,
         } = roots;
+        if !home_data_dir.as_os_str().is_empty() {
+            crate::trash::set_replacement_home(home_data_dir.clone());
+        }
         let home = services::home_dir();
         let startup_directory_requested =
             requested.is_some() || std::env::var_os("FILES_APP_START_DIR").is_some();

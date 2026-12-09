@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " actions en arrière-plan" }
 files-background-bcff44e4 = { "Arrière-plan" }
 files-backup-aeadfce0 = { "Sauvegarde" }
 files-backup-started-you-can-keep-working-98a0298c = { "Sauvegarde démarrée. Vous pouvez continuer à travailler pendant ce temps." }
-files-backup-was-removed-but-the-removal-ff915778 = { "la sauvegarde a été supprimée, mais la suppression n’est pas encore durable : " }{ $e }
 files-backups-3334fee2 = { "Sauvegardes" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Les sauvegardes sont occupées. Réessayez dans un instant." }
 files-bare-repository-a86ef95d = { "Dépôt nu" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " mis à la corbeille, " }{ $f }{ " en échec" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " mis à la corbeille" }
+files-replace-name = { "Remplacer " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Mise à la corbeille de { $count } élément
    *[other] Mise à la corbeille de { $count } éléments

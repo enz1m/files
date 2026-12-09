@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " achtergrondacties" }
 files-background-bcff44e4 = { "Achtergrond" }
 files-backup-aeadfce0 = { "Back-up" }
 files-backup-started-you-can-keep-working-98a0298c = { "Back-up gestart. U kunt doorwerken terwijl deze loopt." }
-files-backup-was-removed-but-the-removal-ff915778 = { "back-up is verwijderd, maar de verwijdering is nog niet duurzaam: " }{ $e }
 files-backups-3334fee2 = { "Back-ups" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Back-ups zijn bezig. Probeer het zo opnieuw." }
 files-bare-repository-a86ef95d = { "Kale repository" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " naar de prullenbak verplaatst, " }{ $f }{ " mislukt" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " naar de prullenbak verplaatst" }
+files-replace-name = { $name }{ " vervangen" }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] { $count } item naar de prullenbak verplaatsen
    *[other] { $count } items naar de prullenbak verplaatsen

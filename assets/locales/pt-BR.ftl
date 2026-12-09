@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " ações em segundo plano" }
 files-background-bcff44e4 = { "Segundo plano" }
 files-backup-aeadfce0 = { "Backup" }
 files-backup-started-you-can-keep-working-98a0298c = { "Backup iniciado. Você pode continuar trabalhando enquanto ele é executado." }
-files-backup-was-removed-but-the-removal-ff915778 = { "o backup foi removido, mas a remoção ainda não é durável: " }{ $e }
 files-backups-3334fee2 = { "Backups" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Os backups estão ocupados. Tente novamente em instantes." }
 files-bare-repository-a86ef95d = { "Repositório bare" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " movidos para a Lixeira, " }{ $f }{ " com falha" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " movido para a Lixeira" }
+files-replace-name = { "Substituir " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Movendo { $count } item para a Lixeira
    *[other] Movendo { $count } itens para a Lixeira

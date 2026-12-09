@@ -199,7 +199,6 @@ files-background-actions-441af9b7 = { "إجراءات " }{ $arg0 }{ " في ال�
 files-background-bcff44e4 = { "الخلفية" }
 files-backup-aeadfce0 = { "النسخ الاحتياطي" }
 files-backup-started-you-can-keep-working-98a0298c = { "بدأ النسخ الاحتياطي. يمكنك متابعة العمل أثناء تشغيله." }
-files-backup-was-removed-but-the-removal-ff915778 = { "أُزيلت النسخة الاحتياطية لكن الإزالة لم تُثبَّت بعد: " }{ $e }
 files-backups-3334fee2 = { "النسخ الاحتياطية" }
 files-backups-are-busy-try-again-in-5415dcfa = { "النسخ الاحتياطي مشغول. حاول مرة أخرى بعد لحظة." }
 files-bare-repository-a86ef95d = { "مستودع مجرد" }
@@ -1125,6 +1124,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "نُقل " }{ $n }{ " إلى المهملات، وفشل " }{ $f }
 files-moved-name-to-trash-4d5d36b2 = { "نُقل " }{ $name }{ " إلى المهملات" }
+files-replace-name = { "استبدال " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [zero] جارٍ نقل { $count } عنصر إلى المهملات
     [one] جارٍ نقل عنصر واحد إلى المهملات

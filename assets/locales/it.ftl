@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { "Azioni in background di " }{ $arg0 }
 files-background-bcff44e4 = { "Background" }
 files-backup-aeadfce0 = { "Backup" }
 files-backup-started-you-can-keep-working-98a0298c = { "Backup avviato. Puoi continuare a lavorare mentre è in esecuzione." }
-files-backup-was-removed-but-the-removal-ff915778 = { "il backup è stato rimosso ma la rimozione non è ancora persistente: " }{ $e }
 files-backups-3334fee2 = { "Backup" }
 files-backups-are-busy-try-again-in-5415dcfa = { "I backup sono occupati. Riprova tra un momento." }
 files-bare-repository-a86ef95d = { "Repository bare" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Spostati " }{ $n }{ " nel Cestino, " }{ $f }{ " non riusciti" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " spostato nel Cestino" }
+files-replace-name = { "Sostituisci " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Spostamento di { $count } elemento nel Cestino
    *[other] Spostamento di { $count } elementi nel Cestino

@@ -95,8 +95,9 @@ pub(crate) enum ItemOutcome {
     Copied,
     // Left alone.
     Skipped,
-    // The destination file was overwritten.
-    Replaced,
+    // The destination was replaced; the old entry went to the Trash or was
+    // kept aside. The record is what Undo needs, when it could be captured.
+    Replaced(Option<Box<ReplaceRecord>>),
     // The two directory trees were unioned.
     Merged,
     // Unioned except for nested collisions, which the queue asks about next
@@ -107,11 +108,19 @@ pub(crate) enum ItemOutcome {
     Cancelled { published_children: bool },
 }
 
+// The identity Replace published at the destination and where the entry it
+// replaced went.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ReplaceRecord {
+    pub(crate) incoming: crate::journal::InodeIdent,
+    pub(crate) displaced: crate::journal::Displaced,
+}
+
 impl ItemOutcome {
     pub(crate) const fn changed_destination(&self) -> bool {
         matches!(
             self,
-            ItemOutcome::Replaced
+            ItemOutcome::Replaced(_)
                 | ItemOutcome::Merged
                 | ItemOutcome::MergedPartly(_)
                 | ItemOutcome::Moved
@@ -228,7 +237,7 @@ impl ConflictQueue {
             // Free when planned; anything that appeared since fails the item
             // instead of being overwritten.
             let outcome = match perform(&src, &dst, ConflictChoice::Place, clip_mode) {
-                ItemOutcome::Replaced => match clip_mode {
+                ItemOutcome::Replaced(_) => match clip_mode {
                     ClipMode::Copy => ItemOutcome::Copied,
                     ClipMode::Cut => ItemOutcome::Moved,
                 },
@@ -452,7 +461,7 @@ impl ConflictQueue {
         let replaced = self
             .resolved
             .iter()
-            .filter(|r| r.outcome == ItemOutcome::Replaced)
+            .filter(|r| matches!(r.outcome, ItemOutcome::Replaced(_)))
             .count();
         let merged = self
             .resolved

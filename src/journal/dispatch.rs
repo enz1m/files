@@ -47,6 +47,182 @@ pub(super) fn dispatch_inverse(op: &InverseOp, hooks: InverseHooks) -> InverseRe
             to,
             expected_from_inode,
         } => move_dispatch(from, to, expected_from_inode, hooks),
+        InverseOp::UndoReplace {
+            src,
+            dst,
+            copied,
+            incoming,
+            displaced,
+        } => undo_replace_dispatch(src, dst, *copied, incoming, displaced, hooks),
+        InverseOp::NotRedoable => {
+            InverseResult::Failed(crate::i18n::tr("Nothing to redo").to_owned())
+        }
+    }
+}
+
+// Where Undo put the incoming item while the displaced one returns.
+enum Parked {
+    // Renamed back to the move's source.
+    Source,
+    // Copied back across filesystems to the move's source and removed from `dst`.
+    SourceCopied,
+    // Renamed to a private sibling of `dst`, to be removed after the return.
+    Aside(std::path::PathBuf),
+}
+
+// The incoming item leaves `dst` before the displaced item returns, so both
+// always have a name. A failed return renames the incoming item back.
+fn undo_replace_dispatch(
+    src: &Path,
+    dst: &Path,
+    copied: bool,
+    incoming: &InodeIdent,
+    displaced: &super::Displaced,
+    hooks: InverseHooks,
+) -> InverseResult {
+    use super::Displaced;
+    if let Err(conflict) = verify_identity(dst, incoming) {
+        return InverseResult::Conflict(conflict);
+    }
+    let displaced_check = match displaced {
+        Displaced::Trashed {
+            trashed_path,
+            info_path,
+            trashed_inode,
+            ..
+        } => {
+            if !nofollow_exists(trashed_path) {
+                return InverseResult::Conflict(InverseConflict::TrashItemUnavailable {
+                    trashed_path: trashed_path.clone(),
+                    info_path: info_path.clone(),
+                });
+            }
+            verify_identity(trashed_path, trashed_inode)
+        }
+        Displaced::Kept { at, inode } => verify_identity(at, inode),
+    };
+    if let Err(conflict) = displaced_check {
+        return InverseResult::Conflict(conflict);
+    }
+    if !copied && nofollow_exists(src) {
+        return InverseResult::Conflict(InverseConflict::DestinationOccupied {
+            to: src.to_path_buf(),
+        });
+    }
+    (hooks.after_precheck)(dst);
+    let parked = match park_incoming(src, dst, copied, incoming, hooks) {
+        Ok(parked) => parked,
+        Err(result) => return result,
+    };
+    let restored = match displaced {
+        Displaced::Trashed {
+            trashed_path,
+            info_path,
+            trashed_inode,
+            info_bytes,
+        } => trash_dispatch(
+            trashed_path,
+            info_path,
+            dst,
+            trashed_inode,
+            info_bytes,
+            hooks,
+        ),
+        Displaced::Kept { at, inode } => rename_dispatch(at, dst, inode, hooks),
+    };
+    if restored != InverseResult::Applied {
+        let parked_at = match &parked {
+            Parked::Source | Parked::SourceCopied => src.to_path_buf(),
+            Parked::Aside(aside) => aside.clone(),
+        };
+        if matches!(parked, Parked::SourceCopied) {
+            // Copying back again could fail the same way; both items keep a name.
+            return InverseResult::Conflict(InverseConflict::RollbackUncertain {
+                at: parked_at,
+                detail: describe_result(&restored),
+            });
+        }
+        return match crate::services::rename_reversing(&parked_at, dst) {
+            Ok(()) => restored,
+            Err(detail) => InverseResult::Conflict(InverseConflict::RollbackUncertain {
+                at: parked_at,
+                detail,
+            }),
+        };
+    }
+    match parked {
+        Parked::Aside(aside) => {
+            if let Err(e) = crate::services::remove_copied_stage(&aside) {
+                return InverseResult::Failed(crate::i18n::format(
+                    "files-cleanup-incomplete-residue-at-could-not-abac9d1d",
+                    &[("arg0", aside.display().to_string()), ("e", e.to_string())],
+                ));
+            }
+            if let Err(e) = (hooks.sync_parent_impl)(dst) {
+                return InverseResult::Failed(e.to_string());
+            }
+        }
+        Parked::Source => {
+            if let Err(e) = (hooks.sync_parent_impl)(src) {
+                return InverseResult::Failed(e.to_string());
+            }
+        }
+        Parked::SourceCopied => {}
+    }
+    InverseResult::Applied
+}
+
+fn park_incoming(
+    src: &Path,
+    dst: &Path,
+    copied: bool,
+    incoming: &InodeIdent,
+    hooks: InverseHooks,
+) -> Result<Parked, InverseResult> {
+    if copied {
+        let aside = crate::services::reserve_unused_sibling(dst, "files-app-undo")
+            .map_err(|e| InverseResult::Failed(e.to_string()))?;
+        return match rename_dispatch(dst, &aside, incoming, hooks) {
+            InverseResult::Applied => Ok(Parked::Aside(aside)),
+            other => Err(other),
+        };
+    }
+    match (hooks.same_fs_rename_impl)(dst, src) {
+        Ok(()) => match InodeIdent::of(src) {
+            Ok(actual) if actual == *incoming => Ok(Parked::Source),
+            actual => Err(rollback_after_mismatch(
+                dst,
+                src,
+                incoming,
+                actual.ok(),
+                hooks,
+            )),
+        },
+        Err(err) if crate::services::is_cross_filesystem_error(&err) => {
+            // The forward move copied across filesystems; copy back without
+            // replacing anything, removing `dst` only once `src` is published.
+            match crate::services::move_without_replacing(dst, src) {
+                Ok(()) => Ok(Parked::SourceCopied),
+                Err(detail) if nofollow_exists(dst) && !nofollow_exists(src) => {
+                    Err(InverseResult::Failed(detail))
+                }
+                Err(detail) => Err(InverseResult::Conflict(
+                    InverseConflict::RollbackUncertain {
+                        at: src.to_path_buf(),
+                        detail,
+                    },
+                )),
+            }
+        }
+        Err(err) => Err(classify_rename_error(&err.to_string(), src)),
+    }
+}
+
+fn describe_result(result: &InverseResult) -> String {
+    match result {
+        InverseResult::Applied => String::new(),
+        InverseResult::Conflict(conflict) => format!("{conflict:?}"),
+        InverseResult::Failed(detail) => detail.clone(),
     }
 }
 

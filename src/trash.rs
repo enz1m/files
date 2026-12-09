@@ -353,6 +353,57 @@ pub(crate) fn move_to_trash_with(
     source: &Path,
     home_data_dir: &Path,
 ) -> Result<PathBuf, TrashError> {
+    move_to_trash_as(source, source, home_data_dir)
+}
+
+// The home data directory used for items displaced by Replace, set once at
+// startup. Without it a displaced item stays beside its destination.
+static REPLACEMENT_HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+pub(crate) fn set_replacement_home(home_data_dir: PathBuf) {
+    let _ = REPLACEMENT_HOME.set(home_data_dir);
+}
+
+// Tests default to a per-process data directory under the temporary
+// directory; a test can pick its own (`Some`) or have no Trash (`None`).
+#[cfg(test)]
+thread_local! {
+    static TEST_REPLACEMENT_HOME: std::cell::RefCell<Option<Option<PathBuf>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub(crate) fn set_test_replacement_home(home_data_dir: Option<Option<PathBuf>>) {
+    TEST_REPLACEMENT_HOME.with(|home| *home.borrow_mut() = home_data_dir);
+}
+
+pub(crate) fn replacement_home() -> Option<PathBuf> {
+    #[cfg(test)]
+    {
+        TEST_REPLACEMENT_HOME.with(|home| {
+            home.borrow().clone().unwrap_or_else(|| {
+                Some(
+                    std::env::temp_dir()
+                        .join(format!("files-app-test-data-{}", std::process::id())),
+                )
+            })
+        })
+    }
+    #[cfg(not(test))]
+    {
+        REPLACEMENT_HOME.get().cloned()
+    }
+}
+
+// Trashes `source` as if it were `recorded`: the `.trashinfo` names
+// `recorded` as the original location and the Trash entry takes its name.
+// Both must share a parent, so the Trash chosen for `source` is also the one
+// for `recorded`.
+pub(crate) fn move_to_trash_as(
+    source: &Path,
+    recorded: &Path,
+    home_data_dir: &Path,
+) -> Result<PathBuf, TrashError> {
     use std::os::unix::fs::MetadataExt;
 
     let src_meta = fs::symlink_metadata(source).map_err(|e| match e.kind() {
@@ -366,16 +417,16 @@ pub(crate) fn move_to_trash_with(
     let is_home = home_dev.is_some_and(|dev| src_meta.dev() == dev);
     let source_mount = mount_root_of(source, src_meta.dev()).unwrap_or_else(|_| PathBuf::from("/"));
 
-    let base_name = source.file_name().map_or_else(
+    let base_name = recorded.file_name().map_or_else(
         || "trashed".to_owned(),
         |s| s.to_string_lossy().into_owned(),
     );
     // Only the parent is resolved: canonicalizing the entry itself would
     // follow a trashed symlink and record its target as where it came from.
-    let orig_abs = match (source.parent(), source.file_name()) {
+    let orig_abs = match (recorded.parent(), recorded.file_name()) {
         (Some(parent), Some(name)) => fs::canonicalize(parent)
-            .map_or_else(|_| source.to_path_buf(), |parent| parent.join(name)),
-        _ => source.to_path_buf(),
+            .map_or_else(|_| recorded.to_path_buf(), |parent| parent.join(name)),
+        _ => recorded.to_path_buf(),
     };
     let encoded_path = if is_home {
         percent_encode_path(&orig_abs)

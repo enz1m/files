@@ -40,7 +40,7 @@ pub(crate) fn publish_with_backup(staged: &Path, dst: &Path, seams: &MoveSeams) 
                 fsync_error: e.to_string(),
             };
         }
-        return PublishOutcome::Published;
+        return PublishOutcome::Published { displaced: None };
     }
 
     let backup = match swap_dst_to_backup(dst, seams) {
@@ -67,8 +67,8 @@ pub(crate) fn publish_with_backup(staged: &Path, dst: &Path, seams: &MoveSeams) 
             },
         };
     }
-    // Fsync the parent before removing the backup so a fsync failure keeps
-    // rollback authority; removing the backup first would lose the old bytes.
+    // Fsync the parent before displacing the backup so a fsync failure keeps
+    // rollback authority.
     if let Some(parent) = dst_parent
         && let Err(e) = (seams.post_publish_fsync)(parent)
     {
@@ -77,26 +77,68 @@ pub(crate) fn publish_with_backup(staged: &Path, dst: &Path, seams: &MoveSeams) 
             fsync_error: e.to_string(),
         };
     }
-    // dst holds the new bytes and the backup residue holds the old.
-    if let Err(e) = (seams.backup_cleanup)(&backup) {
-        return PublishOutcome::PublishedBackupRetained {
+    // dst holds the new bytes and the backup holds the old, which stay
+    // recoverable: in the Trash, or kept where they are.
+    match (seams.displace)(&backup, dst) {
+        Ok(displaced) => PublishOutcome::Published { displaced },
+        Err(cleanup_error) => PublishOutcome::PublishedBackupRetained {
             backup,
-            cleanup_error: e.to_string(),
-        };
+            cleanup_error,
+        },
     }
-    // A failed fsync here leaves the removal non-durable; the backup may reappear.
-    if let Some(parent) = dst_parent
-        && let Err(e) = (seams.post_publish_fsync)(parent)
-    {
-        return PublishOutcome::PublishedBackupRetained {
-            backup,
-            cleanup_error: crate::i18n::format(
-                "files-backup-was-removed-but-the-removal-ff915778",
-                &[("e", (e).to_string())],
-            ),
-        };
+}
+
+// Moves a replaced entry, already renamed aside to `backup`, to the Trash
+// under its original name `dst`. Where that filesystem offers no Trash, the
+// entry stays at `backup`. A Trash move that may have left bytes on both
+// sides is an error: neither location can be recorded.
+pub(crate) fn displace_replaced(
+    backup: &Path,
+    dst: &Path,
+) -> Result<Option<crate::journal::Displaced>, String> {
+    use crate::journal::{Displaced, InodeIdent};
+    use crate::trash::{PublishCustody, TrashError};
+    let kept = |backup: &Path| {
+        InodeIdent::of(backup)
+            .map(|inode| {
+                Some(Displaced::Kept {
+                    at: backup.to_path_buf(),
+                    inode,
+                })
+            })
+            .map_err(|e| e.to_string())
+    };
+    let Some(home) = crate::trash::replacement_home() else {
+        return kept(backup);
+    };
+    match crate::trash::move_to_trash_as(backup, dst, &home) {
+        Ok(trashed_path) => {
+            let info_path = crate::trashinfo_path_of(&trashed_path);
+            let captured = InodeIdent::of(&trashed_path).and_then(|trashed_inode| {
+                crate::trash::capture_admitted_metadata_twin(&info_path)
+                    .map(|(_, info_bytes)| (trashed_inode, info_bytes))
+            });
+            // The entry is in the Trash either way; without its identity it
+            // cannot be restored by Undo.
+            Ok(captured
+                .ok()
+                .map(|(trashed_inode, info_bytes)| Displaced::Trashed {
+                    trashed_path,
+                    info_path,
+                    trashed_inode,
+                    info_bytes,
+                }))
+        }
+        Err(
+            err @ TrashError::Pending {
+                custody:
+                    PublishCustody::Destination | PublishCustody::Both | PublishCustody::Uncertain,
+                ..
+            },
+        ) => Err(err.status_line(dst)),
+        Err(_) if backup.symlink_metadata().is_ok() => kept(backup),
+        Err(err) => Err(err.status_line(dst)),
     }
-    PublishOutcome::Published
 }
 
 // Renames `dst` to a fresh backup sibling without replacing, reserving and
@@ -872,8 +914,9 @@ fn describe_for_conflict(path: &Path) -> String {
 // published, so a failure never leaves a truncated final path. The source is
 // never removed, whatever the [`PublishOutcome`].
 #[cfg(test)]
-fn copy_replacing_with(src: &Path, dst: &Path, seams: MoveSeams) -> Result<(), String> {
+pub(crate) fn copy_replacing_with(src: &Path, dst: &Path, seams: MoveSeams) -> Result<(), String> {
     copy_replacing_with_progress(src, dst, seams, &mut CopyProgress::new(None, &mut || {}))
+        .map(|_| ())
 }
 
 // A requested cancellation can discard the stage until publication begins.
@@ -882,14 +925,14 @@ fn copy_replacing_with_progress(
     dst: &Path,
     seams: MoveSeams,
     progress: &mut CopyProgress<'_>,
-) -> Result<(), String> {
+) -> Result<Option<crate::journal::Displaced>, String> {
     let (staged, _) = stage_source_and_flush_with_progress(src, dst, &seams, progress)?;
     if let Err(err) = progress.check() {
         let cleanup = remove_copied_stage_report(&staged);
         return Err(format!("{err}{cleanup}"));
     }
     match publish_with_backup(&staged, dst, &seams) {
-        PublishOutcome::Published => Ok(()),
+        PublishOutcome::Published { displaced } => Ok(displaced),
         PublishOutcome::PublishedBackupRetained {
             backup,
             cleanup_error,
@@ -948,6 +991,20 @@ fn copy_replacing_with_progress(
             ))
         }
     }
+}
+
+// What Undo needs after a Replace: the published identity and where the
+// replaced entry went. `None` when either is unknown.
+fn replace_record(
+    dst: &Path,
+    displaced: Option<crate::journal::Displaced>,
+) -> Option<Box<crate::conflict::ReplaceRecord>> {
+    let displaced = displaced?;
+    let incoming = crate::journal::InodeIdent::of(dst).ok()?;
+    Some(Box::new(crate::conflict::ReplaceRecord {
+        incoming,
+        displaced,
+    }))
 }
 
 // Unions folder `src` into folder `dst` (`ConflictChoice::Merge`).
@@ -1108,12 +1165,12 @@ pub(crate) fn perform_conflict_choice_with_progress(
             }
         }
         (ClipMode::Cut, ConflictChoice::Replace) => match move_replacing(src, dst) {
-            Ok(()) => ItemOutcome::Replaced,
+            Ok(displaced) => ItemOutcome::Replaced(replace_record(dst, displaced)),
             Err(e) => ItemOutcome::Failed(e),
         },
         (ClipMode::Copy, ConflictChoice::Replace) => {
             match copy_replacing_with_progress(src, dst, MoveSeams::PRODUCTION, progress) {
-                Ok(()) => ItemOutcome::Replaced,
+                Ok(displaced) => ItemOutcome::Replaced(replace_record(dst, displaced)),
                 Err(e) => ItemOutcome::Failed(e),
             }
         }
@@ -1125,7 +1182,7 @@ pub(crate) fn perform_conflict_choice_with_progress(
         }
         (ClipMode::Copy, ConflictChoice::Place) => {
             match copy_replacing_with_progress(src, dst, MoveSeams::PLACE, progress) {
-                Ok(()) => ItemOutcome::Copied,
+                Ok(_) => ItemOutcome::Copied,
                 Err(e) => ItemOutcome::Failed(e),
             }
         }

@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { "Acciones en segundo plano de " }{ $arg0 }
 files-background-bcff44e4 = { "Segundo plano" }
 files-backup-aeadfce0 = { "Copia de seguridad" }
 files-backup-started-you-can-keep-working-98a0298c = { "Se inició la copia de seguridad. Puedes seguir trabajando mientras se ejecuta." }
-files-backup-was-removed-but-the-removal-ff915778 = { "se eliminó la copia de seguridad, pero la eliminación aún no es duradera: " }{ $e }
 files-backups-3334fee2 = { "Copias de seguridad" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Las copias de seguridad están ocupadas. Vuelve a intentarlo en un momento." }
 files-bare-repository-a86ef95d = { "Repositorio sin copia de trabajo" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Movidos a la papelera: " }{ $n }{ "; con errores: " }{ $f }
 files-moved-name-to-trash-4d5d36b2 = { "Se movió " }{ $name }{ " a la papelera" }
+files-replace-name = { "Reemplazar " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Moviendo { $count } elemento a la papelera
    *[other] Moviendo { $count } elementos a la papelera

@@ -69,6 +69,7 @@ impl App {
         let entry_id = entry.id;
         let entry_generation = entry.generation;
         let describe = journal::describe(&entry);
+        let redoable = journal::is_redoable(&entry.op);
         let (placement, is_applied, summary_for_prompt) = match &result {
             journal::InverseResult::Applied => {
                 (journal::FinishPlacement::AppliedToOpposite, true, None)
@@ -84,11 +85,16 @@ impl App {
                 Some(m.clone()),
             ),
         };
-        match self
+        let ack = self
             .model
-            .shared.journal
-            .finish_undo_attempt(attempt, entry, placement)
-        {
+            .shared
+            .journal
+            .finish_undo_attempt(attempt, entry, placement);
+        if ack == journal::FinishAck::Accepted && is_applied && !redoable {
+            self.model.shared.journal.retire(entry_id);
+            self.sweep_journal_prompts();
+        }
+        match ack {
             journal::FinishAck::WrongAttempt => {
                 self.finish_file_activity(
                     activity,
@@ -195,30 +201,42 @@ impl App {
         }
     }
 
-    // Cut-mode Moved items only. Copy leaves the source in place
-    // and Replaced/Merged/Skipped/Failed have no clean inverse.
+    // Cut-mode Moved items and every Replaced item. A copy to a free name
+    // leaves the source in place, and Merged/Skipped/Failed have no clean
+    // inverse.
     pub(crate) fn admit_moves_from_queue(&mut self, queue: &conflict::ConflictQueue) {
-        if queue.clip_mode != conflict::ClipMode::Cut {
-            return;
-        }
         let now_ms = journal::now_ms();
+        let copied = queue.clip_mode == conflict::ClipMode::Copy;
         let mut tally = JournalAdmissionTally::default();
         for item in &queue.resolved {
-            if !matches!(item.outcome, conflict::ItemOutcome::Moved) {
-                continue;
-            }
-            let Ok(dst_inode) = journal::InodeIdent::of(&item.dst) else {
-                tally.note_capture_unavailable();
-                continue;
+            let op = match &item.outcome {
+                conflict::ItemOutcome::Moved if !copied => {
+                    let Ok(dst_inode) = journal::InodeIdent::of(&item.dst) else {
+                        tally.note_capture_unavailable();
+                        continue;
+                    };
+                    journal::OpRecord::Move {
+                        src: item.src.clone(),
+                        dst: item.dst.clone(),
+                        dst_inode,
+                    }
+                }
+                conflict::ItemOutcome::Replaced(record) => {
+                    let Some(record) = record else {
+                        tally.note_capture_unavailable();
+                        continue;
+                    };
+                    journal::OpRecord::Replace {
+                        src: item.src.clone(),
+                        dst: item.dst.clone(),
+                        copied,
+                        incoming: record.incoming,
+                        displaced: record.displaced.clone(),
+                    }
+                }
+                _ => continue,
             };
-            tally.observe(self.model.shared.journal.record(
-                journal::OpRecord::Move {
-                    src: item.src.clone(),
-                    dst: item.dst.clone(),
-                    dst_inode,
-                },
-                now_ms,
-            ));
+            tally.observe(self.model.shared.journal.record(op, now_ms));
         }
         if let Some(msg) = tally.warning_for(crate::i18n::tr("Move")) {
             self.post_status(msg, ToastTone::Warning);

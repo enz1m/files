@@ -190,7 +190,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " Hintergrundaktionen" }
 files-background-bcff44e4 = { "Hintergrund" }
 files-backup-aeadfce0 = { "Sicherung" }
 files-backup-started-you-can-keep-working-98a0298c = { "Sicherung gestartet. Sie können währenddessen weiterarbeiten." }
-files-backup-was-removed-but-the-removal-ff915778 = { "Die Sicherung wurde entfernt, aber das Entfernen ist noch nicht dauerhaft: " }{ $e }
 files-backups-3334fee2 = { "Sicherungen" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Sicherungen sind beschäftigt. Versuchen Sie es gleich noch einmal." }
 files-bare-repository-a86ef95d = { "Bare-Repository" }
@@ -1058,6 +1057,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " in den Papierkorb verschoben, " }{ $f }{ " fehlgeschlagen" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " in den Papierkorb verschoben" }
+files-replace-name = { $name }{ " ersetzen" }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] { $count } Element wird in den Papierkorb verschoben
    *[other] { $count } Elemente werden in den Papierkorb verschoben

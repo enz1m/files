@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { "Działania w tle: " }{ $arg0 }
 files-background-bcff44e4 = { "Tło" }
 files-backup-aeadfce0 = { "Kopia zapasowa" }
 files-backup-started-you-can-keep-working-98a0298c = { "Rozpoczęto tworzenie kopii zapasowej. Możesz pracować dalej, gdy trwa." }
-files-backup-was-removed-but-the-removal-ff915778 = { "kopia zapasowa została usunięta, ale usunięcie nie jest jeszcze trwałe: " }{ $e }
 files-backups-3334fee2 = { "Kopie zapasowe" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Kopie zapasowe są zajęte. Spróbuj ponownie za chwilę." }
 files-bare-repository-a86ef95d = { "Repozytorium bez kopii roboczej" }
@@ -1091,6 +1090,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Przeniesiono do kosza: " }{ $n }{ ", niepowodzenia: " }{ $f }
 files-moved-name-to-trash-4d5d36b2 = { "Przeniesiono " }{ $name }{ " do kosza" }
+files-replace-name = { "Zastąp " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Przenoszenie { $count } elementu do kosza
     [few] Przenoszenie { $count } elementów do kosza

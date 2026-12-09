@@ -2,11 +2,12 @@
 
 use super::copy_stage::CopyStage;
 use super::publish::{
-    CopiedSources, CopyProgress, copy_tree_into, fsync_dir, fsync_staged, marker_sibling,
-    publish_with_backup, remove_copied_stage_report, remove_stage_residue_fallible,
-    remove_stage_residue_report, reserve_unused_sibling, source_kept, transfer_error,
+    CopiedSources, CopyProgress, copy_tree_into, displace_replaced, fsync_dir, fsync_staged,
+    marker_sibling, publish_with_backup, remove_copied_stage_report, remove_stage_residue_report,
+    reserve_unused_sibling, source_kept, transfer_error,
 };
 use super::*;
+use crate::journal::Displaced;
 
 // `Merge` and `Replace` stay separate functions: a merge that truncated a
 // directory would be destructive and invisible in a screenshot.
@@ -17,12 +18,19 @@ use super::*;
 // Used for `ConflictChoice::Replace` on a file conflict or type mismatch. The
 // existing destination survives until the replacement is fully staged, no
 // partial final path is visible, and the source is removed only after
-// publication completes (see [`move_replacing_with`]).
-pub(crate) fn move_replacing(src: &Path, dst: &Path) -> Result<(), String> {
-    move_replacing_with(src, dst, MoveSeams::PRODUCTION)
+// publication completes (see [`move_replacing_with`]). Returns where the
+// replaced item went.
+pub(crate) fn move_replacing(src: &Path, dst: &Path) -> Result<Option<Displaced>, String> {
+    move_replacing_recorded(src, dst, MoveSeams::PRODUCTION)
 }
 
-// Production renames use NOREPLACE except the initial replacement attempt; injected seams preserve that boundary.
+// Moves `src` to the free name `dst`, refusing to replace anything there.
+pub(crate) fn move_without_replacing(src: &Path, dst: &Path) -> Result<(), String> {
+    move_replacing_with(src, dst, MoveSeams::PLACE)
+}
+
+// Every rename refuses to overwrite; the replaced destination is moved aside
+// and then displaced, never unlinked.
 #[derive(Clone, Copy)]
 pub(crate) struct MoveSeams {
     pub(crate) initial_rename: fn(&Path, &Path) -> io::Result<()>,
@@ -30,7 +38,9 @@ pub(crate) struct MoveSeams {
     pub(crate) stage_copy_override: Option<fn(&Path, &Path) -> io::Result<()>>,
     pub(crate) after_stage_flush: fn(&Path, &Path) -> io::Result<()>,
     pub(crate) post_publish_fsync: fn(&Path) -> io::Result<()>,
-    pub(crate) backup_cleanup: fn(&Path) -> io::Result<()>,
+    // Takes the moved-aside old destination (`backup`, `dst`) to the Trash or
+    // keeps it in place, reporting where it is.
+    pub(crate) displace: fn(&Path, &Path) -> Result<Option<Displaced>, String>,
     // Whether an existing destination may be replaced. A paste item planned
     // onto a free name runs with `false`: whatever appeared there since the
     // plan is reported, never overwritten.
@@ -38,21 +48,20 @@ pub(crate) struct MoveSeams {
 }
 
 impl MoveSeams {
-    // Real renames, staging, fsync and backup cleanup.
+    // Real renames, staging, fsync and displacement to the Trash.
     pub(crate) const PRODUCTION: Self = Self {
-        initial_rename: rename_paths,
-        publish_rename: rename_paths_no_replace,
+        initial_rename: rename_no_replace_portable,
+        publish_rename: rename_no_replace_portable,
         stage_copy_override: None,
         after_stage_flush: noop_after_stage_flush,
         post_publish_fsync: fsync_dir,
-        backup_cleanup: remove_stage_residue_fallible,
+        displace: displace_replaced,
         replace: true,
     };
 
-    // Production seams for a destination planned as free: every rename refuses
-    // to overwrite, so a name that appeared after planning fails the item.
+    // Production seams for a destination planned as free: a name that
+    // appeared after planning fails the item.
     pub(crate) const PLACE: Self = Self {
-        initial_rename: rename_no_replace_portable,
         replace: false,
         ..Self::PRODUCTION
     };
@@ -112,10 +121,13 @@ fn noop_after_stage_flush(_: &Path, _: &Path) -> io::Result<()> {
 // Each variant names which paths exist afterwards, so callers decide on
 // source rollback, source removal or backup retention without parsing text.
 pub(crate) enum PublishOutcome {
-    // `dst` holds the new bytes, its parent is fsynced and any backup is gone.
-    Published,
-    // Published durably, but the backup could not be removed and remains as
-    // residue for manual cleanup; the source may still be removed.
+    // `dst` holds the new bytes and its parent is fsynced. A replaced entry
+    // is at `displaced`; `None` when `dst` was free.
+    Published {
+        displaced: Option<Displaced>,
+    },
+    // Published durably, but where the replaced entry went could not be
+    // settled; it is at `backup` or in the Trash. The source may be removed.
     PublishedBackupRetained {
         backup: PathBuf,
         cleanup_error: String,
@@ -142,13 +154,21 @@ pub(crate) enum PublishOutcome {
 
 // Stage before replacement; retain recovery backups and remove sources only after durable publication.
 pub(crate) fn move_replacing_with(src: &Path, dst: &Path, seams: MoveSeams) -> Result<(), String> {
+    move_replacing_recorded(src, dst, seams).map(|_| ())
+}
+
+pub(crate) fn move_replacing_recorded(
+    src: &Path,
+    dst: &Path,
+    seams: MoveSeams,
+) -> Result<Option<Displaced>, String> {
     // FIFOs and sockets would block the first `open(2)`; devices have no
     // copyable byte stream.
     if let SourceKind::Unsupported(msg) = classify_source(src).map_err(|e| e.to_string())? {
         return Err(msg);
     }
     match (seams.initial_rename)(src, dst) {
-        Ok(()) => finish_fast_path_move(src, dst, &seams),
+        Ok(()) => finish_fast_path_move(src, dst, &seams).map(|()| None),
         Err(e) if !seams.replace && e.raw_os_error() == Some(libc::EEXIST) => {
             Err(destination_exists(dst))
         }
@@ -185,11 +205,6 @@ fn finish_fast_path_move(src: &Path, dst: &Path, seams: &MoveSeams) -> Result<()
         }
     }
     Ok(())
-}
-
-// Generic `std::fs::rename` does not coerce to the `MoveSeams` fn-pointer type.
-fn rename_paths(src: &Path, dst: &Path) -> io::Result<()> {
-    std::fs::rename(src, dst)
 }
 
 // No-replace rename via `renameat2(RENAME_NOREPLACE)`.
@@ -379,17 +394,25 @@ fn reserve_and_copy_dir(
     Ok(())
 }
 
-// Same-filesystem branch for a type mismatch or non-empty directory: renames
-// `src` to a sibling of `dst`, publishes it with backup rollback, and renames
-// it back to `src` on publish failure.
-fn stage_same_fs_replace(src: &Path, dst: &Path, seams: MoveSeams) -> Result<(), String> {
+// Same-filesystem branch for an occupied destination: renames `src` to a
+// sibling of `dst`, publishes it with backup rollback, and renames it back to
+// `src` on publish failure.
+fn stage_same_fs_replace(
+    src: &Path,
+    dst: &Path,
+    seams: MoveSeams,
+) -> Result<Option<Displaced>, String> {
     let staged = reserve_unused_sibling(dst, "files-app-stage").map_err(|e| e.to_string())?;
-    (seams.publish_rename)(src, &staged).map_err(|e| e.to_string())?;
+    match (seams.publish_rename)(src, &staged) {
+        Ok(()) => {}
+        Err(e) if is_exdev(&e) => return stage_cross_fs_replace(src, dst, seams),
+        Err(e) => return Err(e.to_string()),
+    }
     match publish_with_backup(&staged, dst, &seams) {
-        PublishOutcome::Published => {
+        PublishOutcome::Published { displaced } => {
             // publish_with_backup only fsynced dst.parent().
             fsync_src_parent_if_distinct(src, dst, &seams)?;
-            Ok(())
+            Ok(displaced)
         }
         PublishOutcome::PublishedBackupRetained {
             backup,
@@ -580,7 +603,11 @@ pub(crate) fn stage_source_and_flush_with_progress(
 // Any failure keeps the source and old destination; a failed tail fsync
 // leaves the destination published and the source retained as a duplicate.
 // Source entries created or changed during the copy are kept and reported.
-fn stage_cross_fs_replace(src: &Path, dst: &Path, seams: MoveSeams) -> Result<(), String> {
+fn stage_cross_fs_replace(
+    src: &Path,
+    dst: &Path,
+    seams: MoveSeams,
+) -> Result<Option<Displaced>, String> {
     let (staged, copied) = stage_source_and_flush_with_progress(
         src,
         dst,
@@ -589,12 +616,13 @@ fn stage_cross_fs_replace(src: &Path, dst: &Path, seams: MoveSeams) -> Result<()
     )?;
 
     match publish_with_backup(&staged, dst, &seams) {
-        PublishOutcome::Published => {
+        PublishOutcome::Published { displaced } => {
             // A distinct error keeps the batch from claiming success while part
             // of the source is still visible.
             copied
                 .remove_from(src)
                 .map_err(|kept| source_kept(dst, &kept))
+                .map(|()| displaced)
         }
         PublishOutcome::PublishedBackupRetained {
             backup,

@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " bakgrundsåtgärder" }
 files-background-bcff44e4 = { "Bakgrund" }
 files-backup-aeadfce0 = { "Säkerhetskopiering" }
 files-backup-started-you-can-keep-working-98a0298c = { "Säkerhetskopieringen har startat. Du kan fortsätta arbeta medan den körs." }
-files-backup-was-removed-but-the-removal-ff915778 = { "säkerhetskopian togs bort men borttagningen är inte beständig än: " }{ $e }
 files-backups-3334fee2 = { "Säkerhetskopior" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Säkerhetskopior är upptagna. Försök igen om en stund." }
 files-bare-repository-a86ef95d = { "Bart arkiv" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Flyttade " }{ $n }{ " till papperskorgen, " }{ $f }{ " misslyckades" }
 files-moved-name-to-trash-4d5d36b2 = { "Flyttade " }{ $name }{ " till papperskorgen" }
+files-replace-name = { "Ersätt " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Flyttar { $count } objekt till papperskorgen
    *[other] Flyttar { $count } objekt till papperskorgen

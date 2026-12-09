@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " background actions" }
 files-background-bcff44e4 = { "Background" }
 files-backup-aeadfce0 = { "Backup" }
 files-backup-started-you-can-keep-working-98a0298c = { "Backup started. You can keep working while it runs." }
-files-backup-was-removed-but-the-removal-ff915778 = { "backup was removed but the removal is not yet durable: " }{ $e }
 files-backups-3334fee2 = { "Backups" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Backups are busy. Try again in a moment." }
 files-bare-repository-a86ef95d = { "Bare repository" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Moved " }{ $n }{ " to Trash, " }{ $f }{ " failed" }
 files-moved-name-to-trash-4d5d36b2 = { "Moved " }{ $name }{ " to Trash" }
+files-replace-name = { "Replace " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
         [one] Moving { $count } item to Trash
        *[other] Moving { $count } items to Trash
