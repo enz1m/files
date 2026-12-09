@@ -28,7 +28,7 @@ pub(crate) fn composition<'a>(
     native_drop_enabled: bool,
 ) -> Element<'a, Msg> {
     use crate::model::PlaceKind;
-    use enzui_widgets::phone::{NavItem, enz_header_button, enz_page_header, enz_phone_frame};
+    use enzui_widgets::phone::{NavItem, enz_header_button, enz_phone_frame};
     let places = crate::phone_places::open() && !model.search_active;
     let content_channel = channel.clone();
     let content: Element<'a, Msg> = if places {
@@ -53,11 +53,15 @@ pub(crate) fn composition<'a>(
         .height(Length::Shrink)
         .into()
     } else if places {
-        enz_page_header(
-            crate::i18n::tr(SIDEBAR_HEADER_TITLE).to_string(),
-            Some(Msg::PhoneBack),
-            vec![],
-        )
+        // the folders' header (below), with Back: the header keeps its size and style
+        enz_title_bar()
+            .id("files-app-window")
+            .height(46.0)
+            .padding_x(4.0)
+            .phone_large_title(true)
+            .title(crate::i18n::tr(SIDEBAR_HEADER_TITLE).to_string())
+            .leading(enz_header_button("arrow-left", Msg::PhoneBack))
+            .into_element()
     } else {
         let at_home = model.cwd == model.home;
         let title = if model.screen == Screen::Directory {
@@ -90,11 +94,12 @@ pub(crate) fn composition<'a>(
         actions.extend(toolbar_actions(model, false));
         let mut bar = enz_title_bar()
             .id("files-app-window")
-            // (a large title's bar is the height of the other apps' large-title rows)
-            .height(if up { 56.0 } else { 46.0 })
+            // one header in every folder: the large title, as the other apps' main screens, in a
+            // bar the height of their large-title rows; a subfolder only adds Up before it, so
+            // the header doesn't change size or style while browsing
+            .height(46.0)
             .padding_x(4.0)
-            // a tab's own folder (Home, Downloads, Pictures …): the large title, as the other apps'
-            .phone_large_title(!up)
+            .phone_large_title(true)
             .title(title)
             .actions(actions, Msg::ToggleToolbarOverflow)
             .action_dismiss(Msg::CloseToolbarOverflow)
