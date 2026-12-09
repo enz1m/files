@@ -90,8 +90,11 @@ pub(crate) fn composition<'a>(
         actions.extend(toolbar_actions(model, false));
         let mut bar = enz_title_bar()
             .id("files-app-window")
-            .height(56.0)
+            // (a large title's bar is the height of the other apps' large-title rows)
+            .height(if up { 56.0 } else { 46.0 })
             .padding_x(4.0)
+            // a tab's own folder (Home, Downloads, Pictures …): the large title, as the other apps'
+            .phone_large_title(!up)
             .title(title)
             .actions(actions, Msg::ToggleToolbarOverflow)
             .action_dismiss(Msg::CloseToolbarOverflow)
@@ -103,7 +106,7 @@ pub(crate) fn composition<'a>(
         bar = if up {
             bar.leading(enz_header_button("arrow-left", Msg::GoUp))
         } else {
-            bar.leading(iced::widget::Space::new().width(Length::Fixed(8.0)))
+            bar.leading(iced::widget::Space::new().width(Length::Fixed(4.0)))
         };
         bar.into_element()
     };
