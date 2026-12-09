@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.19" date="2026-12-09">
+      <description><p>Search keeps the folder visible until you type and names your query when nothing matches. Copying preserves hard links and sparse files, bulk rename reports names it skipped, and the history controls keep keyboard focus.</p></description>
+    </release>
     <release version="0.1.18" date="2026-12-06">
       <description><p>Files with very long names can be copied, moved and trashed, and cancelling a copy stops it and shows the outcome in the activity list.</p></description>
     </release>
