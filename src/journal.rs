@@ -244,7 +244,7 @@ pub(crate) enum InverseOp {
         to: PathBuf,
         expected_from_inode: InodeIdent,
     },
-    // Take the incoming item off `dst` (back to `src` after a move, removed
+    // Take the incoming item off `dst` (back to `src` after a move, trashed
     // after a copy), then return the displaced item to `dst`. A failed
     // return puts the incoming item back.
     UndoReplace {

@@ -103,7 +103,7 @@ fn moving_over_a_file_trashes_it_and_undo_restores_both() {
 }
 
 #[test]
-fn copying_over_a_file_trashes_it_and_undo_removes_the_copy() {
+fn copying_over_a_file_trashes_it_and_undo_trashes_the_copy() {
     let scratch = ScratchDir::new("replace-copy-file");
     let _home = TrashHome::set(&scratch.path().join("data"));
     let src = scratch.path().join("in/report.txt");
@@ -113,6 +113,7 @@ fn copying_over_a_file_trashes_it_and_undo_removes_the_copy() {
 
     let record = replace(&src, &dst, ClipMode::Copy);
     let (trashed_path, _) = trashed(&record);
+    assert_eq!(fs::read(&trashed_path).unwrap(), b"old");
     assert_eq!(fs::read(&dst).unwrap(), b"new");
     assert_eq!(fs::read(&src).unwrap(), b"new");
 
@@ -122,8 +123,11 @@ fn copying_over_a_file_trashes_it_and_undo_removes_the_copy() {
     assert_eq!(result, InverseResult::Applied);
     assert_eq!(fs::read(&dst).unwrap(), b"old");
     assert_eq!(fs::read(&src).unwrap(), b"new", "the source is untouched");
-    assert!(!trashed_path.exists());
     assert_eq!(entries(&scratch.path().join("out")), ["report.txt"]);
+    // The undone copy may have been edited since, so it stays recoverable
+    // in the Trash, under the name the restored entry had there.
+    assert_eq!(entries(trashed_path.parent().unwrap()), ["report.txt"]);
+    assert_eq!(fs::read(&trashed_path).unwrap(), b"new");
 }
 
 #[test]
@@ -460,7 +464,8 @@ fn a_replace_onto_another_filesystem_uses_its_trash_and_is_undone() {
         assert_eq!(fs::read(dst.join("old.jpg")).unwrap(), b"old");
         assert!(!dst.join("a.jpg").exists(), "{tag}");
         assert_eq!(fs::read(src.join("a.jpg")).unwrap(), b"new", "{tag}");
-        assert!(!trashed_path.exists(), "{tag}");
+        // An undone copy goes to the Trash under the name the old folder had.
+        assert_eq!(trashed_path.exists(), mode == ClipMode::Copy, "{tag}");
         assert_eq!(entries(&mount_dir.join(format!("out-{tag}"))), ["album"]);
     }
 }

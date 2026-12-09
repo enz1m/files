@@ -66,7 +66,7 @@ enum Parked {
     Source,
     // Copied back across filesystems to the move's source and removed from `dst`.
     SourceCopied,
-    // Renamed to a private sibling of `dst`, to be removed after the return.
+    // Renamed to a private sibling of `dst`, trashed after the return.
     Aside(std::path::PathBuf),
 }
 
@@ -152,10 +152,10 @@ fn undo_replace_dispatch(
     }
     match parked {
         Parked::Aside(aside) => {
-            if let Err(e) = crate::services::remove_copied_stage(&aside) {
+            if let Err(e) = retire_parked_copy(&aside, dst) {
                 return InverseResult::Failed(crate::i18n::format(
                     "files-cleanup-incomplete-residue-at-could-not-abac9d1d",
-                    &[("arg0", aside.display().to_string()), ("e", e.to_string())],
+                    &[("arg0", aside.display().to_string()), ("e", e)],
                 ));
             }
             if let Err(e) = (hooks.sync_parent_impl)(dst) {
@@ -170,6 +170,30 @@ fn undo_replace_dispatch(
         Parked::SourceCopied => {}
     }
     InverseResult::Applied
+}
+
+// The identity check cannot see edits made in place since the copy, and the
+// source may be gone, so the undone copy goes to the Trash under its
+// destination name. It is removed only where that filesystem has no Trash.
+fn retire_parked_copy(aside: &Path, dst: &Path) -> Result<(), String> {
+    use crate::trash::{PublishCustody, TrashError};
+    let Some(home) = crate::trash::replacement_home() else {
+        return crate::services::remove_copied_stage(aside).map_err(|e| e.to_string());
+    };
+    match crate::trash::move_to_trash_as(aside, dst, &home) {
+        Ok(_) => Ok(()),
+        Err(
+            err @ TrashError::Pending {
+                custody:
+                    PublishCustody::Destination | PublishCustody::Both | PublishCustody::Uncertain,
+                ..
+            },
+        ) => Err(err.status_line(dst)),
+        Err(_) if nofollow_exists(aside) => {
+            crate::services::remove_copied_stage(aside).map_err(|e| e.to_string())
+        }
+        Err(err) => Err(err.status_line(dst)),
+    }
 }
 
 fn park_incoming(
