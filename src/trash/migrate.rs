@@ -125,7 +125,7 @@ fn is_regular_file(path: &Path) -> bool {
 }
 
 // Copies a folder or symlink to a hidden name in `files_dir`, renames it to
-// `unique` without replacing, then removes the copied source entries.
+// `unique` without replacing, then removes the copied source entries it can.
 fn copy_into_place(source: &Path, files_dir: &Path, unique: &str) -> Result<(), Custody> {
     let stage = files_dir.join(STAGE_NAME);
     let Ok(copied) = crate::services::copy_new_for_move(source, &stage) else {
@@ -142,7 +142,14 @@ fn copy_into_place(source: &Path, files_dir: &Path, unique: &str) -> Result<(), 
             Err(_) => Err(Custody::Both),
         };
     }
-    copied.remove_from(source).map_err(|_| Custody::Both)
+    if copied.remove_from(source).is_err() {
+        // A read-only folder keeps its entries until it is made writable.
+        let _ = crate::services::make_dirs_writable(source);
+        let _ = copied.remove_from(source);
+    }
+    // The placed copy is whole. Whatever source entries remain lose their
+    // record with the caller's success, so they are never copied again.
+    Ok(())
 }
 
 // The record's bytes when it is a regular file the Trash listing accepts with
@@ -307,6 +314,34 @@ mod tests {
             .collect();
         names.sort();
         assert_eq!(names, ["dir", "link", "taken"]);
+    }
+
+    // Each launch retries what is left with a record, so a source that cannot
+    // be removed must not be copied again.
+    #[test]
+    fn a_read_only_folder_is_placed_once() {
+        use std::os::unix::fs::PermissionsExt;
+        let scratch = ScratchDir::new("trash-migrate-readonly");
+        let source = scratch.path().join("private");
+        let files = scratch.path().join("files");
+        fs::create_dir_all(source.join("ro/sub")).unwrap();
+        fs::write(source.join("ro/sub/inner"), "inner").unwrap();
+        fs::set_permissions(source.join("ro/sub"), fs::Permissions::from_mode(0o555)).unwrap();
+        fs::set_permissions(source.join("ro"), fs::Permissions::from_mode(0o555)).unwrap();
+        fs::create_dir_all(&files).unwrap();
+
+        assert!(copy_into_place(&source.join("ro"), &files, "ro").is_ok());
+
+        assert_eq!(
+            fs::read_to_string(files.join("ro/sub/inner")).unwrap(),
+            "inner"
+        );
+        assert_eq!(
+            fs::metadata(files.join("ro/sub")).unwrap().permissions().mode() & 0o777,
+            0o555
+        );
+        assert!(source.join("ro").symlink_metadata().is_err());
+        crate::services::remove_copied_stage(&files.join("ro")).unwrap();
     }
 
     #[test]

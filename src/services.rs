@@ -678,7 +678,7 @@ mod stage;
 pub(crate) use publish::perform_conflict_choice;
 pub(crate) use publish::{
     CopiedSources, CopyProgress, perform_conflict_choice_with_progress, plan_paste,
-    plan_trash_restore, remove_copied_stage, remove_emptied_merge_sources,
+    make_dirs_writable, plan_trash_restore, remove_copied_stage, remove_emptied_merge_sources,
     remove_stage_residue_fallible, reserve_unused_sibling, source_kept,
 };
 #[cfg(test)]

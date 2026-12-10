@@ -345,14 +345,14 @@ pub(crate) fn remove_stage_residue_fallible(path: &Path) -> io::Result<()> {
 pub(crate) fn remove_copied_stage(path: &Path) -> io::Result<()> {
     match remove_stage_residue_fallible(path) {
         Err(err) if err.kind() == io::ErrorKind::PermissionDenied => {
-            make_staged_dirs_writable(path)?;
+            make_dirs_writable(path)?;
             remove_stage_residue_fallible(path)
         }
         result => result,
     }
 }
 
-fn make_staged_dirs_writable(path: &Path) -> io::Result<()> {
+pub(crate) fn make_dirs_writable(path: &Path) -> io::Result<()> {
     use rustix::fs::{CWD, Mode, OFlags, openat};
     use std::os::fd::AsRawFd;
     use std::os::unix::fs::PermissionsExt;
@@ -370,7 +370,7 @@ fn make_staged_dirs_writable(path: &Path) -> io::Result<()> {
     let writable = dir.metadata()?.permissions().mode() | 0o700;
     std::fs::set_permissions(&retained, std::fs::Permissions::from_mode(writable))?;
     for child in std::fs::read_dir(retained)? {
-        make_staged_dirs_writable(&child?.path())?;
+        make_dirs_writable(&child?.path())?;
     }
     Ok(())
 }
