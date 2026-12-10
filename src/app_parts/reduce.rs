@@ -281,6 +281,13 @@ impl App {
             Msg::TrashSelection => self.reduce_trash_selection(message),
             Msg::TrashFinished { .. } => self.reduce_trash_finished(message),
             Msg::TrashLoaded { .. } => self.reduce_trash_loaded(message),
+            Msg::PrivateTrashMigrated { moved } => {
+                if moved > 0 && self.model.screen == Screen::Trash {
+                    self.dispatch_trash_load()
+                } else {
+                    Task::none()
+                }
+            }
             Msg::SelectTrashEntry { .. } => self.reduce_select_trash_entry(message),
             Msg::RestoreFromTrash(..) => self.reduce_restore_from_trash(message),
             Msg::TrashRestorePlanned { .. } => self.reduce_trash_restore_planned(message),

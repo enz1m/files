@@ -140,6 +140,10 @@ pub(crate) enum Msg {
         generation: u64,
         listing: crate::trash::TrashListing,
     },
+    // Items from the sandbox-private Trash moved into the shared one.
+    PrivateTrashMigrated {
+        moved: usize,
+    },
     // Select a Trash row without performing a destructive action. Modifier
     // state is forwarded by the row so Ctrl/Cmd toggles and Shift extends in
     // Trash's own display order.

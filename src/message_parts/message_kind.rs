@@ -47,6 +47,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::TrashSelection => "TrashSelection",
             Self::TrashFinished { .. } => "TrashFinished",
             Self::TrashLoaded { .. } => "TrashLoaded",
+            Self::PrivateTrashMigrated { .. } => "PrivateTrashMigrated",
             Self::SelectTrashEntry { .. } => "SelectTrashEntry",
             Self::RestoreFromTrash(..) => "RestoreFromTrash",
             Self::TrashRestorePlanned { .. } => "TrashRestorePlanned",

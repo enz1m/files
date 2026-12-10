@@ -19,14 +19,12 @@ pub(crate) struct AppPrivateRoots {
 }
 
 impl AppPrivateRoots {
-    // Snapshot `$XDG_DATA_HOME` (fallback `$HOME/.local/share`) and
-    // `$XDG_CACHE_HOME` (fallback `$HOME/.cache`). Relative roots are
-    // discarded per the XDG spec.
+    // Snapshot the data home and `$XDG_CACHE_HOME` (fallback `$HOME/.cache`).
+    // Relative roots are discarded per the XDG spec.
     #[must_use]
     pub(crate) fn from_env() -> Self {
         let home = non_empty_absolute("HOME");
-        let data_home = non_empty_absolute("XDG_DATA_HOME")
-            .or_else(|| home.as_ref().map(|h| h.join(".local/share")));
+        let data_home = host_data_home(sandboxed(), non_empty_absolute);
         let cache_home = non_empty_absolute("XDG_CACHE_HOME")
             .or_else(|| home.as_ref().map(|h| h.join(".cache")));
         Self {
@@ -61,6 +59,35 @@ impl AppPrivateRoots {
             Err(_) => ThumbnailCacheAuthority::Unavailable,
         }
     }
+}
+
+// Whether Files runs inside a Flatpak sandbox.
+fn sandboxed() -> bool {
+    Path::new("/.flatpak-info").exists()
+}
+
+// The data home that holds the user's shared Trash. A sandbox remaps
+// `$XDG_DATA_HOME` to an app-private directory that other apps never see, so
+// there the host's `$HOST_XDG_DATA_HOME` (fallback `$HOME/.local/share`) is
+// used instead; the app's filesystem permission covers the host home.
+fn host_data_home(sandboxed: bool, env: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+    let home = || env("HOME").map(|h| h.join(".local/share"));
+    if sandboxed {
+        env("HOST_XDG_DATA_HOME").or_else(home)
+    } else {
+        env("XDG_DATA_HOME").or_else(home)
+    }
+}
+
+// The app-private Trash an older sandboxed Files used, when it differs from
+// the shared home Trash `data_home` resolves to.
+#[must_use]
+pub(crate) fn sandbox_private_trash(data_home: &Path) -> Option<PathBuf> {
+    if !sandboxed() {
+        return None;
+    }
+    let private = non_empty_absolute("XDG_DATA_HOME")?;
+    (private != data_home).then(|| private.join(HOME_TRASH_DIR_NAME))
 }
 
 fn non_empty_absolute(key: &str) -> Option<PathBuf> {
@@ -275,6 +302,39 @@ mod tests {
     use super::*;
     use enzui_test_support::test_scratch::ScratchDir;
     use std::os::unix::fs::DirBuilderExt;
+
+    fn fake_env(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<PathBuf> {
+        let vars: Vec<(String, PathBuf)> = vars
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), PathBuf::from(v)))
+            .collect();
+        move |key| vars.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())
+    }
+
+    #[test]
+    fn sandboxed_data_home_is_the_host_one() {
+        let env = fake_env(&[
+            ("HOME", "/home/u"),
+            ("XDG_DATA_HOME", "/home/u/.var/app/f/data"),
+            ("HOST_XDG_DATA_HOME", "/home/u/data"),
+        ]);
+        assert_eq!(
+            host_data_home(true, &env),
+            Some(PathBuf::from("/home/u/data"))
+        );
+        assert_eq!(
+            host_data_home(false, &env),
+            Some(PathBuf::from("/home/u/.var/app/f/data"))
+        );
+        let env = fake_env(&[
+            ("HOME", "/home/u"),
+            ("XDG_DATA_HOME", "/home/u/.var/app/f/data"),
+        ]);
+        assert_eq!(
+            host_data_home(true, &env),
+            Some(PathBuf::from("/home/u/.local/share"))
+        );
+    }
 
     #[test]
     fn symlink_at_trash_leaf_is_refused_and_left_in_place() {

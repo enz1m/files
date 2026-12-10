@@ -208,7 +208,7 @@ fn is_safe_relative_trash_path(path: &Path) -> bool {
 
 // `verify_path` is `Some` for the pathname entry, which must catch a same-length
 // replacement; `openat` never re-resolves, so the descriptor entry passes `None`.
-fn scan_open_trashinfo(
+pub(super) fn scan_open_trashinfo(
     file: &std::fs::File,
     verify_path: Option<&Path>,
     topdir: Option<&Path>,

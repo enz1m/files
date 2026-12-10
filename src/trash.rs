@@ -991,6 +991,9 @@ pub(crate) fn permanent_delete_batch_descriptor_bound(
 
 #[path = "trash/listing.rs"]
 mod listing;
+#[path = "trash/migrate.rs"]
+mod migrate;
+pub(crate) use migrate::migrate_private_trash;
 #[path = "trash/restore.rs"]
 mod restore;
 

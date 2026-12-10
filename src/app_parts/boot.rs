@@ -725,7 +725,8 @@ impl App {
             crate::shell_work::run(services::recover_copy_stages),
             |()| Msg::Noop,
         );
-        (app, Task::batch([task, recovery]))
+        let migration = app.private_trash_migration();
+        (app, Task::batch([task, recovery, migration]))
     }
 
     pub(crate) fn boot_with_arguments(

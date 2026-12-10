@@ -277,6 +277,30 @@ impl App {
         )
     }
 
+    // Moves what an older sandboxed Files left in its private Trash into the
+    // shared home Trash, on every boot until none is left.
+    pub(crate) fn private_trash_migration(&self) -> Task<Msg> {
+        let Some(private) = private_data::sandbox_private_trash(&self.shared.home_data_dir) else {
+            return Task::none();
+        };
+        if !private.join("files").is_dir() {
+            return Task::none();
+        }
+        let Some(home) = self.build_home_trash_root_authority() else {
+            return Task::none();
+        };
+        let home_trash = self
+            .shared
+            .home_data_dir
+            .join(private_data::HOME_TRASH_DIR_NAME);
+        Task::perform(
+            crate::shell_work::run(move || {
+                crate::trash::migrate_private_trash(&private, &home_trash, &home)
+            }),
+            |moved| Msg::PrivateTrashMigrated { moved },
+        )
+    }
+
     // `None` when the home authority or either `files/`/`info/` sub-root is
     // unavailable; those rows are then refused per entry.
     fn build_home_trash_root_authority(&self) -> Option<private_data::TrashRootAuthority> {
