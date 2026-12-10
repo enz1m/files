@@ -348,16 +348,48 @@ fn copy_source_exclusive(
 // Copies `src` to the new path `dst` and syncs it, refusing FIFOs, sockets and
 // devices. Returns the source entries copied, for removing exactly those.
 pub(crate) fn copy_new_for_move(src: &Path, dst: &Path) -> Result<CopiedSources, String> {
+    let mut entry_copied = || {};
+    let mut progress = CopyProgress::new(None, &mut entry_copied);
+    copy_new_synced(src, dst, &mut progress)
+}
+
+// Like [`copy_new_for_move`], but FIFOs and sockets, which hold no bytes, are
+// recreated, and device nodes inside a folder are left out. Also returns the
+// device nodes left out.
+pub(crate) fn copy_new_keeping_special_files(
+    src: &Path,
+    dst: &Path,
+) -> Result<(CopiedSources, Vec<PathBuf>), String> {
+    use std::os::unix::fs::FileTypeExt;
+    let md = src.symlink_metadata().map_err(|e| e.to_string())?;
+    if md.file_type().is_fifo() || md.file_type().is_socket() {
+        super::publish::recreate_special_file(&md, dst).map_err(transfer_error)?;
+        if let Err(err) = dst.parent().map_or(Ok(()), fsync_dir) {
+            let cleanup = remove_stage_residue_report(dst);
+            return Err(format!("{}{cleanup}", transfer_error(err)));
+        }
+        let mut copied = CopiedSources::default();
+        copied.record(src, &md);
+        return Ok((copied, Vec::new()));
+    }
+    let mut entry_copied = || {};
+    let mut progress = CopyProgress::new(None, &mut entry_copied).keeping_special_files();
+    let copied = copy_new_synced(src, dst, &mut progress)?;
+    Ok((copied, progress.take_skipped_devices()))
+}
+
+fn copy_new_synced(
+    src: &Path,
+    dst: &Path,
+    progress: &mut CopyProgress<'_>,
+) -> Result<CopiedSources, String> {
     let src_kind = classify_source(src).map_err(|e| e.to_string())?;
     if let SourceKind::Unsupported(msg) = &src_kind {
         return Err(msg.clone());
     }
-    let mut entry_copied = || {};
-    let mut progress = CopyProgress::new(None, &mut entry_copied);
-    let copied =
-        copy_source_exclusive(&src_kind, src, dst, &mut progress).map_err(transfer_error)?;
-    if let Err(err) = fsync_staged(dst, &progress) {
-        let cleanup = remove_stage_residue_report(dst);
+    let copied = copy_source_exclusive(&src_kind, src, dst, progress).map_err(transfer_error)?;
+    if let Err(err) = fsync_staged(dst, progress) {
+        let cleanup = remove_copied_stage_report(dst);
         return Err(format!("{err}{cleanup}"));
     }
     Ok(copied)

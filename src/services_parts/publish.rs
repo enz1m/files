@@ -205,7 +205,7 @@ fn fsync_tree(root: &Path, progress: &CopyProgress<'_>) -> Result<(), String> {
         }
         if ft.is_dir() {
             fsync_tree(&path, progress)?;
-        } else {
+        } else if ft.is_file() {
             fsync_file(&path).map_err(transfer_error)?;
         }
     }
@@ -383,6 +383,9 @@ pub(crate) struct CopyProgress<'a> {
     cancelled: Option<&'a dyn Fn() -> bool>,
     entry_copied: &'a mut dyn FnMut(),
     interrupted: std::cell::Cell<bool>,
+    // When set, nested FIFOs and sockets are recreated and device nodes are
+    // left out and listed here instead of failing the copy.
+    skipped_devices: Option<Vec<PathBuf>>,
 }
 
 impl<'a> CopyProgress<'a> {
@@ -394,7 +397,19 @@ impl<'a> CopyProgress<'a> {
             cancelled,
             entry_copied,
             interrupted: std::cell::Cell::new(false),
+            skipped_devices: None,
         }
+    }
+
+    // Recreates nested FIFOs and sockets, which hold no bytes, and leaves out
+    // device nodes, which an unprivileged copy cannot create.
+    pub(crate) fn keeping_special_files(mut self) -> Self {
+        self.skipped_devices = Some(Vec::new());
+        self
+    }
+
+    pub(crate) fn take_skipped_devices(&mut self) -> Vec<PathBuf> {
+        self.skipped_devices.take().unwrap_or_default()
     }
 
     pub(crate) fn check(&self) -> io::Result<()> {
@@ -426,6 +441,7 @@ fn copy_tree_entries(
     copied: &mut CopiedSources,
     links: &mut HashMap<EntryIdentity, PathBuf>,
 ) -> Result<(), String> {
+    use std::os::unix::fs::FileTypeExt;
     let rd = std::fs::read_dir(src).map_err(|e| e.to_string())?;
     for dent in rd {
         progress.check().map_err(transfer_error)?;
@@ -455,6 +471,13 @@ fn copy_tree_entries(
             let read = copy_file_with_links(&child_src, &child_dst, progress, Some(links))
                 .map_err(transfer_error)?;
             copied.record(&child_src, &read);
+        } else if let Some(skipped) = progress.skipped_devices.as_mut() {
+            if ft.is_block_device() || ft.is_char_device() {
+                skipped.push(child_src);
+                continue;
+            }
+            recreate_special_file(&md, &child_dst).map_err(transfer_error)?;
+            copied.record(&child_src, &md);
         } else {
             return Err(crate::i18n::format(
                 "files-cannot-stage-unsupported-nested-file-type-0219b50d",
@@ -467,6 +490,34 @@ fn copy_tree_entries(
         (progress.entry_copied)();
     }
     Ok(())
+}
+
+// Creates a FIFO or socket node like `source` at the new path `dst`, with its
+// permission bits and times. Nothing opens either node.
+pub(crate) fn recreate_special_file(source: &std::fs::Metadata, dst: &Path) -> io::Result<()> {
+    use rustix::fs::{AtFlags, CWD, FileType, Mode, Timespec, Timestamps};
+    use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+    let ft = source.file_type();
+    let kind = if ft.is_fifo() {
+        FileType::Fifo
+    } else if ft.is_socket() {
+        FileType::Socket
+    } else {
+        return Err(io::Error::from(io::ErrorKind::InvalidInput));
+    };
+    rustix::fs::mknodat(CWD, dst, kind, Mode::from_raw_mode(0o600), 0)?;
+    let times = Timestamps {
+        last_access: Timespec {
+            tv_sec: source.atime(),
+            tv_nsec: source.atime_nsec() as _,
+        },
+        last_modification: Timespec {
+            tv_sec: source.mtime(),
+            tv_nsec: source.mtime_nsec() as _,
+        },
+    };
+    rustix::fs::utimensat(CWD, dst, &times, AtFlags::SYMLINK_NOFOLLOW)?;
+    std::fs::set_permissions(dst, std::fs::Permissions::from_mode(copied_mode(source)))
 }
 
 // The permission bits a copy keeps: everything but setuid and setgid, which a

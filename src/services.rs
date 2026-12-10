@@ -677,13 +677,15 @@ mod stage;
 #[cfg(test)]
 pub(crate) use publish::perform_conflict_choice;
 pub(crate) use publish::{
-    CopiedSources, CopyProgress, perform_conflict_choice_with_progress, plan_paste,
-    make_dirs_writable, plan_trash_restore, remove_copied_stage, remove_emptied_merge_sources,
+    CopiedSources, CopyProgress, make_dirs_writable, perform_conflict_choice_with_progress,
+    plan_paste, plan_trash_restore, remove_copied_stage, remove_emptied_merge_sources,
     remove_stage_residue_fallible, reserve_unused_sibling, source_kept,
 };
 #[cfg(test)]
 pub(crate) use stage::{MoveSeams, move_replacing_recorded, move_replacing_with};
-pub(crate) use stage::{copy_new_for_move, rename_paths_no_replace};
+pub(crate) use stage::{
+    copy_new_for_move, copy_new_keeping_special_files, rename_paths_no_replace,
+};
 pub(crate) use stage::{
     is_cross_filesystem_error, move_replacing, move_without_replacing, rename_reversing,
     same_fs_no_replace_rename,
