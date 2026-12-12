@@ -436,7 +436,7 @@ struct App {
     unmount_service: services::UnmountService,
     unmount_operations: std::collections::BTreeMap<u64, HelperOwner>,
     next_unmount_generation: u64,
-    grid_scroll_at: Option<std::time::Instant>,
+    grid_scroll_at: Option<std::sync::Arc<std::sync::Mutex<std::time::Instant>>>,
     // Abort handles for the currently realised thumbnail window.
     thumbnail_operations: std::collections::HashMap<std::path::PathBuf, iced::task::Handle>,
     // Realised requests waiting for a decode slot; a scroll can discard them

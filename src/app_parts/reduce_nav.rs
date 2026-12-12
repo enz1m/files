@@ -260,10 +260,13 @@ impl App {
             return Task::none();
         }
         self.model.grid_scroll_y = offset;
-        if self.grid_scroll_at.replace(std::time::Instant::now()).is_none() {
-            return self.settle_grid_scroll();
+        let now = std::time::Instant::now();
+        if let Some(last) = &self.grid_scroll_at {
+            *last.lock().unwrap_or_else(|e| e.into_inner()) = now;
+            return Task::none();
         }
-        Task::none()
+        self.grid_scroll_at = Some(std::sync::Arc::new(std::sync::Mutex::new(now)));
+        self.settle_grid_scroll()
     }
 
     pub(crate) fn nav_downloads_scrolled(&mut self, message: Msg) -> Task<Msg> {

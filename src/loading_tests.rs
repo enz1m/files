@@ -236,7 +236,8 @@ fn scrolling_defers_new_decodes_and_discards_tiles_that_passed() {
     let _ = app.update(Msg::GridScrolled(6000.0));
     assert!(app.thumbnail_operations.is_empty());
     assert!(passing.keys().all(|p| !app.thumbnail_queue.contains_key(p)));
-    app.grid_scroll_at = Some(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    *app.grid_scroll_at.as_ref().unwrap().lock().unwrap() =
+        std::time::Instant::now() - std::time::Duration::from_secs(1);
     let _decodes = app.update(Msg::GridScrollSettled);
     assert_eq!(
         app.thumbnail_operations.len(),

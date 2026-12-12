@@ -207,7 +207,11 @@ pub(crate) fn stamp(path: PathBuf, modified: Option<SystemTime>) -> Option<Stamp
 
 // A cancelled ticket can leave a decoder running inside a codec. Hold the
 // permit on the worker so the next visible tile wakes when it actually exits.
-static DECODERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAX_CONCURRENT_DECODES);
+static DECODERS: std::sync::LazyLock<tokio::sync::Semaphore> = std::sync::LazyLock::new(|| {
+    // Leave capacity for input and rendering on small systems.
+    let cpus = std::thread::available_parallelism().map_or(1, usize::from);
+    tokio::sync::Semaphore::new((cpus / 2).clamp(1, MAX_CONCURRENT_DECODES))
+});
 
 pub(crate) async fn decode_visible(
     request: Request,

@@ -6,17 +6,27 @@ impl App {
     // One trailing timer for the entire gesture. Keep cached previews and
     // retire offscreen work immediately, but do not feed codecs passing tiles.
     pub(crate) fn settle_grid_scroll(&mut self) -> Task<Msg> {
-        let Some(last) = self.grid_scroll_at else {
+        const QUIET: std::time::Duration = std::time::Duration::from_millis(140);
+        let Some(last) = self.grid_scroll_at.clone() else {
             return Task::none();
         };
-        let remaining = std::time::Duration::from_millis(140).saturating_sub(last.elapsed());
-        if remaining.is_zero() {
+        // Input can arrive between the timer firing and handling its reply.
+        if last.lock().unwrap_or_else(|e| e.into_inner()).elapsed() >= QUIET {
             self.grid_scroll_at = None;
             return Task::none();
         }
-        Task::perform(crate::shell_work::delay(remaining), |()| {
-            Msg::GridScrollSettled
-        })
+        Task::perform(
+            async move {
+                loop {
+                    let elapsed = last.lock().unwrap_or_else(|e| e.into_inner()).elapsed();
+                    if elapsed >= QUIET {
+                        return;
+                    }
+                    crate::shell_work::delay(QUIET - elapsed).await;
+                }
+            },
+            |()| Msg::GridScrollSettled,
+        )
     }
 
     pub(crate) fn schedule_inspector(&mut self) -> Task<Msg> {
