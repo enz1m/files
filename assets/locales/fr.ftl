@@ -1855,3 +1855,5 @@ files-no-results-for-query = { "Aucun résultat pour « " }{ $query }{ " »" }
 files-searched-place-and-subfolders = { "Recherche effectuée dans « " }{ $place }{ " » et ses sous-dossiers." }
 files-searched-only-place = { "Seul « " }{ $place }{ " » a été parcouru." }
 files-no-items-match-the-filters = { "Aucun élément ne correspond aux filtres" }
+files-print-pdf = { "Imprimer…" }
+files-scan-document = { "Numériser…" }

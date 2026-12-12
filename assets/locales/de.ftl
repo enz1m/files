@@ -1860,3 +1860,5 @@ files-no-results-for-query = { "Keine Ergebnisse für „" }{ $query }{ "“" }
 files-searched-place-and-subfolders = { "„" }{ $place }{ "“ und seine Unterordner wurden durchsucht." }
 files-searched-only-place = { "Nur „" }{ $place }{ "“ wurde durchsucht." }
 files-no-items-match-the-filters = { "Keine Objekte entsprechen den Filtern" }
+files-print-pdf = { "Drucken…" }
+files-scan-document = { "Scannen…" }

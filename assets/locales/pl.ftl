@@ -1913,3 +1913,5 @@ files-no-results-for-query = { "Brak wyników dla „" }{ $query }{ "”" }
 files-searched-place-and-subfolders = { "Przeszukano folder „" }{ $place }{ "” i jego podfoldery." }
 files-searched-only-place = { "Przeszukano tylko folder „" }{ $place }{ "”." }
 files-no-items-match-the-filters = { "Żaden element nie pasuje do filtrów" }
+files-print-pdf = { "Drukuj…" }
+files-scan-document = { "Skanuj…" }

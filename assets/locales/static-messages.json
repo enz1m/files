@@ -2036,6 +2036,10 @@
     "files-previous-tab-9c8dd05c"
   ],
   [
+    "Print…",
+    "files-print-pdf"
+  ],
+  [
     "Project",
     "files-project-b41fdb2f"
   ],
@@ -2318,6 +2322,10 @@
   [
     "Scan for advertised SMB shares, or connect directly by server address.",
     "files-scan-for-advertised-smb-shares-or-b6485013"
+  ],
+  [
+    "Scan…",
+    "files-scan-document"
   ],
   [
     "Search",

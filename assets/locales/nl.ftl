@@ -1855,3 +1855,5 @@ files-no-results-for-query = { "Geen resultaten voor ‘" }{ $query }{ "’" }
 files-searched-place-and-subfolders = { "‘" }{ $place }{ "’ en de submappen zijn doorzocht." }
 files-searched-only-place = { "Alleen ‘" }{ $place }{ "’ is doorzocht." }
 files-no-items-match-the-filters = { "Geen items komen overeen met de filters" }
+files-print-pdf = { "Afdrukken…" }
+files-scan-document = { "Scannen…" }

@@ -1855,3 +1855,5 @@ files-no-results-for-query = { "Inga resultat för ”" }{ $query }{ "”" }
 files-searched-place-and-subfolders = { "Sökte i ”" }{ $place }{ "” och dess undermappar." }
 files-searched-only-place = { "Endast ”" }{ $place }{ "” söktes igenom." }
 files-no-items-match-the-filters = { "Inga objekt matchar filtren" }
+files-print-pdf = { "Skriv ut…" }
+files-scan-document = { "Skanna…" }

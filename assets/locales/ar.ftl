@@ -1971,3 +1971,5 @@ files-no-results-for-query = { "لا توجد نتائج لـ «" }{ $query }{ "
 files-searched-place-and-subfolders = { "تم البحث في " }{ $place }{ " ومجلداته الفرعية." }
 files-searched-only-place = { "تم البحث في " }{ $place }{ " فقط." }
 files-no-items-match-the-filters = { "لا توجد عناصر تطابق عوامل التصفية" }
+files-print-pdf = { "طباعة…" }
+files-scan-document = { "مسح ضوئي…" }

@@ -215,7 +215,7 @@ impl RowKind {
             RowKind::CreateLink => crate::i18n::tr("Create Link…"),
             RowKind::Rename => crate::i18n::tr("Rename"),
             RowKind::RenameMultiple => crate::i18n::tr("Rename Multiple\u{2026}"),
-            RowKind::PrintPdf => "Print…",
+            RowKind::PrintPdf => crate::i18n::tr("Print…"),
             RowKind::OpenWith => crate::i18n::tr("Open With\u{2026}"),
             RowKind::Properties => crate::i18n::tr("Properties"),
             RowKind::FolderColor => crate::i18n::tr("Folder Color\u{2026}"),

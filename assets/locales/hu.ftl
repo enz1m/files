@@ -1855,3 +1855,5 @@ files-no-results-for-query = { "Nincs találat erre: „" }{ $query }{ "”" }
 files-searched-place-and-subfolders = { "Keresés itt: „" }{ $place }{ "” és az almappái." }
 files-searched-only-place = { "Csak itt történt keresés: „" }{ $place }{ "”." }
 files-no-items-match-the-filters = { "Egy elem sem felel meg a szűrőknek" }
+files-print-pdf = { "Nyomtatás…" }
+files-scan-document = { "Szkennelés…" }

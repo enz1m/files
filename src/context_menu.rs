@@ -74,7 +74,7 @@ impl BackgroundRowKind {
         match self {
             Self::NewFolder => crate::i18n::tr("New Folder"),
             Self::NewFile => crate::i18n::tr("New File"),
-            Self::ScanDocument => "Scan…",
+            Self::ScanDocument => crate::i18n::tr("Scan…"),
             Self::Paste => crate::i18n::tr("Paste"),
             Self::PasteAsLink => crate::i18n::tr("Paste as Link"),
             Self::SelectAll => crate::i18n::tr("Select All"),
