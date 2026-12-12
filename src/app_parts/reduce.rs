@@ -308,6 +308,7 @@ impl App {
             }
             Msg::DrivesLoaded(..) => self.nav_drives_loaded(message),
             Msg::ListScrolled(..) => self.nav_list_scrolled(message),
+            Msg::GridScrollSettled => self.settle_grid_scroll(),
             Msg::GridScrolled(..) => self.nav_grid_scrolled(message),
             Msg::DownloadsScrolled(..) => self.nav_downloads_scrolled(message),
             Msg::ThumbnailLoaded(..) => self.nav_thumbnail_loaded(message),

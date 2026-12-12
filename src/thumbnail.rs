@@ -234,21 +234,12 @@ pub(crate) fn load(
             result: Err(crate::i18n::tr("Cancelled").to_owned()),
         };
     }
-    load_with_decoder(request, cache_roots, decode_source)
-}
 
-pub(crate) fn load_with_decoder<F>(
-    request: Request,
-    cache_roots: Option<Arc<ThumbnailNestedRoots>>,
-    decoder: F,
-) -> Outcome
-where
-    F: FnOnce(&Path, &str) -> Result<Handle, String>,
-{
     let stamp = request.stamp;
     let result =
-        load_inner(&stamp, &request.mime, cache_roots.as_deref(), decoder).map_err(|error| {
+        load_inner(&stamp, &request.mime, cache_roots.as_deref(), cancelled).map_err(|error| {
             if error.is_decode_failure()
+                && !cancelled()
                 && let Some(roots) = cache_roots.as_deref()
             {
                 let _ = write_failure_cache(&stamp, roots);
@@ -258,15 +249,19 @@ where
     Outcome { stamp, result }
 }
 
-fn load_inner<F>(
+fn check_cancelled(cancelled: &dyn Fn() -> bool) -> Result<(), LoadError> {
+    if cancelled() {
+        return Err(LoadError::Refusal(crate::i18n::tr("Cancelled").into()));
+    }
+    Ok(())
+}
+
+fn load_inner(
     stamp: &Stamp,
     mime: &str,
     cache_roots: Option<&ThumbnailNestedRoots>,
-    decoder: F,
-) -> Result<Handle, LoadError>
-where
-    F: FnOnce(&Path, &str) -> Result<Handle, String>,
-{
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Handle, LoadError> {
     if opted_out(&stamp.path) {
         return Err(LoadError::Refusal(
             crate::i18n::tr("thumbnailing disabled for this directory").into(),
@@ -316,7 +311,9 @@ where
             &uri,
             stamp.mtime,
             mime.starts_with("image/"),
+            cancelled,
         ) {
+            check_cancelled(cancelled)?;
             if !source_identity_matches(&stamp.path, &source_file)
                 .map_err(|e| LoadError::Refusal(e.into()))?
             {
@@ -326,17 +323,19 @@ where
             }
             return thumbnail_handle(handle).map_err(LoadError::Refusal);
         }
+        check_cancelled(cancelled)?;
         if cache_metadata_matches_admitted(&roots.failure, &name, &uri, stamp.mtime) {
             return Err(LoadError::Refusal(
                 crate::i18n::tr("a previous thumbnail attempt failed").into(),
             ));
         }
     }
+    check_cancelled(cancelled)?;
     let decoded = if mime.starts_with("image/") {
         let bytes = bounded_read(&mut source_file, MAX_SOURCE_BYTES).map_err(LoadError::Refusal)?;
-        decode_image_bytes(&bytes).map_err(|e| LoadError::DecodeFailed(e.into()))?
+        decode_image_bytes(&bytes, cancelled).map_err(|e| LoadError::DecodeFailed(e.into()))?
     } else {
-        decoder(&stamp.path, mime).map_err(|e| LoadError::DecodeFailed(e.into()))?
+        decode_source(&stamp.path, mime).map_err(|e| LoadError::DecodeFailed(e.into()))?
     };
     if !source_identity_matches(&stamp.path, &source_file)
         .map_err(|e| LoadError::Refusal(e.into()))?
@@ -345,11 +344,13 @@ where
             crate::i18n::tr("source replaced before publish").into(),
         ));
     }
+    check_cancelled(cancelled)?;
     let source_size = match &decoded {
         Handle::Rgba { width, height, .. } => Some((*width, *height)),
         _ => None,
     };
     let handle = thumbnail_handle(decoded).map_err(LoadError::DecodeFailed)?;
+    check_cancelled(cancelled)?;
     let Handle::Rgba {
         width,
         height,
@@ -377,10 +378,10 @@ where
     Ok(handle)
 }
 
-fn decode_image_bytes(bytes: &[u8]) -> Result<Handle, String> {
+fn decode_image_bytes(bytes: &[u8], cancelled: &dyn Fn() -> bool) -> Result<Handle, String> {
     let mut limits = DecodeLimits::DEFAULT;
     limits.max_encoded_bytes = MAX_SOURCE_BYTES;
-    enzui_resources::decode_static(bytes, &limits, || false)
+    enzui_resources::decode_static(bytes, &limits, cancelled)
         .map(|d| d.handle)
         .map_err(|e| e.to_string())
 }
@@ -517,6 +518,7 @@ fn read_valid_cache_admitted(
     uri: &str,
     mtime: u64,
     image: bool,
+    cancelled: &dyn Fn() -> bool,
 ) -> Option<Handle> {
     let mut file = root.open_entry_read(name).ok()?;
     #[cfg(test)]
@@ -537,7 +539,7 @@ fn read_valid_cache_admitted(
     } else {
         None
     };
-    let decoded = enzui_resources::decode_static(&bytes, &DecodeLimits::DEFAULT, || false).ok()?;
+    let decoded = enzui_resources::decode_static(&bytes, &DecodeLimits::DEFAULT, cancelled).ok()?;
     match (&decoded.handle, source) {
         (_, None) => Some(decoded.handle),
         (Handle::Rgba { width, height, .. }, Some(source))

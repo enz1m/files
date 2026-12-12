@@ -3,6 +3,22 @@
 use super::*;
 
 impl App {
+    // One trailing timer for the entire gesture. Keep cached previews and
+    // retire offscreen work immediately, but do not feed codecs passing tiles.
+    pub(crate) fn settle_grid_scroll(&mut self) -> Task<Msg> {
+        let Some(last) = self.grid_scroll_at else {
+            return Task::none();
+        };
+        let remaining = std::time::Duration::from_millis(140).saturating_sub(last.elapsed());
+        if remaining.is_zero() {
+            self.grid_scroll_at = None;
+            return Task::none();
+        }
+        Task::perform(crate::shell_work::delay(remaining), |()| {
+            Msg::GridScrollSettled
+        })
+    }
+
     pub(crate) fn schedule_inspector(&mut self) -> Task<Msg> {
         if !self.model.details_open || self.model.selection.len() != 1 {
             return Task::none();
@@ -33,7 +49,12 @@ impl App {
 
     pub(crate) fn schedule_thumbnails(&mut self) -> Task<Msg> {
         use std::collections::{BTreeMap, BTreeSet};
-        if !self.model.shared.features.enabled(features::FeatureId::Thumbnails) {
+        if !self
+            .model
+            .shared
+            .features
+            .enabled(features::FeatureId::Thumbnails)
+        {
             for (_, handle) in self
                 .thumbnail_operations
                 .drain()
@@ -140,6 +161,9 @@ impl App {
                 .insert(path, thumbnail::Request { stamp, mime });
         }
 
+        if self.grid_scroll_at.is_some() && self.model.view_mode == model::ViewMode::Grid {
+            return Task::none();
+        }
         // Promotion is the only place a blocking worker is created, which caps
         // active GStreamer pipelines at three instead of one per tile.
         let busy = self.thumbnail_operations.len();

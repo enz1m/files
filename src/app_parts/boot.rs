@@ -628,6 +628,7 @@ impl App {
             unmount_operations: std::collections::BTreeMap::new(),
             next_unmount_generation: 0,
             thumbnail_operations: std::collections::HashMap::new(),
+            grid_scroll_at: None,
             thumbnail_queue: std::collections::BTreeMap::new(),
             preview_cache: enzui_resources::HandleCache::new(thumbnail::PREVIEW_CACHE_BYTES),
             folder_measurements: folder_size::Measurements::default(),

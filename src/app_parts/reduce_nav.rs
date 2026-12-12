@@ -255,7 +255,14 @@ impl App {
         let Msg::GridScrolled(offset) = message else {
             unreachable!("misrouted message in nav_grid_scrolled");
         };
-        self.model.grid_scroll_y = offset.max(0.0);
+        let offset = offset.max(0.0);
+        if self.model.grid_scroll_y == offset {
+            return Task::none();
+        }
+        self.model.grid_scroll_y = offset;
+        if self.grid_scroll_at.replace(std::time::Instant::now()).is_none() {
+            return self.settle_grid_scroll();
+        }
         Task::none()
     }
 

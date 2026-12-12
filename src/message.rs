@@ -93,6 +93,7 @@ pub(crate) enum Msg {
     ListScrolled(f32),
     // Grid viewport moved; used to request only the visible thumbnail window.
     GridScrolled(f32),
+    GridScrollSettled,
     // Downloads list viewport moved; only the visible retained-history rows
     // are projected.
     DownloadsScrolled(f32),

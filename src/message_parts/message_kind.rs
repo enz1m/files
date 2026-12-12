@@ -27,6 +27,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::DirPrepared { .. } => "DirPrepared",
             Self::DrivesLoaded(..) => "DrivesLoaded",
             Self::ListScrolled(..) => "ListScrolled",
+            Self::GridScrollSettled => "GridScrollSettled",
             Self::GridScrolled(..) => "GridScrolled",
             Self::DownloadsScrolled(..) => "DownloadsScrolled",
             Self::ThumbnailLoaded(..) => "ThumbnailLoaded",

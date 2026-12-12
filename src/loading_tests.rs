@@ -206,3 +206,44 @@ fn late_sort_and_select_all_cannot_replace_newer_user_choices() {
     crate::file_clipboard_tests::drive(&mut app, sort);
     assert!(app.model.visible_provider.rows.is_empty());
 }
+
+#[test]
+fn scrolling_defers_new_decodes_and_discards_tiles_that_passed() {
+    use enzui_core::virtual_grid::TileGrid;
+    let (mut app, _) = App::new();
+    app.model.view_mode = model::ViewMode::Grid;
+    app.model
+        .grid_layout
+        .set(TileGrid::new(120.0, 120.0).stretch_for_width(480.0));
+    let root = tempfile::tempdir().unwrap();
+    app.model.set_entries(
+        (0..400)
+            .map(|i| model::FileEntry {
+                path: root.path().join(i.to_string()),
+                name: format!("{i:03}.jpg"),
+                kind: model::EntryKind::File,
+                size: 12,
+                modified: Some(std::time::SystemTime::now()),
+                is_hidden: false,
+                mime: "image/jpeg".into(),
+            })
+            .collect(),
+    );
+    let _timer = app.update(Msg::GridScrolled(120.0));
+    assert!(app.thumbnail_operations.is_empty());
+    assert!(!app.thumbnail_queue.is_empty());
+    let passing = app.thumbnail_queue.clone();
+    let _ = app.update(Msg::GridScrolled(6000.0));
+    assert!(app.thumbnail_operations.is_empty());
+    assert!(passing.keys().all(|p| !app.thumbnail_queue.contains_key(p)));
+    app.grid_scroll_at = Some(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    let _decodes = app.update(Msg::GridScrollSettled);
+    assert_eq!(
+        app.thumbnail_operations.len(),
+        thumbnail::MAX_CONCURRENT_DECODES
+    );
+    let active: Vec<_> = app.thumbnail_operations.keys().cloned().collect();
+    let _ = app.update(Msg::GridScrolled(120.0));
+    assert!(app.thumbnail_operations.is_empty());
+    assert!(active.iter().all(|p| !app.model.thumbnails.contains_key(p)));
+}
