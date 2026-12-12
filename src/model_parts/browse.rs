@@ -44,7 +44,7 @@ impl Model {
             cwd: home.clone(),
             home,
             screen: Screen::Directory,
-            entries: Vec::new(),
+            entries: Default::default(),
             load_error: None,
             load_generation: 0,
             back: Vec::new(),
@@ -72,11 +72,13 @@ impl Model {
             history_fixture: false,
             tabs: crate::tabs::Tabs::default(),
             tab_list_open: false,
-            selection: ListSelection::default(),
+            selection: Default::default(),
+            drag_paths: Default::default(),
+            selected_bytes: Default::default(),
             search_active: false,
             search_query: String::new(),
             search_scope: SearchScope::default(),
-            search_results: Vec::new(),
+            search_results: Default::default(),
             search_results_generation: 0,
             search_generation: 0,
             search_walking: false,
@@ -196,7 +198,7 @@ impl Model {
 
     // Replaces the directory inventory, removes missing selections, and refreshes its projection.
     pub(crate) fn set_entries(&mut self, entries: Vec<FileEntry>) {
-        self.entries = entries;
+        self.entries = entries.into();
         self.load_error = None;
         self.prune_selection();
         self.refresh_inspector_after_listing();
@@ -251,7 +253,7 @@ impl Model {
         } else {
             EntrySource::Directory
         };
-        let source = if recursive {
+        let source: &[FileEntry] = if recursive {
             &self.search_results
         } else {
             &self.entries
@@ -278,10 +280,25 @@ impl Model {
         entries: Vec<FileEntry>,
         provider: FileEntryProvider,
     ) {
-        self.entries = entries;
+        self.entries = entries.into();
         self.visible_provider = provider;
         self.load_error = None;
-        self.prune_selection();
+        // A visible selection can be checked against the new index directly.
+        // Hidden selections still need the complete directory inventory.
+        let retained = self
+            .visible_provider
+            .selection_order
+            .as_ref()
+            .is_some_and(|order| {
+                self.selection
+                    .iter()
+                    .chain(self.selection.anchor())
+                    .chain(self.selection.active())
+                    .all(|path| order.index_of(path).is_some())
+            });
+        if !retained {
+            self.prune_selection();
+        }
         self.refresh_inspector_after_listing();
     }
 
@@ -435,7 +452,6 @@ impl Model {
         }
         // Remembered for this folder, not promoted to the settings default.
         self.remember_folder_sort();
-        self.refresh_visible_provider();
     }
 
     // Sets the default sort key without flipping direction.
@@ -445,7 +461,6 @@ impl Model {
     pub(crate) fn set_sort_key(&mut self, key: SortKey) {
         self.shared.default_sort_key = key;
         self.apply_resolved_folder_sort();
-        self.refresh_visible_provider();
     }
 
     // Sets the default sort direction; like [`Self::set_sort_key`], it creates no
@@ -453,7 +468,6 @@ impl Model {
     pub(crate) fn set_sort_ascending(&mut self, ascending: bool) {
         self.shared.default_sort_ascending = ascending;
         self.apply_resolved_folder_sort();
-        self.refresh_visible_provider();
     }
 
     // Records the current sort as this directory's override; no-op off a

@@ -204,8 +204,17 @@ impl App {
             Task::none()
         } else {
             self.listings_in_flight.insert(path.clone(), generation);
-            Task::perform(
-                load_prepared_dir(path.clone(), policy.clone()),
+            let (send, receive) = iced::futures::channel::oneshot::channel();
+            let preview = self.model.entries.is_empty().then_some(send);
+            let first = Task::perform(receive, move |result| match result {
+                Ok(entries) => Msg::DirPreview {
+                    generation,
+                    entries,
+                },
+                Err(_) => Msg::Noop,
+            });
+            let complete = Task::perform(
+                load_prepared_dir(path.clone(), policy.clone(), preview),
                 move |(mtime, result)| Msg::DirPrepared {
                     path: path.clone(),
                     generation,
@@ -213,7 +222,8 @@ impl App {
                     mtime,
                     result,
                 },
-            )
+            );
+            Task::batch([first, complete])
         };
         let load = if self.model.entries.is_empty() && !self.model.listing_slow {
             Task::batch([
@@ -250,6 +260,7 @@ impl App {
     fn submit_dir_watch_target(&mut self, target: Option<PathBuf>) {
         self.dir_watch_generation = self.dir_watch_generation.wrapping_add(1);
         self.current_dir_watch = None;
+        self.dir_watch_rescan_due = None;
         self.dir_watch_pending_rescan = false;
         self.verify_after_listing = false;
         self.dir_watch.submit(dir_watch_worker::InstallRequest {
@@ -449,7 +460,7 @@ impl App {
             self.model.listing_slow = false;
             self.dir_watch_vanished = true;
             self.retire_dir_watch();
-            self.model.entries.clear();
+            self.model.entries = Default::default();
             self.model.load_error =
                 Some(crate::i18n::tr("This folder no longer exists.").to_owned());
             self.model.refresh_visible_provider();
@@ -458,16 +469,14 @@ impl App {
         if !needs_rescan {
             return Task::none();
         }
-        if self.dir_load_in_flight {
-            self.dir_watch_pending_rescan = true;
+        // Keep one timer per watch. Wait for a quiet interval, but still
+        // publish periodic snapshots during a sustained transfer.
+        let now = std::time::Instant::now();
+        if let Some((_, last)) = &mut self.dir_watch_rescan_due {
+            *last = now;
             return Task::none();
         }
-        // Changes are gathered for a moment and answered with one listing, so
-        // a file being written does not re-list the folder per write.
-        if self.dir_watch_rescan_due {
-            return Task::none();
-        }
-        self.dir_watch_rescan_due = true;
+        self.dir_watch_rescan_due = Some((now, now));
         let generation = self.dir_watch_generation;
         Task::perform(crate::shell_work::delay(WATCH_SETTLE), move |()| {
             Msg::WatchRescanDue { generation }
@@ -512,10 +521,21 @@ impl App {
     }
 
     pub(crate) fn consume_watch_rescan_due(&mut self, generation: u64) -> Task<Msg> {
-        self.dir_watch_rescan_due = false;
         if generation != self.dir_watch_generation || self.model.screen != Screen::Directory {
             return Task::none();
         }
+        let Some((first, last)) = self.dir_watch_rescan_due else {
+            return Task::none();
+        };
+        let delay = WATCH_SETTLE
+            .saturating_sub(last.elapsed())
+            .min(std::time::Duration::from_secs(2).saturating_sub(first.elapsed()));
+        if !delay.is_zero() {
+            return Task::perform(crate::shell_work::delay(delay), move |()| {
+                Msg::WatchRescanDue { generation }
+            });
+        }
+        self.dir_watch_rescan_due = None;
         if self.dir_load_in_flight {
             self.dir_watch_pending_rescan = true;
             Task::none()

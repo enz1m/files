@@ -493,7 +493,7 @@ struct App {
     listed_mtime: Option<(PathBuf, Option<std::time::SystemTime>)>,
     verify_after_listing: bool,
     // A batched rescan for folder changes is scheduled.
-    dir_watch_rescan_due: bool,
+    dir_watch_rescan_due: Option<(std::time::Instant, std::time::Instant)>,
     dir_watch_pending_rescan: bool,
     dir_load_in_flight: bool,
     // Listings running on a worker, by folder, with the newest load generation
@@ -501,6 +501,7 @@ struct App {
     // that listing instead of starting another, so Refresh on a hung mount
     // cannot pile up stuck workers.
     listings_in_flight: std::collections::HashMap<PathBuf, u64>,
+    projection_work: Option<iced::task::Handle>,
     // The running Everywhere search walk, aborted when a newer query starts.
     search_walk: Option<iced::task::Handle>,
     image_text: image_text::State,

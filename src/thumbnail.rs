@@ -205,29 +205,20 @@ pub(crate) fn stamp(path: PathBuf, modified: Option<SystemTime>) -> Option<Stamp
     Some(Stamp { path, mtime })
 }
 
-// Decodes running on workers right now, including ones whose task was
-// aborted: a video preroll cannot be interrupted, so promotion counts these
-// rather than live task handles and never runs more than
-// [`MAX_CONCURRENT_DECODES`] at once.
-static RUNNING_DECODES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+// A cancelled ticket can leave a decoder running inside a codec. Hold the
+// permit on the worker so the next visible tile wakes when it actually exits.
+static DECODERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAX_CONCURRENT_DECODES);
 
-pub(crate) fn running_decodes() -> usize {
-    RUNNING_DECODES.load(std::sync::atomic::Ordering::Acquire)
-}
-
-struct RunningDecode;
-
-impl RunningDecode {
-    fn start() -> Self {
-        RUNNING_DECODES.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-        Self
-    }
-}
-
-impl Drop for RunningDecode {
-    fn drop(&mut self) {
-        RUNNING_DECODES.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
-    }
+pub(crate) async fn decode_visible(
+    request: Request,
+    cache: Option<Arc<ThumbnailNestedRoots>>,
+) -> Outcome {
+    let permit = DECODERS.acquire().await.expect("decoder pool stays open");
+    crate::shell_work::run_cancellable(crate::shell_work::Pool::Background, move |cancelled| {
+        let _permit = permit;
+        load(request, cache, cancelled)
+    })
+    .await
 }
 
 // Loads one thumbnail. `cancelled` turns true once the tile's task is aborted
@@ -243,7 +234,6 @@ pub(crate) fn load(
             result: Err(crate::i18n::tr("Cancelled").to_owned()),
         };
     }
-    let _running = RunningDecode::start();
     load_with_decoder(request, cache_roots, decode_source)
 }
 

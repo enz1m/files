@@ -222,6 +222,7 @@ pub(crate) fn recursive_search(
     };
     let mut reported = 0;
     let mut batch: Vec<FileEntry> = Vec::new();
+    let mut batch_limit = SEARCH_BATCH;
     let mut last_emit = std::time::Instant::now();
     let mut queue = std::collections::VecDeque::from([root.to_path_buf()]);
     'walk: while let Some(dir) = queue.pop_front() {
@@ -232,6 +233,9 @@ pub(crate) fn recursive_search(
             continue;
         };
         for dent in rd.flatten() {
+            if cancelled() {
+                return reported;
+            }
             let filename = dent.file_name();
             let name = filename.to_string_lossy();
             if !include_hidden && name.starts_with('.') {
@@ -246,7 +250,7 @@ pub(crate) fn recursive_search(
                 if md.file_type().is_dir() && same_mount(&path, &md) {
                     queue.push_back(path.clone());
                 }
-                if matches && let Ok(entry) = entry_from_path(path) {
+                if matches && let Ok(entry) = entry_with_metadata(path, md) {
                     batch.push(entry);
                     reported += 1;
                     if reported >= MAX_SEARCH_HITS {
@@ -255,11 +259,13 @@ pub(crate) fn recursive_search(
                 }
             }
             if !batch.is_empty()
-                && (batch.len() >= SEARCH_BATCH || last_emit.elapsed() >= SEARCH_BATCH_INTERVAL)
+                && (batch.len() >= batch_limit || last_emit.elapsed() >= SEARCH_BATCH_INTERVAL)
             {
                 if !emit(std::mem::take(&mut batch)) {
                     return reported;
                 }
+                // Keep the first response small and amortise rebuilding the index.
+                batch_limit = (batch_limit * 2).min(MAX_SEARCH_HITS);
                 last_emit = std::time::Instant::now();
             }
         }

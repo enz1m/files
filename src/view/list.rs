@@ -294,7 +294,7 @@ pub(crate) fn view_hosted_by<'a>(
     }
     // The drag carries the full selection, including offscreen rows; the marquee's
     // highlight set stays realised-only.
-    let drag_selected = drag_drop::selected_ids_in_order(model);
+    let drag_selected = drag_drop::drag_selection(model, &selected_ids);
 
     let dragged: Element<'a, Msg> = enz_drag_item_surface(
         channel,

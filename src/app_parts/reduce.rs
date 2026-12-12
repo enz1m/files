@@ -34,14 +34,16 @@ impl App {
             matches!(&message, Msg::SearchChanged(_)).then(|| self.model.search_query.clone());
         let refresh_projection = matches!(
             &message,
-            Msg::ToggleHidden
+            Msg::SortBy(_)
+                | Msg::SetSortKey(_)
+                | Msg::SetSortAscending(_)
+                | Msg::ToggleHidden
                 | Msg::ToggleFoldersFirst
                 | Msg::ToggleSearch
                 | Msg::BeginPathEdit
                 | Msg::SearchChanged(_)
                 | Msg::SetSearchScope(_)
                 | Msg::ClearSearchFilters
-                | Msg::SearchResultsReady { .. }
                 | Msg::SetFilterType(_)
                 | Msg::SetFilterDate(_)
                 | Msg::NavigateTo(_)
@@ -180,11 +182,11 @@ impl App {
             stack_focus
         };
         let focus_task = Task::batch([stack_focus, settings_focus]);
-        if refresh_projection
-            && !previous_query.is_some_and(|query| self.model.refine_folder_query(&query))
-        {
-            self.model.refresh_visible_provider();
-        }
+        let projection = if refresh_projection {
+            self.project_listing(previous_query.as_deref())
+        } else {
+            Task::none()
+        };
         self.reconcile_open_context_menu();
         self.reconcile_folder_sizes();
         let shared = &mut *self.shared;
@@ -223,6 +225,7 @@ impl App {
             a11y_pending,
             task,
             focus_task,
+            projection,
             self.schedule_thumbnails(),
             self.schedule_inspector(),
             waiting_calls,
@@ -236,6 +239,54 @@ impl App {
             Msg::Theme(..) => self.nav_theme(message),
             Msg::A11yWake(..) => self.nav_a11y_wake(message),
             Msg::DirLoaded { .. } => self.nav_dir_loaded(message),
+            Msg::ProjectionReady {
+                source,
+                policy,
+                provider,
+            } => {
+                let current = if policy.recursive() {
+                    &self.model.search_results
+                } else {
+                    &self.model.entries
+                };
+                let old = if std::sync::Arc::ptr_eq(&source, current)
+                    && policy == model::ProjectionPolicy::from_model(&self.model)
+                {
+                    std::mem::replace(&mut self.model.visible_provider, *provider)
+                } else {
+                    *provider
+                };
+                Task::perform(crate::shell_work::run(move || drop((source, old))), |()| {
+                    Msg::Noop
+                })
+            }
+            Msg::SelectionReady {
+                revision,
+                rows,
+                selection,
+            } => {
+                if self.model.selection.revision == revision
+                    && self.model.visible_provider.revision == rows
+                {
+                    self.model.selection = selection;
+                }
+                Task::none()
+            }
+            Msg::DirPreview {
+                generation,
+                entries,
+            } => {
+                if self.model.screen == Screen::Directory
+                    && self.model.listing_pending
+                    && self.model.load_generation == generation
+                    && self.model.entries.is_empty()
+                    && !self.dir_watch_pending_rescan
+                    && !self.model.search_active
+                {
+                    self.model.set_entries(entries);
+                }
+                Task::none()
+            }
             Msg::DirPrepared { .. } => self.nav_dir_prepared(message),
             Msg::TypedPathChecked { .. } => self.reduce_typed_path_checked(message),
             Msg::WatchRescanDue { generation } => self.consume_watch_rescan_due(generation),

@@ -564,12 +564,23 @@ fn directory_body<'a>(
     // whose optional child comes after the list, so the list keeps its place
     // in the tree when the strip appears.
     let strip = super::project_strip::strip(model, theme, content_width);
+    let loading = (model.listing_pending && model.listing_slow).then(|| {
+        container(
+            enz_text(crate::i18n::tr("Loading…"))
+                .size(TextSize::Footnote)
+                .tone(TextTone::Muted)
+                .into_element(),
+        )
+        .padding([theme.spacing.sm(), theme.spacing.md()])
+        .into()
+    });
     iced::widget::Column::with_children(
         [
             pending.unwrap_or_else(|| iced::widget::Space::new().into()),
             body,
         ]
         .into_iter()
+        .chain(loading)
         .chain(strip),
     )
     .into()

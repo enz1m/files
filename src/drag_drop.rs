@@ -1,6 +1,6 @@
 // Pointer and keyboard transfers share validation and paste admission; the shared host owns gestures.
 
-use enzui_core::virtual_sequence::KeyedProvider;
+use enzui_core::list_selection::IndexedClickModel;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
@@ -149,18 +149,18 @@ pub(crate) struct PlannedDrop {
 #[derive(Debug, Clone)]
 pub(crate) struct DropContext {
     cwd: PathBuf,
-    known: std::collections::HashSet<ItemId>,
+    order: Option<IndexedClickModel<PathBuf>>,
+    selection: crate::model::Selection,
+    marker: ItemId,
 }
 
 impl DropContext {
     pub(crate) fn of(model: &Model) -> Self {
         Self {
             cwd: model.cwd.clone(),
-            known: model
-                .projected_entries()
-                .into_iter()
-                .map(|entry| path_to_id(&entry.path))
-                .collect(),
+            order: model.visible_provider.selection_order.clone(),
+            selection: model.selection.clone(),
+            marker: selection_marker(model),
         }
     }
 }
@@ -205,24 +205,41 @@ pub(crate) fn validate_item_drop_in(
 
     // Reject the whole request if any id is malformed, not in the visible
     // entries, or gone from disk; never move a surviving subset.
-    let known = &context.known;
-    if req.request.items.is_empty() {
+    let order = context.order.as_ref().ok_or(DropRefusal::StaleSource)?;
+    let mut items = req.request.items.as_slice();
+    let expand = items.last() == Some(&context.marker);
+    if expand {
+        items = &items[..items.len() - 1];
+    }
+    if items.is_empty() {
         return Err(DropRefusal::StaleSource);
     }
-    let mut sources: Vec<PathBuf> = Vec::with_capacity(req.request.items.len());
-    for id in &req.request.items {
-        if !known.contains(id) {
-            return Err(DropRefusal::StaleSource);
-        }
-        let Some(path) = id_to_path(id) else {
-            return Err(DropRefusal::StaleSource);
-        };
-        // `symlink_metadata` so a dragged symlink counts as present without
-        // dereferencing it.
-        if std::fs::symlink_metadata(&path).is_err() {
+    let mut sources = Vec::with_capacity(items.len());
+    for id in items {
+        let path = id_to_path(id).ok_or(DropRefusal::StaleSource)?;
+        if order
+            .index_of(&path)
+            .is_none_or(|i| path_to_id(&order.order()[i]) != *id)
+            || (expand && !context.selection.contains(&path))
+        {
             return Err(DropRefusal::StaleSource);
         }
         sources.push(path);
+    }
+    if expand {
+        sources = order
+            .order()
+            .iter()
+            .filter(|p| context.selection.contains(*p))
+            .cloned()
+            .collect();
+    }
+    for path in &sources {
+        // `symlink_metadata` so a dragged symlink counts as present without
+        // dereferencing it.
+        if std::fs::symlink_metadata(path).is_err() {
+            return Err(DropRefusal::StaleSource);
+        }
     }
 
     for source in &sources {
@@ -304,25 +321,64 @@ pub(crate) fn keyboard_item_drop(
     )
 }
 
-// The current selection as drag ids, in visible order.
-#[must_use]
-pub(crate) fn selected_ids_in_order(model: &Model) -> Vec<ItemId> {
+// The host copies every registered id for each input event. A non-path id
+// binds a large drag to the exact press-time selection and projection. If
+// either changed, the old marker fails ordinary source validation.
+fn selection_marker(model: &Model) -> ItemId {
+    ItemId::new(format!(
+        "\0selection:{}:{}",
+        model.selection.revision, model.visible_provider.revision
+    ))
+}
+
+pub(crate) fn drag_selection(model: &Model, realised: &[ItemId]) -> Vec<ItemId> {
+    if model.selection.len() <= 128 {
+        return selected_ids_in_order(model);
+    }
+    let mut ids = realised.to_vec();
+    ids.push(selection_marker(model));
+    ids
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct NativeSelection {
+    revision: (u64, u64),
+    paths: Vec<PathBuf>,
+}
+
+// Native file sources refuse more than 128 paths. Never export a subset.
+// All realised source widgets share the same bounded lookup.
+pub(crate) fn native_selection(model: &Model) -> Vec<PathBuf> {
+    let mut cached = model.drag_paths.borrow_mut();
+    let revision = (model.selection.revision, model.visible_provider.revision);
+    if revision != cached.revision {
+        cached.paths = selected_paths(model, 129).into_iter().cloned().collect();
+        cached.revision = revision;
+    }
+    cached.paths.clone()
+}
+
+fn selected_paths(model: &Model, limit: usize) -> Vec<&PathBuf> {
+    let Some(order) = &model.visible_provider.selection_order else {
+        return vec![];
+    };
     let mut selected: Vec<_> = model
         .selection
         .iter()
-        .filter_map(|path| {
-            model
-                .visible_provider
-                .index_of(&enzui_core::virtual_sequence::SequenceKey::new(
-                    path_to_id(path).as_str(),
-                ))
-                .map(|index| (index, path))
-        })
+        .filter_map(|path| order.index_of(path).map(|index| (index, path)))
+        .take(limit)
         .collect();
+    if selected.len() == limit {
+        return vec![];
+    }
     selected.sort_unstable_by_key(|(index, _)| *index);
-    selected
+    selected.into_iter().map(|(_, path)| path).collect()
+}
+
+pub(crate) fn selected_ids_in_order(model: &Model) -> Vec<ItemId> {
+    selected_paths(model, usize::MAX)
         .into_iter()
-        .map(|(_, path)| path_to_id(path))
+        .map(|path| path_to_id(path))
         .collect()
 }
 

@@ -41,6 +41,39 @@ impl App {
         else {
             unreachable!("misrouted directory snapshot");
         };
+        let current = model::ProjectionPolicy::from_model(&self.model);
+        if policy != current
+            && !current.recursive()
+            && self.model.cwd == path
+            && generation == self.model.load_generation
+            && result
+                .as_ref()
+                .is_ok_and(|(entries, _)| entries.len() >= 512)
+        {
+            // The sort or query changed while reading. Keep the same listing
+            // owner until its replacement index is ready.
+            return Task::perform(
+                crate::shell_work::run(move || {
+                    let result = result.map(|(entries, old)| {
+                        let provider = model::FileEntryProvider::build(
+                            &entries,
+                            model::EntrySource::Directory,
+                            &current,
+                            &old,
+                        );
+                        (entries, provider)
+                    });
+                    Msg::DirPrepared {
+                        path,
+                        generation,
+                        policy: current,
+                        mtime,
+                        result,
+                    }
+                }),
+                |msg| msg,
+            );
+        }
         let listed_path = path.clone();
         let generation_seen = generation;
         let (result, provider) = match result {
@@ -103,6 +136,7 @@ impl App {
         let accepted = self.model.screen == Screen::Directory
             && self.model.cwd == path
             && adopted == self.model.load_generation;
+        let mut retire = Task::none();
         if accepted {
             let rescan = std::mem::take(&mut self.dir_watch_pending_rescan);
             // A mount can replace the directory underneath an in-flight read.
@@ -112,13 +146,20 @@ impl App {
             self.dir_load_in_flight = false;
             self.model.listing_pending = false;
             self.model.listing_slow = false;
+            if self.model.entries.len() >= 512 {
+                let old = (
+                    std::mem::take(&mut self.model.entries),
+                    std::mem::take(&mut self.model.visible_provider),
+                );
+                retire = Task::perform(crate::shell_work::run(move || drop(old)), |()| Msg::Noop);
+            }
             match result {
                 Ok(entries) => match provider {
                     Some(provider) => self.model.set_prepared_entries(entries, provider),
                     None => self.model.set_entries(entries),
                 },
                 Err(e) => {
-                    self.model.entries.clear();
+                    self.model.entries = Default::default();
                     self.model.load_error = Some(e);
                     self.model.refresh_visible_provider();
                 }
@@ -135,7 +176,7 @@ impl App {
             });
             if rescan {
                 let reload = self.reload();
-                return Task::batch([reload, self.main_window_scope()]);
+                return Task::batch([retire, reload, self.main_window_scope()]);
             }
         }
 
@@ -167,13 +208,16 @@ impl App {
             };
             // Learn the listed folders' identities for their colour tags.
             let has_tags = !self.model.shared.folder_colors.get().records().is_empty();
-            let folders: Vec<PathBuf> = self
-                .model
-                .entries
-                .iter()
-                .filter(|entry| has_tags && entry.kind == model::EntryKind::Dir)
-                .map(|entry| entry.path.clone())
-                .collect();
+            let folders: Vec<PathBuf> = if has_tags {
+                self.model
+                    .entries
+                    .iter()
+                    .filter(|entry| entry.kind == model::EntryKind::Dir)
+                    .map(|entry| entry.path.clone())
+                    .collect()
+            } else {
+                Vec::new()
+            };
             let identities = if folders.is_empty() {
                 Task::none()
             } else {
@@ -185,7 +229,7 @@ impl App {
             // Read without running anything the folder configures.
             let project = self.project_probe();
             // Preview windows show pinned files and never observe the directory listing.
-            return Task::batch([focus, self.main_window_scope(), identities, project]);
+            return Task::batch([retire, focus, self.main_window_scope(), identities, project]);
         }
         Task::none()
     }
@@ -231,9 +275,7 @@ impl App {
         // Ignore an edited/reloaded file's stale reply.
         let current = self
             .model
-            .entries
-            .iter()
-            .find(|entry| entry.path == outcome.stamp.path)
+            .entry_for_path(&outcome.stamp.path)
             .and_then(|entry| thumbnail::stamp(entry.path.clone(), entry.modified));
         if current.as_ref() == Some(&outcome.stamp) {
             let state = match outcome.result {

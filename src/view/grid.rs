@@ -168,7 +168,7 @@ fn grid_for_geometry<'a>(
         );
     }
     // The full selection travels with the drag, including offscreen entries.
-    let drag_selected = drag_drop::selected_ids_in_order(model);
+    let drag_selected = drag_drop::drag_selection(model, &selected_ids);
 
     let padded = container(virtual_grid)
         .padding(GRID_GAP)

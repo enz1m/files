@@ -91,3 +91,32 @@ fn pointer_drop_moves_only_the_selected_native_path() {
     assert_eq!(fs::read(other).unwrap(), b"unselected canary");
     assert!(!folder.join(other_name).exists());
 }
+
+#[test]
+fn large_drag_keeps_offscreen_files_and_refuses_a_changed_selection() {
+    let dir = tempfile::tempdir().unwrap();
+    let dest = tempfile::tempdir().unwrap();
+    let paths: Vec<_> = (0..150)
+        .map(|i| dir.path().join(format!("{i}.txt")))
+        .collect();
+    for path in &paths {
+        fs::write(path, []).unwrap();
+    }
+    let mut app = app_on(dir.path());
+    let _ = app.update(Msg::SelectAll);
+    assert!(drag_drop::native_selection(&app.model).is_empty());
+    let mut req = pointer_drop(
+        &[],
+        DropTarget::OntoItem(id_of(dest.path())),
+        DragOperation::Copy,
+    );
+    req.request.items = drag_drop::drag_selection(&app.model, &[id_of(&paths[0])]);
+    let context = drag_drop::DropContext::of(&app.model);
+    let plan = drag_drop::validate_item_drop_in(&context, &req).unwrap();
+    assert_eq!(plan.sources, paths);
+    app.model.toggle_select(paths.last().unwrap().clone());
+    assert_eq!(
+        drag_drop::validate_item_drop_in(&drag_drop::DropContext::of(&app.model), &req),
+        Err(drag_drop::DropRefusal::StaleSource)
+    );
+}

@@ -143,3 +143,66 @@ fn a_new_mount_supersedes_the_empty_listing_of_its_mountpoint() {
     assert_eq!(app.model.visible_provider.len(), 1);
     assert_eq!(app.model.entries[0].path, entry);
 }
+
+#[test]
+fn first_rows_do_not_settle_or_replace_a_completed_listing() {
+    let dir = tempfile::tempdir().unwrap();
+    for i in 0..200 {
+        std::fs::write(dir.path().join(format!("{i}.txt")), []).unwrap();
+    }
+    let (mut app, _) = App::new_with_start_directory(
+        PersistenceRoots::disarmed(),
+        false,
+        Some(dir.path().to_owned()),
+    );
+    let generation = app.model.load_generation;
+    let mut first = Vec::new();
+    let all =
+        services::read_directory_with_preview(dir.path(), |rows| first = rows.to_vec()).unwrap();
+    let preview = Msg::DirPreview {
+        generation,
+        entries: first.clone(),
+    };
+    let _ = app.update(preview.clone());
+    assert!(app.model.listing_pending);
+    assert!(!first.is_empty() && first.len() < all.len());
+    assert_eq!(app.model.entries.len(), first.len());
+    let _ = app.update(Msg::DirLoaded {
+        generation,
+        path: dir.path().to_owned(),
+        result: Ok(all),
+    });
+    let _ = app.update(preview);
+    assert!(!app.model.listing_pending);
+    assert_eq!(app.model.entries.len(), 200);
+}
+
+#[test]
+fn late_sort_and_select_all_cannot_replace_newer_user_choices() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut app, _) = App::new_with_start_directory(
+        PersistenceRoots::disarmed(),
+        false,
+        Some(dir.path().to_owned()),
+    );
+    let entries = (0..2200)
+        .map(|i| model::FileEntry {
+            path: dir.path().join(i.to_string()),
+            name: i.to_string(),
+            kind: model::EntryKind::File,
+            size: i,
+            modified: None,
+            is_hidden: false,
+            mime: "text/plain".into(),
+        })
+        .collect();
+    app.model.set_entries(entries);
+    let select = app.update(Msg::SelectAll);
+    app.model.select_only(dir.path().join("7"));
+    crate::file_clipboard_tests::drive(&mut app, select);
+    assert_eq!(app.model.selection.len(), 1);
+    let sort = app.update(Msg::SortBy(model::SortKey::Name));
+    app.model.set_entries(Vec::new());
+    crate::file_clipboard_tests::drive(&mut app, sort);
+    assert!(app.model.visible_provider.rows.is_empty());
+}

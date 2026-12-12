@@ -379,3 +379,44 @@ fn opening_search_keeps_listing_the_folder_until_a_query_is_typed() {
     let _ = app.update(Msg::SearchChanged(String::new()));
     assert_eq!(listed(&app), folder);
 }
+
+#[test]
+fn extending_a_search_preserves_stable_ties_and_filtered_rows() {
+    use crate::model::{EntrySource, FileEntryProvider, ProjectionPolicy, SortKey};
+    let root = tempfile::tempdir().unwrap();
+    let mut model = crate::model::Model::new(root.path().to_owned());
+    model.search_active = true;
+    model.search_scope = SearchScope::Everywhere;
+    model.search_query = "report".into();
+    let entries: Vec<_> = (0..700)
+        .map(|i| FileEntry {
+            name: format!("report{}.txt", 700 - i),
+            path: root.path().join(i.to_string()),
+            kind: crate::model::EntryKind::File,
+            size: i % 3,
+            modified: None,
+            is_hidden: i % 7 == 0,
+            mime: "text/plain".into(),
+        })
+        .collect();
+    for key in [SortKey::Size, SortKey::Name] {
+        model.sort_key = key;
+        let policy = ProjectionPolicy::from_model(&model);
+        let first = FileEntryProvider::build(
+            &entries[..350],
+            EntrySource::Search,
+            &policy,
+            &FileEntryProvider::default(),
+        );
+        let merged = FileEntryProvider::build_with_prefix(
+            &entries,
+            EntrySource::Search,
+            &policy,
+            &first,
+            first.search_prefix(&policy),
+        );
+        let full = FileEntryProvider::build(&entries, EntrySource::Search, &policy, &first);
+        assert_eq!(merged.rows, full.rows);
+        assert_eq!(merged.indices, full.indices);
+    }
+}

@@ -282,3 +282,27 @@ fn copy_activity_cancel_settles_without_copying_planned_files() {
     assert_eq!(std::fs::read_dir(&fx.dst).unwrap().count(), 0);
     assert!(fx.paths.iter().all(|p| p.exists()));
 }
+
+#[test]
+fn a_batch_of_regular_files_reports_intermediate_progress() {
+    let fx = Fixture::new("batch-progress");
+    let (mut app, _) = fx.app();
+    let sources = (0..4)
+        .map(|i| {
+            let path = fx.src.join(format!("item{i}"));
+            std::fs::write(&path, b"example").unwrap();
+            path
+        })
+        .collect();
+    let messages = dispatch(
+        &mut app,
+        Msg::BeginPaste {
+            sources,
+            dest_dir: fx.dst.clone(),
+            copy: true,
+        },
+    );
+    assert!(messages.iter().any(|message| matches!(message,
+        Msg::PasteProgress(_, fraction) if *fraction > 0.0 && *fraction < 1.0)));
+    assert_eq!(std::fs::read_dir(&fx.dst).unwrap().count(), 4);
+}

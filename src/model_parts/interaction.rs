@@ -309,7 +309,7 @@ impl Model {
         self.selection.clear();
         // The old folder's files must not stay on screen, or act, under the
         // new folder's path while its listing is on its way.
-        self.entries.clear();
+        self.entries = Default::default();
         self.load_error = None;
         self.listing_pending = true;
         self.listing_slow = false;
@@ -330,7 +330,7 @@ impl Model {
         // dispatched for the previous folder, including a repeated query.
         self.begin_search();
         self.search_scope = SearchScope::default();
-        self.search_results.clear();
+        self.search_results = Default::default();
         self.search_walking = false;
         self.path_edit_active = false;
         // Realised rows derive from these offsets, so a folder opened after a
@@ -363,7 +363,7 @@ impl Model {
             || self
                 .entries
                 .iter()
-                .chain(&self.search_results)
+                .chain(self.search_results.iter())
                 .any(|entry| entry.path == path)
         {
             self.selection

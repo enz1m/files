@@ -69,6 +69,15 @@ pub(crate) fn path_suggestions(query: &str, home: &Path) -> Vec<PathBuf> {
 // Read a directory into `FileEntry` rows. Symlinks are noticed via
 // `symlink_metadata` and then dereferenced to fill kind/size for the target.
 pub(crate) fn read_directory(path: &Path) -> io::Result<Vec<FileEntry>> {
+    read_directory_with_preview(path, |_| {})
+}
+
+pub(crate) fn read_directory_with_preview(
+    path: &Path,
+    preview: impl FnOnce(&[FileEntry]),
+) -> io::Result<Vec<FileEntry>> {
+    let mut preview = Some(preview);
+    let start = std::time::Instant::now();
     let mut out = Vec::new();
     let mut metadata_error = None;
     for dent in std::fs::read_dir(path)? {
@@ -77,6 +86,13 @@ pub(crate) fn read_directory(path: &Path) -> io::Result<Vec<FileEntry>> {
             Err(error) => {
                 metadata_error.get_or_insert(error);
             }
+        }
+        if preview.is_some()
+            && !out.is_empty()
+            && (out.len() >= 128 || start.elapsed() >= Duration::from_millis(80))
+            && let Some(send) = preview.take()
+        {
+            send(&out);
         }
     }
     if out.is_empty()
@@ -133,13 +149,17 @@ fn sniff_mime(path: &Path, size: u64) -> Option<String> {
 }
 
 fn entry_from_path(entry_path: PathBuf) -> io::Result<FileEntry> {
+    let metadata = std::fs::symlink_metadata(&entry_path)?;
+    entry_with_metadata(entry_path, metadata)
+}
+
+fn entry_with_metadata(entry_path: PathBuf, sym_md: std::fs::Metadata) -> io::Result<FileEntry> {
     let name = entry_path
         .file_name()
         .ok_or(io::ErrorKind::InvalidInput)?
         .to_string_lossy()
         .into_owned();
     let is_hidden = name.starts_with('.');
-    let sym_md = std::fs::symlink_metadata(&entry_path)?;
     let (kind, size, modified) = if sym_md.file_type().is_symlink() {
         let target_md = std::fs::metadata(&entry_path).ok();
         let kind = if target_md.as_ref().is_some_and(std::fs::Metadata::is_dir) {

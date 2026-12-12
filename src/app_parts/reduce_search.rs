@@ -16,7 +16,7 @@ impl App {
             self.model.search_filter_date = model::SearchFilterDate::Any;
             self.model.filters_open = false;
             self.model.search_scope = model::SearchScope::default();
-            self.model.search_results.clear();
+            self.model.search_results = Default::default();
             self.model.search_walking = false;
             self.model.begin_search();
             // Closing edge: do not steal focus onto a field that is no
@@ -59,7 +59,7 @@ impl App {
             // Back to folder scope: drop the stale recursive hits so
             // `visible_entries` reads the current folder again.
             self.model.begin_search();
-            self.model.search_results.clear();
+            self.model.search_results = Default::default();
             self.model.search_walking = false;
             Task::none()
         }
@@ -90,14 +90,18 @@ impl App {
             );
             // The previous walk's hits stay on screen until the current one
             // replies, so refining a query does not flash an empty view.
-            if self.model.search_results_generation != generation {
-                self.model.search_results_generation = generation;
-                self.model.search_results.clear();
-            }
-            self.model.search_results.extend(hits);
             if finished {
                 self.model.search_walking = false;
             }
+            if self.model.search_results_generation != generation {
+                self.model.search_results_generation = generation;
+                self.model.search_results = Default::default();
+                self.model.visible_provider = Default::default();
+            } else if hits.is_empty() {
+                return Task::none();
+            }
+            std::sync::Arc::make_mut(&mut self.model.search_results).extend(hits);
+            return self.project_listing(None);
         }
         Task::none()
     }
@@ -327,14 +331,30 @@ impl App {
         let Msg::SelectAll = message else {
             unreachable!("misrouted message in reduce_select_all");
         };
-        let paths: Vec<_> = self
-            .model
-            .projected_entries()
-            .iter()
-            .map(|e| e.path.clone())
-            .collect();
-        for p in paths {
-            self.model.selection.insert(p);
+        let Some(order) = self.model.visible_provider.selection_order.clone() else {
+            return Task::none();
+        };
+        if order.order().len() >= 2048 {
+            let rows = self.model.visible_provider.revision;
+            let mut selection = self.model.selection.clone();
+            let revision = selection.revision;
+            return Task::perform(
+                crate::shell_work::run(move || {
+                    let inner = &mut *selection;
+                    for path in order.order() {
+                        inner.insert(path.clone());
+                    }
+                    Msg::SelectionReady {
+                        revision,
+                        rows,
+                        selection,
+                    }
+                }),
+                |msg| msg,
+            );
+        }
+        for path in order.order() {
+            self.model.selection.insert(path.clone());
         }
         Task::none()
     }

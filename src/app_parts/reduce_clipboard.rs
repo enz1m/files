@@ -124,17 +124,12 @@ impl App {
         let Msg::OpenContextMenu(path, at) = message else {
             unreachable!("misrouted message in reduce_open_context_menu");
         };
-        let target = self
-            .model
-            .projected_entries()
-            .into_iter()
-            .find(|entry| entry.path == path)
-            .map(|entry| {
-                (
-                    entry.path.clone(),
-                    matches!(entry.kind, model::EntryKind::Dir),
-                )
-            });
+        let target = self.model.entry_for_path(&path).map(|entry| {
+            (
+                entry.path.clone(),
+                matches!(entry.kind, model::EntryKind::Dir),
+            )
+        });
         self.model.context_menu = if let Some((target_path, is_dir)) = target {
             // A press inside a multi-selection keeps it; a press on an outsider
             // selects just that row, as `effective_selection_count` assumes.
@@ -377,7 +372,7 @@ impl App {
         } else {
             conflict::ClipMode::Cut
         };
-        if plan.copy_folders.is_empty() {
+        if plan.copy_folders.is_empty() && plan.clear.len() <= 1 {
             if copy {
                 let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as u64;
                 let _ = self.shared.activity_center.progress(

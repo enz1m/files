@@ -270,7 +270,10 @@ impl Desktop {
             for (&other, lane) in &mut self.windows {
                 if other != slot && lane.live() {
                     lane.app.model.apply_resolved_folder_sort();
-                    lane.app.model.refresh_visible_provider();
+                    let projection = lane.app.project_listing(None);
+                    if projection.units() > 0 {
+                        searches.push((other, lane.app.main_window, projection));
+                    }
                     if hidden_changed {
                         let task = lane.app.restart_active_recursive_search();
                         if task.units() > 0 {

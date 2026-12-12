@@ -17,6 +17,63 @@ impl ZoomGeometry {
 }
 
 impl App {
+    pub(crate) fn project_listing(&mut self, previous: Option<&str>) -> Task<Msg> {
+        if let Some(work) = self.projection_work.take() {
+            work.abort();
+        }
+        let policy = model::ProjectionPolicy::from_model(&self.model);
+        let (source, kind) = if policy.recursive() {
+            (&self.model.search_results, model::EntrySource::Search)
+        } else {
+            (&self.model.entries, model::EntrySource::Directory)
+        };
+        if kind == model::EntrySource::Directory
+            && self
+                .model
+                .visible_provider
+                .reuse_unfiltered(&policy, source.len())
+        {
+            return Task::none();
+        }
+        let retire = if self
+            .model
+            .visible_provider
+            .rows
+            .first()
+            .is_some_and(|row| row.source != kind)
+        {
+            let old = std::mem::take(&mut self.model.visible_provider);
+            Task::perform(crate::shell_work::run(move || drop(old)), |()| Msg::Noop)
+        } else {
+            Task::none()
+        };
+        if source.len() < 512 {
+            if !previous.is_some_and(|query| self.model.refine_folder_query(query)) {
+                self.model.refresh_visible_provider();
+            }
+            return retire;
+        }
+        let source = std::sync::Arc::clone(source);
+        let cached = self.model.visible_provider.widths_only();
+        let prefix = self.model.visible_provider.search_prefix(&policy);
+        let (task, handle) = Task::perform(
+            crate::shell_work::run_cancellable(crate::shell_work::Pool::Listing, move |_| {
+                let provider = model::FileEntryProvider::build_with_prefix(
+                    &source, kind, &policy, &cached, prefix,
+                );
+                Msg::ProjectionReady {
+                    source,
+                    policy,
+                    provider: Box::new(provider),
+                }
+            }),
+            |message| message,
+        )
+        .abortable();
+        self.projection_work = Some(handle);
+        Task::batch([task, retire])
+    }
+
     // Steps the current view's zoom level, persists it, and keeps the anchor row
     // (the active row when visible, else the top row) at the same viewport height.
     pub(crate) fn view_zoom(&mut self, message: Msg) -> Task<Msg> {

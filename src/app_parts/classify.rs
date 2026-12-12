@@ -183,6 +183,7 @@ pub(crate) fn prepare_capture(
 pub(crate) async fn load_prepared_dir(
     path: PathBuf,
     policy: model::ProjectionPolicy,
+    mut preview: Option<iced::futures::channel::oneshot::Sender<Vec<model::FileEntry>>>,
 ) -> (
     Option<std::time::SystemTime>,
     Result<(Vec<model::FileEntry>, model::FileEntryProvider), String>,
@@ -191,11 +192,17 @@ pub(crate) async fn load_prepared_dir(
     loop {
         let path = path.clone();
         let policy = policy.clone();
+        let first = preview.take();
         let (mtime, result) =
             crate::shell_work::run_cancellable(crate::shell_work::Pool::Listing, move |_| {
                 crate::icon::initialize();
                 let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-                let result = services::read_directory(&path).map(|entries| {
+                let result = services::read_directory_with_preview(&path, |entries| {
+                    if let Some(first) = first {
+                        let _ = first.send(entries.to_vec());
+                    }
+                })
+                .map(|entries| {
                     let provider = model::FileEntryProvider::build(
                         &entries,
                         model::EntrySource::Directory,
@@ -768,6 +775,14 @@ pub(crate) fn open_paste_queue(
                         );
                         if outcome.changed_destination() {
                             completed += 1.0;
+                            if completed < total
+                                && last_report.is_none_or(|at| {
+                                    at.elapsed() >= std::time::Duration::from_millis(125)
+                                })
+                            {
+                                report(completed / total);
+                                last_report = Some(std::time::Instant::now());
+                            }
                         }
                         if let Some(status) = &mut status {
                             status.performed(&outcome);

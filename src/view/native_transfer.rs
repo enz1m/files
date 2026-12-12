@@ -62,10 +62,7 @@ pub(super) fn entry<'a>(
     {
         Vec::new()
     } else if model.is_selected(&entry.path) {
-        crate::drag_drop::selected_ids_in_order(model)
-            .iter()
-            .filter_map(crate::drag_drop::id_to_path)
-            .collect::<Vec<_>>()
+        crate::drag_drop::native_selection(model)
     } else {
         vec![entry.path.clone()]
     };

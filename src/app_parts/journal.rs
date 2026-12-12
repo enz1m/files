@@ -211,7 +211,7 @@ impl App {
         for item in &queue.resolved {
             let op = match &item.outcome {
                 conflict::ItemOutcome::Moved if !copied => {
-                    let Ok(dst_inode) = journal::InodeIdent::of(&item.dst) else {
+                    let Some(dst_inode) = item.moved_identity else {
                         tally.note_capture_unavailable();
                         continue;
                     };

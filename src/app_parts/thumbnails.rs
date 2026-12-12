@@ -142,10 +142,7 @@ impl App {
 
         // Promotion is the only place a blocking worker is created, which caps
         // active GStreamer pipelines at three instead of one per tile.
-        let busy = self
-            .thumbnail_operations
-            .len()
-            .max(thumbnail::running_decodes());
+        let busy = self.thumbnail_operations.len();
         let available = thumbnail::MAX_CONCURRENT_DECODES.saturating_sub(busy);
         let promote: Vec<_> = self
             .thumbnail_queue
@@ -156,6 +153,9 @@ impl App {
         // `None` means the cache authority is unavailable: decode in memory with
         // no cache I/O. Revalidation failure here is permanent, so no later pass
         // reacquires by pathname.
+        if promote.is_empty() {
+            return Task::none();
+        }
         let cache_root_opt = self.durable_cache_root_for_dispatch();
         for path in promote {
             let Some(request) = self.thumbnail_queue.remove(&path) else {
@@ -163,10 +163,7 @@ impl App {
             };
             let cache = cache_root_opt.clone();
             let (task, handle) = Task::perform(
-                crate::shell_work::run_cancellable(
-                    crate::shell_work::Pool::Background,
-                    move |cancelled| thumbnail::load(request, cache, cancelled),
-                ),
+                thumbnail::decode_visible(request, cache),
                 Msg::ThumbnailLoaded,
             )
             .abortable();

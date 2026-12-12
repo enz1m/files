@@ -32,6 +32,7 @@ pub(crate) struct ProjectedEntry {
 // filtering, sorting or source data changes.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct FileEntryProvider {
+    pub(crate) revision: u64,
     pub(crate) rows: Vec<ProjectedEntry>,
     pub(crate) selection_order: Option<IndexedClickModel<PathBuf>>,
     pub(crate) indices: std::collections::HashMap<SequenceKey, u64>,
@@ -84,17 +85,74 @@ impl ProjectionPolicy {
 }
 
 impl FileEntryProvider {
+    // Opening the empty search field leaves the directory order unchanged.
+    pub(crate) fn reuse_unfiltered(&mut self, policy: &ProjectionPolicy, count: usize) -> bool {
+        let Some((built, len)) = &mut self.built_for else {
+            return false;
+        };
+        let unfiltered = |p: &ProjectionPolicy| {
+            !p.search_active
+                || (p.search_query.is_empty()
+                    && p.search_filter_type == SearchFilterType::Any
+                    && p.search_filter_date == SearchFilterDate::Any)
+        };
+        if *len == count
+            && unfiltered(built)
+            && unfiltered(policy)
+            && built.show_hidden == policy.show_hidden
+            && built.sort_key == policy.sort_key
+            && built.sort_key != SortKey::Kind
+            && built.sort_ascending == policy.sort_ascending
+            && built.sort_folders_first == policy.sort_folders_first
+        {
+            built.clone_from(policy);
+            return true;
+        }
+        false
+    }
+
+    pub(crate) fn widths_only(&self) -> Self {
+        Self {
+            metadata_cell_widths: self.metadata_cell_widths,
+            metadata_fingerprint: self.metadata_fingerprint,
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn build(
         source: &[FileEntry],
         source_kind: EntrySource,
         policy: &ProjectionPolicy,
         cached: &Self,
     ) -> Self {
+        Self::build_with_prefix(source, source_kind, policy, cached, None)
+    }
+
+    // Within a walk the inventory only grows. The first reply of a new walk
+    // clears the provider, so these indices never refer to a different walk.
+    pub(crate) fn search_prefix(&self, policy: &ProjectionPolicy) -> Option<(usize, Vec<usize>)> {
+        let (built, count) = self.built_for.as_ref()?;
+        (policy.recursive()
+            && built == policy
+            && policy.search_filter_date == SearchFilterDate::Any
+            && policy.sort_key != SortKey::Kind)
+            .then(|| (*count, self.rows.iter().map(|row| row.index).collect()))
+    }
+
+    pub(crate) fn build_with_prefix(
+        source: &[FileEntry],
+        source_kind: EntrySource,
+        policy: &ProjectionPolicy,
+        cached: &Self,
+        prefix: Option<(usize, Vec<usize>)>,
+    ) -> Self {
+        let (start, order) = prefix.unwrap_or_default();
         let query = policy.search_query.to_lowercase();
         let now = SystemTime::now();
         let mut rows: Vec<(usize, &FileEntry)> = source
             .iter()
             .enumerate()
+            .skip(start)
             .filter(|(_, e)| policy.show_hidden || !e.is_hidden)
             .filter(|(_, e)| !policy.search_active || matches_name(&e.name, &query))
             .filter(|(_, e)| !policy.search_active || policy.search_filter_type.matches(e))
@@ -111,7 +169,7 @@ impl FileEntryProvider {
         } else {
             std::collections::HashMap::new()
         };
-        rows.sort_by(|(ia, a), (ib, b)| {
+        let compare = |(ia, a): &(usize, &FileEntry), (ib, b): &(usize, &FileEntry)| {
             if folders_first {
                 let dir_cmp = dir_priority(a).cmp(&dir_priority(b));
                 if dir_cmp != Ordering::Equal {
@@ -128,7 +186,24 @@ impl FileEntryProvider {
                 ),
             };
             if asc { cmp } else { cmp.reverse() }
-        });
+        };
+        rows.sort_by(compare);
+        if !order.is_empty() {
+            let mut older = order.into_iter().map(|i| (i, &source[i])).peekable();
+            let mut newer = rows.into_iter().peekable();
+            let mut merged = Vec::with_capacity(older.len() + newer.len());
+            while let (Some(a), Some(b)) = (older.peek(), newer.peek()) {
+                // Older hits precede new hits for equal keys, as in a stable sort.
+                if compare(a, b).is_gt() {
+                    merged.extend(newer.next());
+                } else {
+                    merged.extend(older.next());
+                }
+            }
+            merged.extend(older);
+            merged.extend(newer);
+            rows = merged;
+        }
 
         // Inventory-wide widths keep filtering from changing the column layout.
         let mut fingerprint = std::collections::hash_map::DefaultHasher::new();
@@ -207,6 +282,7 @@ impl FileEntryProvider {
     }
 
     fn reindex(&mut self, source: &[FileEntry]) {
+        self.revision = next_revision();
         self.selection_order = Some(IndexedClickModel::new(
             self.rows.iter().map(|row| source[row.index].path.clone()),
         ));

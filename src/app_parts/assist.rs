@@ -62,7 +62,7 @@ impl App {
         }
         let query = self.model.search_query.clone();
         if query.is_empty() {
-            self.model.search_results.clear();
+            self.model.search_results = Default::default();
             self.model.search_walking = false;
             return Task::none();
         }

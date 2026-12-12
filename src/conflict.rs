@@ -169,7 +169,18 @@ pub(crate) struct ResolvedItem {
     pub(crate) src: PathBuf,
     pub(crate) dst: PathBuf,
     pub(crate) outcome: ItemOutcome,
+    pub(crate) moved_identity: Option<crate::journal::InodeIdent>,
     pub(crate) nested: bool,
+}
+
+// Capture the undo identity on the transfer worker, before later items
+// or a conflict dialog can delay observation of the destination.
+fn moved_identity(outcome: &ItemOutcome, dst: &Path) -> Option<crate::journal::InodeIdent> {
+    if matches!(outcome, ItemOutcome::Moved) {
+        crate::journal::InodeIdent::of(dst).ok()
+    } else {
+        None
+    }
 }
 
 // One conflict awaiting a decision.
@@ -245,6 +256,7 @@ impl ConflictQueue {
             };
             let cancelled = matches!(outcome, ItemOutcome::Cancelled { .. });
             moved.push(ResolvedItem {
+                moved_identity: moved_identity(&outcome, &dst),
                 src,
                 dst,
                 outcome,
@@ -260,6 +272,7 @@ impl ConflictQueue {
             moved.push(ResolvedItem {
                 src,
                 dst,
+                moved_identity: None,
                 outcome: ItemOutcome::Failed(reason),
                 nested: false,
             });
@@ -362,6 +375,7 @@ impl ConflictQueue {
         }
         let outcome = self.perform_one(&conflict, choice, perform);
         self.resolved.push(ResolvedItem {
+            moved_identity: moved_identity(&outcome, &conflict.dst),
             src: conflict.src,
             dst: conflict.dst,
             outcome,
@@ -380,6 +394,7 @@ impl ConflictQueue {
                     self.remaining.remove(0);
                     let outcome = self.perform_one(&next, choice, perform);
                     self.resolved.push(ResolvedItem {
+                        moved_identity: moved_identity(&outcome, &next.dst),
                         src: next.src,
                         dst: next.dst,
                         outcome,

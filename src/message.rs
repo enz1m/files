@@ -59,6 +59,20 @@ pub(crate) enum Msg {
     ListingSlow {
         generation: u64,
     },
+    ProjectionReady {
+        source: std::sync::Arc<Vec<crate::model::FileEntry>>,
+        policy: crate::model::ProjectionPolicy,
+        provider: Box<crate::model::FileEntryProvider>,
+    },
+    SelectionReady {
+        revision: u64,
+        rows: u64,
+        selection: crate::model::Selection,
+    },
+    DirPreview {
+        generation: u64,
+        entries: Vec<crate::model::FileEntry>,
+    },
     DirPrepared {
         path: PathBuf,
         generation: u64,
