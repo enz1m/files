@@ -440,11 +440,17 @@ impl App {
             | Msg::CloseLocationDialog => self.reduce_location(message),
             Msg::UnlockPassphraseChanged(..)
             | Msg::ToggleUnlockRevealed
+            | Msg::RememberUnlock(..)
+            | Msg::UseSavedUnlock
             | Msg::ConfirmUnlock
             | Msg::CloseUnlock => self.reduce_unlock(message),
             Msg::FormatLabelChanged(..)
             | Msg::FormatFileSystemChosen(..)
             | Msg::SetFormatWholeDrive(..)
+            | Msg::FormatEncryption(..)
+            | Msg::FormatSecret(..)
+            | Msg::RevealFormatSecret(..)
+            | Msg::ReviewFormat
             | Msg::ConfirmFormat
             | Msg::CloseFormat
             | Msg::FormatFinished { .. }

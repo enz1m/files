@@ -188,6 +188,7 @@ struct Item {
     free: Option<u64>,
     capacity: Option<u64>,
     can_format: bool,
+    format_target: Option<String>,
     filesystem: Option<String>,
     // What the drive is, such as "16 GB · ACME Stick".
     detail: Option<String>,
@@ -274,7 +275,8 @@ fn location(item: Item, keyring: bool) -> Location {
             mount_at_boot: item.mount_at_boot,
             can_mount_at_boot: item.can_mount_at_boot,
             space,
-            can_format: item.can_format && !item.read_only,
+            can_format: item.can_format && !item.read_only && item.format_target.is_some(),
+            format_target: item.format_target,
             filesystem: item.filesystem.map(|name| bounded(&name)),
             formatting: item.state == "formatting",
             signing_in: item.state == "signing_in",
@@ -566,12 +568,23 @@ pub(crate) async fn mount_image(path: PathBuf) -> Result<PathBuf, ServiceError> 
         .map(PathBuf::from)
 }
 
-pub(crate) async fn unlock(id: String, passphrase: SecretText) -> Result<PathBuf, ServiceError> {
+pub(crate) async fn unlock(
+    id: String,
+    passphrase: SecretText,
+    keyring: bool,
+) -> Result<PathBuf, ServiceError> {
     let secret = sealed(passphrase.expose_secret().as_bytes())?;
     drop(passphrase);
-    call::<_, String>("Unlock", &(id.as_str(), zbus::zvariant::Fd::from(&secret)))
-        .await
-        .map(PathBuf::from)
+    call::<_, String>(
+        if keyring {
+            "UnlockWithKeyring"
+        } else {
+            "Unlock"
+        },
+        &(id.as_str(), zbus::zvariant::Fd::from(&secret)),
+    )
+    .await
+    .map(PathBuf::from)
 }
 
 pub(crate) async fn mount_with_credentials(
@@ -779,6 +792,8 @@ pub(crate) struct UnlockState {
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) passphrase: SecretText,
+    pub(crate) keyring: bool,
+    pub(crate) remember: bool,
     pub(crate) revealed: bool,
     // The service is unlocking the drive.
     pub(crate) busy: bool,
@@ -792,6 +807,8 @@ impl UnlockState {
             id,
             name,
             passphrase: SecretText::new(String::new()),
+            keyring: false,
+            remember: false,
             revealed: false,
             busy: false,
             error: None,

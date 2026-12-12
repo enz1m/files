@@ -143,3 +143,22 @@ fn share_browser_participates_in_folder_history_without_retaining_a_password() {
     assert_eq!(app.model.go_back(), Some((path, Screen::Network)));
     assert_eq!(app.model.go_back(), Some((network, Screen::Network)));
 }
+
+#[test]
+fn format_requires_the_original_medium_and_matching_secrets() {
+    let mut state = FormatState::new("disk".into(), "Pictures".into(), Some("exfat"));
+    assert!(!state.ready());
+    state.target = "original".into();
+    assert!(state.ready());
+    state.encrypt = true;
+    assert!(!state.ready());
+    state.secrets[0] = SecretText::new("first".into());
+    state.secrets[1] = SecretText::new("second".into());
+    assert!(!state.ready());
+    state.secrets[1] = SecretText::new("first".into());
+    assert!(state.ready());
+    let request = state.request();
+    assert_eq!(request.target, "original");
+    assert!(request.passphrase.is_some());
+    assert!(!format!("{request:?}").contains("first"));
+}

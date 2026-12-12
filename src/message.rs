@@ -372,12 +372,18 @@ pub(crate) enum Msg {
     ToggleUnlockRevealed,
     // Unlock the drive with the typed passphrase.
     ConfirmUnlock,
+    RememberUnlock(bool),
+    UseSavedUnlock,
     CloseUnlock,
     // The Format dialog's volume name, file system and whole-drive choice.
     FormatLabelChanged(String),
     FormatFileSystemChosen(crate::mount_service::FileSystem),
     SetFormatWholeDrive(bool),
     // Format the volume as chosen.
+    FormatEncryption(bool),
+    FormatSecret(bool, enzui_core::form::SecretText),
+    RevealFormatSecret(bool),
+    ReviewFormat,
     ConfirmFormat,
     CloseFormat,
     // Formatting the volume `id` settled; success carries the service id of

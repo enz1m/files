@@ -1024,23 +1024,37 @@ impl App {
                 }
                 Task::none()
             }
-            Msg::ConfirmUnlock => {
-                let Some(state) = self
-                    .model
-                    .unlock
-                    .as_mut()
-                    .filter(|state| !state.passphrase.is_empty() && !state.busy)
-                else {
+            Msg::RememberUnlock(remember) => {
+                if let Some(state) = self.model.unlock.as_mut().filter(|s| s.keyring && !s.busy) {
+                    state.remember = remember;
+                }
+                Task::none()
+            }
+            Msg::ConfirmUnlock | Msg::UseSavedUnlock => {
+                let saved = matches!(message, Msg::UseSavedUnlock);
+                let Some(state) = self.model.unlock.as_mut().filter(|state| {
+                    !state.busy
+                        && if saved {
+                            state.keyring
+                        } else {
+                            !state.passphrase.is_empty()
+                        }
+                }) else {
                     return Task::none();
                 };
                 // The dialog stays open while the drive unlocks, so a wrong
                 // passphrase is answered in place.
                 state.busy = true;
                 state.error = None;
+                let keyring = saved || state.remember;
                 let (id, name, passphrase) = (
                     state.id.clone(),
                     state.name.clone(),
-                    state.passphrase.clone(),
+                    if saved {
+                        enzui_core::form::SecretText::new(String::new())
+                    } else {
+                        state.passphrase.clone()
+                    },
                 );
                 self.model.storage_busy.insert(id.clone());
                 let activity = self.start_service_activity(
@@ -1050,7 +1064,7 @@ impl App {
                 let operation_id = id.clone();
                 let operation = async move {
                     if let Some(target) = service::service_id(&operation_id) {
-                        service::unlock(target.to_owned(), passphrase)
+                        service::unlock(target.to_owned(), passphrase, keyring)
                             .await
                             .map(Some)
                     } else {

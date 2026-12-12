@@ -1,7 +1,7 @@
 // Formatting a removable drive through the mount service. Files never
 // formats through any other route.
 
-use super::{ServiceError, call};
+use super::{SecretText, ServiceError, call, sealed};
 
 // A file system the service can create, in the order the dialog offers them.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -29,7 +29,7 @@ impl FileSystem {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Exfat => "exFAT",
-            Self::Fat32 => "FAT32",
+            Self::Fat32 => "FAT (FAT16 or FAT32)",
             Self::Ntfs => "NTFS",
             Self::Ext4 => "ext4",
         }
@@ -95,7 +95,8 @@ impl FileSystem {
 pub(crate) fn filesystem_label(key: &str) -> String {
     match key {
         "exfat" => "exFAT".to_owned(),
-        "vfat" | "fat" | "fat32" => "FAT32".to_owned(),
+        "vfat" | "fat" => "FAT".to_owned(),
+        "fat32" => "FAT32".to_owned(),
         "ntfs" => "NTFS".to_owned(),
         "iso9660" => crate::i18n::tr("Installer image (ISO 9660)").to_owned(),
         "crypto_LUKS" => crate::i18n::tr("Encrypted").to_owned(),
@@ -119,6 +120,10 @@ pub(crate) struct FormatState {
     // Erase every partition of the drive and make one new volume.
     pub(crate) whole_drive: bool,
     pub(crate) phase: FormatPhase,
+    pub(crate) target: String,
+    pub(crate) encrypt: bool,
+    pub(crate) secrets: [SecretText; 2],
+    pub(crate) revealed: [bool; 2],
     // What the drive is ("16 GB · ACME Stick") and its file system now.
     pub(crate) detail: Option<String>,
     pub(crate) current: Option<String>,
@@ -128,6 +133,7 @@ pub(crate) struct FormatState {
 pub(crate) enum FormatPhase {
     // Choosing options; `error` is why the last attempt failed.
     Choosing { error: Option<String> },
+    Review,
     Formatting,
     // Formatted; `id` is the storage id of the new, unmounted volume.
     Done { id: String },
@@ -150,6 +156,10 @@ impl FormatState {
             file_system,
             label,
             whole_drive: filesystem == Some("iso9660"),
+            target: String::new(),
+            encrypt: false,
+            secrets: std::array::from_fn(|_| SecretText::new(String::new())),
+            revealed: [false; 2],
             phase: FormatPhase::Choosing { error: None },
             detail: None,
             current: filesystem.map(str::to_owned),
@@ -169,9 +179,19 @@ impl FormatState {
         self.file_system.label_problem(self.label.trim())
     }
 
+    pub(crate) fn ready(&self) -> bool {
+        self.label_problem().is_none()
+            && !self.target.is_empty()
+            && (!self.encrypt
+                || (!self.secrets[0].is_empty()
+                    && self.secrets[0].expose_secret() == self.secrets[1].expose_secret()))
+    }
+
     pub(crate) fn request(&self) -> FormatRequest {
         let label = self.label.trim();
         FormatRequest {
+            target: self.target.clone(),
+            passphrase: self.encrypt.then(|| self.secrets[0].clone()),
             file_system: self.file_system,
             label: if self.file_system == FileSystem::Fat32 {
                 label.to_ascii_uppercase()
@@ -185,6 +205,8 @@ impl FormatState {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct FormatRequest {
+    pub(crate) target: String,
+    pub(crate) passphrase: Option<SecretText>,
     pub(crate) file_system: FileSystem,
     pub(crate) label: String,
     pub(crate) whole_drive: bool,
@@ -198,5 +220,15 @@ pub(crate) async fn format(id: String, request: FormatRequest) -> Result<String,
     options.insert("type", Value::from(request.file_system.key()));
     options.insert("label", Value::from(request.label));
     options.insert("whole_drive", Value::from(request.whole_drive));
-    call::<_, String>("Format", &(id.as_str(), options)).await
+    options.insert("target", Value::from(request.target));
+    if let Some(passphrase) = request.passphrase {
+        let secret = sealed(passphrase.expose_secret().as_bytes())?;
+        call::<_, String>(
+            "FormatEncrypted",
+            &(id.as_str(), options, zbus::zvariant::Fd::from(&secret)),
+        )
+        .await
+    } else {
+        call::<_, String>("Format", &(id.as_str(), options)).await
+    }
 }
