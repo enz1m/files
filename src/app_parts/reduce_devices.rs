@@ -434,6 +434,10 @@ impl App {
         if opening && let Some(root) = location.mount {
             return self.nav_navigate_to(Msg::NavigateTo(root));
         }
+        if opening && location.kind == crate::desktop_storage::Kind::Phone && !location.can_mount {
+            self.post_status(crate::i18n::tr("Phone storage support is unavailable. Unlock the phone and select File Transfer, or install the phone mount helper."), ToastTone::Info);
+            return Task::none();
+        }
         if location.empty_media {
             self.post_status(
                 crate::i18n::tr("No media is inserted in this drive"),
@@ -458,7 +462,12 @@ impl App {
                 .as_ref()
                 .is_some_and(|service| service.locked)
         {
-            self.model.unlock = Some(crate::mount_service::UnlockState::new(id, location.name));
+            let mut state = crate::mount_service::UnlockState::new(id, location.name);
+            state.keyring = location
+                .service
+                .as_ref()
+                .is_some_and(|s| s.can_remember_password && s.format_target.is_some());
+            self.model.unlock = Some(state);
             return Task::none();
         }
         self.model.storage_busy.insert(id.clone());

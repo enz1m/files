@@ -204,7 +204,52 @@ pub(crate) fn format<'a>(
                 );
             }
             items.push(systems.into());
-            // A switch, so it does not read as a fifth file system choice.
+            items.push(
+                enz_preferences_group(
+                    enz_preferences_row(crate::i18n::tr("Encrypt with LUKS2"))
+                        .subtitle(crate::i18n::tr(
+                            "You’ll need the passphrase to open this drive on Linux.",
+                        ))
+                        .subtitle_wrap(true)
+                        .switch(state.encrypt, Msg::FormatEncryption)
+                        .into_element(),
+                )
+                .bordered(true)
+                .into_element(),
+            );
+            if state.encrypt {
+                for (i, label) in [
+                    crate::i18n::tr("Passphrase"),
+                    crate::i18n::tr("Confirm passphrase"),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let repeat = i == 1;
+                    let mut field = enzui_widgets::secure_field::enz_secure_field(
+                        state.secrets[i].expose_secret(),
+                        move |text| {
+                            Msg::FormatSecret(repeat, enzui_core::form::SecretText::new(text))
+                        },
+                        state.revealed[i],
+                        Msg::RevealFormatSecret(repeat),
+                    )
+                    .label(label)
+                    .placeholder("")
+                    .id_prefix(if repeat {
+                        "files-format-repeat"
+                    } else {
+                        "files-format-secret"
+                    });
+                    if repeat
+                        && !state.secrets[i].is_empty()
+                        && state.secrets[0].expose_secret() != state.secrets[1].expose_secret()
+                    {
+                        field = field.error(crate::i18n::tr("The passphrases do not match"));
+                    }
+                    items.push(field.into_element());
+                }
+            }
             items.push(
                 enz_preferences_group(
                     enz_preferences_row(crate::i18n::tr("Erase the whole drive"))
@@ -223,15 +268,43 @@ pub(crate) fn format<'a>(
                 stack(theme, items),
                 vec![
                     quiet(crate::i18n::tr("Cancel"), Msg::CloseFormat),
-                    Action::new(
-                        crate::i18n::tr("Format"),
-                        ButtonKind::Destructive,
-                        Msg::ConfirmFormat,
-                    )
-                    .enabled(problem.is_none()),
+                    accent(crate::i18n::tr("Continue"), Msg::ReviewFormat).enabled(state.ready()),
                 ],
             )
         }
+        FormatPhase::Review => (
+            stack(
+                theme,
+                vec![
+                    header(),
+                    danger(
+                        if state.whole_drive {
+                            crate::i18n::tr("Formatting erases every partition on this drive")
+                        } else {
+                            crate::i18n::tr("Formatting erases everything on this drive")
+                        },
+                        format!(
+                            "{} · {}{}",
+                            if state.label.trim().is_empty() {
+                                crate::i18n::tr("Untitled").to_owned()
+                            } else {
+                                state.request().label
+                            },
+                            state.file_system.name(),
+                            if state.encrypt { " · LUKS2" } else { "" }
+                        ),
+                    ),
+                ],
+            ),
+            vec![
+                quiet(crate::i18n::tr("Cancel"), Msg::CloseFormat),
+                Action::new(
+                    crate::i18n::tr("Format"),
+                    ButtonKind::Destructive,
+                    Msg::ConfirmFormat,
+                ),
+            ],
+        ),
         FormatPhase::Formatting => (
             stack(
                 theme,
@@ -639,6 +712,22 @@ pub(crate) fn unlock<'a>(
         .into_element(),
         passphrase.into_element(),
     ];
+    if state.keyring && !state.busy {
+        items.push(
+            enz_checkbox(
+                state.remember,
+                crate::i18n::tr("Remember this passphrase"),
+                Msg::RememberUnlock,
+            )
+            .tokens(CheckboxTokens::from_palette(&theme.palette))
+            .into_element(),
+        );
+        items.push(
+            enz_button(crate::i18n::tr("Use saved passphrase"), Msg::UseSavedUnlock)
+                .kind(ButtonKind::Secondary)
+                .into_element(),
+        );
+    }
     if state.busy {
         items.push(
             row![

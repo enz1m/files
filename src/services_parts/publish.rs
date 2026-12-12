@@ -9,7 +9,20 @@ use super::stage::{
 use super::*;
 
 pub(super) fn transfer_error(error: io::Error) -> String {
-    if error.kind() == io::ErrorKind::StorageFull {
+    if error.kind() == io::ErrorKind::FileTooLarge {
+        crate::i18n::tr(
+            "The file is too large for this destination. FAT32 requires files smaller than 4 GiB.",
+        )
+        .into()
+    } else if error.kind() == io::ErrorKind::ReadOnlyFilesystem {
+        crate::i18n::tr("The drive is read-only. Choose another destination.").into()
+    } else if matches!(
+        error.raw_os_error(),
+        Some(libc::ENODEV | libc::ENXIO | libc::EIO)
+    ) {
+        crate::i18n::tr("The transfer stopped. Check that the drive is connected and working.")
+            .into()
+    } else if error.kind() == io::ErrorKind::StorageFull {
         crate::i18n::format("files-not-enough-space", &[])
     } else {
         error.to_string()
@@ -591,6 +604,12 @@ fn copy_file_with_links(
         .mode(mode & 0o777)
         .open(dst)?;
     let result = (|| {
+        if metadata.len() > u64::from(u32::MAX)
+            && rustix::fs::fstatfs(&dst_file)
+                .is_ok_and(|s| s.f_type == libc::MSDOS_SUPER_MAGIC as rustix::fs::FsWord)
+        {
+            return Err(io::Error::from_raw_os_error(libc::EFBIG));
+        }
         copy_file_data(&mut src_file, &mut dst_file, metadata.len(), progress)?;
         // The umask narrowed the creation mode; set the exact bits.
         dst_file.set_permissions(std::fs::Permissions::from_mode(mode))?;
@@ -1475,6 +1494,17 @@ mod paste_failure_tests {
                 std::fs::read_dir(&target).expect("inventory").count(),
                 index + 1
             );
+        }
+    }
+
+    #[test]
+    fn transfer_explains_media_errors() {
+        for (code, detail) in [
+            (libc::EFBIG, "FAT32"),
+            (libc::EROFS, "read-only"),
+            (libc::EIO, "connected"),
+        ] {
+            assert!(transfer_error(io::Error::from_raw_os_error(code)).contains(detail));
         }
     }
 

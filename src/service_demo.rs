@@ -193,6 +193,7 @@ impl DemoItem {
             "free": if mounted || !network { self.free } else { None },
             "capacity": if mounted || !network { self.capacity } else { None },
             "can_format": self.can_format,
+            "format_target": self.id,
             "filesystem": self.filesystem,
         })
     }
@@ -548,6 +549,15 @@ impl Mount {
         .await
     }
 
+    async fn unlock_with_keyring(
+        &self,
+        #[zbus(connection)] connection: &zbus::Connection,
+        id: String,
+        passphrase: OwnedFd,
+    ) -> Result<String, MountError> {
+        self.unlock(connection, id, passphrase).await
+    }
+
     async fn unlock(
         &self,
         #[zbus(connection)] connection: &zbus::Connection,
@@ -878,6 +888,24 @@ impl Mount {
             }
             mount.changed(&connection).await;
         });
+        Ok(id)
+    }
+
+    async fn format_encrypted(
+        &self,
+        #[zbus(connection)] connection: &zbus::Connection,
+        id: String,
+        options: HashMap<String, zbus::zvariant::OwnedValue>,
+        _passphrase: OwnedFd,
+    ) -> Result<String, MountError> {
+        let id = self.format(connection, id, options).await?;
+        {
+            let mut state = self.lock();
+            let item = state.item(&id)?;
+            item.state = "locked";
+            item.filesystem = Some("crypto_LUKS".into());
+        }
+        self.changed(connection).await;
         Ok(id)
     }
 

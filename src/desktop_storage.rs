@@ -73,6 +73,7 @@ pub(crate) struct ServiceItem {
     // A writable volume of a drive that can be unplugged: the service may
     // format it.
     pub(crate) can_format: bool,
+    pub(crate) format_target: Option<String>,
     // The volume's file system type, such as `exfat` or `iso9660`.
     pub(crate) filesystem: Option<String>,
     pub(crate) formatting: bool,
