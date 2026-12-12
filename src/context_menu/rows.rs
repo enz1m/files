@@ -37,6 +37,7 @@ pub(crate) enum RowKind {
     RenameMultiple,
     // Open the "Open With…" chooser for the entry.
     OpenWith,
+    PrintPdf,
     // Choose or clear the folder's colour tag.
     FolderColor,
     // Show the properties dialog for the entry.
@@ -90,9 +91,10 @@ impl RowKind {
     // cursor. Pin and Unpin are excluded: only one applies, so [`menu_model`]
     // inserts it in the Navigate group. Groups must stay monotonic for the
     // separator renderer.
-    pub(crate) const ALL: [RowKind; 25] = [
+    pub(crate) const ALL: [RowKind; 26] = [
         RowKind::Open,
         RowKind::OpenWith,
+        RowKind::PrintPdf,
         RowKind::OpenPreview,
         RowKind::MountImage,
         RowKind::RevealParent,
@@ -131,6 +133,7 @@ impl RowKind {
         match self {
             RowKind::Open
             | RowKind::OpenWith
+            | RowKind::PrintPdf
             | RowKind::OpenPreview
             | RowKind::MountImage
             | RowKind::RevealParent
@@ -177,6 +180,7 @@ impl RowKind {
             RowKind::CreateLink => "link",
             RowKind::Rename | RowKind::RenameMultiple => "pencil-line",
             RowKind::OpenWith => "app-window",
+            RowKind::PrintPdf => "printer",
             RowKind::Properties => "info",
             RowKind::FolderColor => "palette",
             RowKind::DownloadTorrent => "download",
@@ -211,6 +215,7 @@ impl RowKind {
             RowKind::CreateLink => crate::i18n::tr("Create Link…"),
             RowKind::Rename => crate::i18n::tr("Rename"),
             RowKind::RenameMultiple => crate::i18n::tr("Rename Multiple\u{2026}"),
+            RowKind::PrintPdf => "Print…",
             RowKind::OpenWith => crate::i18n::tr("Open With\u{2026}"),
             RowKind::Properties => crate::i18n::tr("Properties"),
             RowKind::FolderColor => crate::i18n::tr("Folder Color\u{2026}"),
@@ -265,6 +270,14 @@ impl RowKind {
             RowKind::Rename => model.selection.len() <= 1,
             RowKind::RenameMultiple => model.selection.len() > 1,
             RowKind::OpenWith => !is_dir,
+            RowKind::PrintPdf => {
+                !is_dir
+                    && !crate::services::is_virtual(path)
+                    && path
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+                    && (!model.is_selected(path) || model.selection.len() == 1)
+            }
             RowKind::DownloadTorrent => {
                 is_regular_torrent_entry(model, path, is_dir)
                     && model

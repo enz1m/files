@@ -726,6 +726,29 @@ impl App {
             Msg::DownloadPortalTick => self.finish_download_destinations(),
             Msg::PortalOutcome(..) => self.aux_portal_outcome(message),
 
+            Msg::PrintPdf(path) => Task::perform(
+                async move {
+                    use enzui_core::portal::PortalOutcome;
+                    let Ok(request) = crate::shell_work::run(move || pdf_request(&path)).await
+                    else {
+                        return Msg::PrintFinished(false);
+                    };
+                    match request.send().await {
+                        PortalOutcome::Completed(_) => Msg::PrintFinished(true),
+                        PortalOutcome::Cancelled(_) => Msg::Noop,
+                        _ => Msg::PrintFinished(false),
+                    }
+                },
+                std::convert::identity,
+            ),
+            Msg::PrintFinished(success) => {
+                self.note_status(if success {
+                    "Sent to the printer"
+                } else {
+                    "Could not print the PDF"
+                });
+                Task::none()
+            }
             Msg::ShowOpenWith(..) => self.remote_show_open_with(message),
             Msg::OpenWithQueried { .. } => self.remote_open_with_queried(message),
             Msg::CloseOpenWith => self.remote_close_open_with(message),
@@ -802,4 +825,38 @@ impl App {
             None => self.view(),
         }
     }
+}
+
+fn pdf_request(path: &std::path::Path) -> std::io::Result<enzui_core::portal::print::PrintRequest> {
+    use enzui_core::portal::print::{PrintFormat, PrintRequest};
+    use std::os::unix::fs::{FileExt, OpenOptionsExt};
+    let file = std::fs::File::options()
+        .read(true)
+        .custom_flags(
+            rustix::fs::OFlags::NONBLOCK.bits() as i32 | rustix::fs::OFlags::NOFOLLOW.bits() as i32,
+        )
+        .open(path)?;
+    let mut magic = [0; 5];
+    if !file.metadata()?.is_file()
+        || file.read_exact_at(&mut magic, 0).is_err()
+        || &magic != b"%PDF-"
+    {
+        return Err(std::io::ErrorKind::InvalidData.into());
+    }
+    Ok(PrintRequest::with_dialog(file.into(), PrintFormat::Pdf)
+        .title(path.file_name().unwrap_or_default().to_string_lossy()))
+}
+
+#[test]
+fn print_accepts_only_regular_pdfs_and_preserves_the_read_position() {
+    use std::io::{Seek, Write};
+    let mut file = tempfile::NamedTempFile::new().unwrap();
+    file.write_all(b"other").unwrap();
+    assert!(pdf_request(file.path()).is_err());
+    file.rewind().unwrap();
+    file.write_all(b"%PDF-1.7").unwrap();
+    let request = pdf_request(file.path()).unwrap();
+    let mut reader = std::fs::File::from(request.document().try_clone().unwrap());
+    assert_eq!(reader.stream_position().unwrap(), 0);
+    assert!(request.token().is_none());
 }

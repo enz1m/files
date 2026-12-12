@@ -236,6 +236,7 @@ pub(crate) fn message_for(row: RowKind, path: &Path, kind: EntryKind) -> Msg {
         RowKind::Duplicate => Msg::DuplicateSelection,
         RowKind::CreateLink => Msg::LinkSelection,
         RowKind::Rename | RowKind::RenameMultiple => Msg::BeginBulkRename,
+        RowKind::PrintPdf => Msg::PrintPdf(path.to_owned()),
         RowKind::OpenWith => Msg::ShowOpenWith(path.to_path_buf()),
         RowKind::Properties => Msg::ShowProperties(path.to_path_buf()),
         RowKind::FolderColor => Msg::ShowFolderColor(path.to_path_buf()),
