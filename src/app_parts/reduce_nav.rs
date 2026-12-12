@@ -503,26 +503,33 @@ impl App {
                     .and_then(|e| self.model.shared.mime_defaults.get(&e.mime).cloned())
             })
             .flatten();
+        if let Some(window) = self.main_window {
+            return iced::window::request_activation_token(window).map(move |result| {
+                Msg::OpenActivated(
+                    path.clone(),
+                    chosen.clone(),
+                    result.ok().map(std::sync::Arc::new),
+                )
+            });
+        }
+        self.open_activated(path, chosen, None)
+    }
+
+    pub(crate) fn open_activated(
+        &mut self,
+        path: PathBuf,
+        chosen: Option<launch::LaunchSpec>,
+        token: Option<iced::window::ActivationToken>,
+    ) -> Task<Msg> {
         if let Some(spec) = chosen {
-            let launcher = std::sync::Arc::clone(&self.launcher);
-            let (generation, cancel) = self.begin_launch();
-            let task = Task::perform(
-                crate::shell_work::run(move || {
-                    launcher.run_command_cancellable(&spec, &path, &cancel)
-                }),
-                move |result| Msg::OpenLaunched { generation, result },
-            );
-            self.own_launch(generation, task)
+            self.launch_activated(path, spec, token)
         } else if self.open_route == portal_open::OpenRoute::DesktopLauncher {
-            // A native install uses the desktop launcher: the portal cannot ask
-            // an unparented, id-less caller which app to use. See
-            // `portal_open::OpenRoute`.
-            self.open_with_default_handler(path)
+            self.launch_activated(path, launch::LaunchSpec::default_handler(), token)
         } else {
-            match self.file_opener.start(path.clone()) {
+            match self.file_opener.start(path.clone(), token.as_ref()) {
                 Ok(_) => Task::none(),
                 Err(error) if portal_open::should_fallback(&error) => {
-                    self.open_with_default_handler(path)
+                    self.launch_activated(path, launch::LaunchSpec::default_handler(), token)
                 }
                 Err(error) => {
                     if let Some(text) = portal_open::failure_text(&path, &Err(error)) {

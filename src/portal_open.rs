@@ -84,12 +84,23 @@ impl PortalFileOpener {
 
     // Starts one independent OpenURI request; concurrent opens never supersede
     // each other.
-    pub(crate) fn start(&mut self, path: PathBuf) -> Result<u64, StartError> {
+    pub(crate) fn start(
+        &mut self,
+        path: PathBuf,
+        token: Option<&iced::window::ActivationToken>,
+    ) -> Result<u64, StartError> {
         let uri = OpenUri::from_file_path(&path).map_err(StartError::Path)?;
         let backend = self
             .backend_mut()
             .ok_or(StartError::Portal(PortalOutcome::Unavailable))?;
-        let request = OpenUriRequest::new(uri, PortalParent::None)
+        let mut request = OpenUriRequest::new(uri, PortalParent::None);
+        if let Some(raw) = token.and_then(iced::window::ActivationToken::xdg_activation_token)
+            && let Ok(context) = enzui_core::activation::ActivationBroker::default()
+                .admit_inbound(raw.to_owned(), std::time::Instant::now())
+        {
+            request = request.with_activation(context);
+        }
+        let request = request
             .start(&mut **backend, |_| true)
             .map_err(StartError::Portal)?;
 

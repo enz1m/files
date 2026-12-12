@@ -356,6 +356,9 @@ impl App {
             Msg::NewFolder => self.reduce_new_folder(message),
             Msg::NewFile => self.reduce_new_file(message),
             Msg::CreationFinished(..) => self.reduce_creation_finished(message),
+            Msg::OpenActivated(path, chosen, token) => {
+                self.open_activated(path, chosen, token.and_then(std::sync::Arc::into_inner))
+            }
             Msg::OpenLaunched { .. } => self.reduce_open_launched(message),
             Msg::SetViewMode(..) => {
                 self.model.settings_menu = None;

@@ -287,11 +287,21 @@ impl App {
     }
 
     pub(crate) fn open_with_default_handler(&mut self, path: PathBuf) -> Task<Msg> {
+        self.launch_activated(path, launch::LaunchSpec::default_handler(), None)
+    }
+
+    pub(crate) fn launch_activated(
+        &mut self,
+        path: PathBuf,
+        spec: launch::LaunchSpec,
+        token: Option<iced::window::ActivationToken>,
+    ) -> Task<Msg> {
         let launcher = std::sync::Arc::clone(&self.launcher);
-        let spec = launch::LaunchSpec::default_handler();
         let (generation, cancel) = self.begin_launch();
         let task = Task::perform(
-            crate::shell_work::run(move || launcher.run_command_cancellable(&spec, &path, &cancel)),
+            crate::shell_work::run(move || {
+                launcher.run_activated(&spec, &path, &cancel, token.as_ref())
+            }),
             move |result| Msg::OpenLaunched { generation, result },
         );
         self.own_launch(generation, task)

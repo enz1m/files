@@ -46,6 +46,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::HistoryButton { .. } => "HistoryButton",
             Self::GoUp => "GoUp",
             Self::OpenEntry(..) => "OpenEntry",
+            Self::OpenActivated(..) => "OpenActivated",
             Self::OpenLaunched { .. } => "OpenLaunched",
             Self::OpenWithLaunched { .. } => "OpenWithLaunched",
             Self::TrashSelection => "TrashSelection",

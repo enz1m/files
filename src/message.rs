@@ -126,6 +126,12 @@ pub(crate) enum Msg {
     },
     GoUp,
     OpenEntry(PathBuf, crate::model::EntryKind),
+    // Carry a single-use handoff through the cloneable message queue.
+    OpenActivated(
+        PathBuf,
+        Option<crate::launch::LaunchSpec>,
+        Option<std::sync::Arc<iced::window::ActivationToken>>,
+    ),
     // A bounded desktop command finished.
     //
     // This covers explicit Open With commands and the native GIO fallback
