@@ -10,6 +10,7 @@
   "command": "files-app",
   "finish-args": [
     "--socket=wayland",
+    "--talk-name=dev.enzui.Scanner1",
     "--talk-name=org.enzimos.AI1",
     "--device=dri",
     "--share=network",

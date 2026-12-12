@@ -191,6 +191,8 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::ResumeConflicts => "ResumeConflicts",
             Self::CancelConflicts => "CancelConflicts",
             Self::ConflictBatchFinished { .. } => "ConflictBatchFinished",
+            Self::ScanDocument => "ScanDocument",
+            Self::ScanUnavailable => "ScanUnavailable",
             Self::PrintPdf(..) => "PrintPdf",
             Self::PrintFinished(..) => "PrintFinished",
             Self::ShowOpenWith(..) => "ShowOpenWith",

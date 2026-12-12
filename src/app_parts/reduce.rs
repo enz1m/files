@@ -726,6 +726,27 @@ impl App {
             Msg::DownloadPortalTick => self.finish_download_destinations(),
             Msg::PortalOutcome(..) => self.aux_portal_outcome(message),
 
+            Msg::ScanDocument => Task::perform(
+                async {
+                    let bus = zbus::Connection::session().await?;
+                    bus.call_method(
+                        Some("dev.enzui.Scanner1"),
+                        "/dev/enzui/Scanner1",
+                        Some("dev.enzui.Scanner1"),
+                        "Open",
+                        &("",),
+                    )
+                    .await
+                },
+                |result| match result {
+                    Ok(_) => Msg::Noop,
+                    Err(_) => Msg::ScanUnavailable,
+                },
+            ),
+            Msg::ScanUnavailable => {
+                self.note_status("Could not open the scan dialog");
+                Task::none()
+            }
             Msg::PrintPdf(path) => Task::perform(
                 async move {
                     use enzui_core::portal::PortalOutcome;

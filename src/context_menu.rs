@@ -40,6 +40,7 @@ pub(crate) enum ContextMenuOrigin {
 pub(crate) enum BackgroundRowKind {
     NewFolder,
     NewFile,
+    ScanDocument,
     Paste,
     // Link the desktop clipboard's files into this folder.
     PasteAsLink,
@@ -57,9 +58,10 @@ impl BackgroundRowKind {
         matches!(self, Self::Paste | Self::Undo | Self::OpenInTerminal)
     }
 
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::NewFolder,
         Self::NewFile,
+        Self::ScanDocument,
         Self::Paste,
         Self::PasteAsLink,
         Self::SelectAll,
@@ -72,6 +74,7 @@ impl BackgroundRowKind {
         match self {
             Self::NewFolder => crate::i18n::tr("New Folder"),
             Self::NewFile => crate::i18n::tr("New File"),
+            Self::ScanDocument => "Scan…",
             Self::Paste => crate::i18n::tr("Paste"),
             Self::PasteAsLink => crate::i18n::tr("Paste as Link"),
             Self::SelectAll => crate::i18n::tr("Select All"),
@@ -86,6 +89,7 @@ impl BackgroundRowKind {
         match self {
             Self::NewFolder => "folder-plus",
             Self::NewFile => "file-plus",
+            Self::ScanDocument => "scan",
             Self::Paste => "clipboard-paste",
             Self::PasteAsLink => "link",
             Self::SelectAll => "list-checks",
@@ -99,6 +103,7 @@ impl BackgroundRowKind {
         match self {
             Self::NewFolder => Msg::NewFolder,
             Self::NewFile => Msg::NewFile,
+            Self::ScanDocument => Msg::ScanDocument,
             Self::Paste => Msg::PasteHere,
             Self::PasteAsLink => Msg::PasteAsLink,
             Self::SelectAll => Msg::SelectAll,

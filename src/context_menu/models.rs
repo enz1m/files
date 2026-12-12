@@ -251,6 +251,7 @@ pub(crate) fn background_menu_model(model: &Model) -> Vec<ContextMenuItem<Comman
                 model.screen == crate::model::Screen::Directory
                     && !crate::services::is_virtual(&model.cwd)
             }
+            BackgroundRowKind::ScanDocument => true,
             BackgroundRowKind::Paste => model.can_paste(),
             BackgroundRowKind::PasteAsLink => {
                 model.can_paste() && !crate::services::is_virtual(&model.cwd)

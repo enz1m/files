@@ -552,6 +552,8 @@ pub(crate) enum Msg {
     // Open the Open With dialog for `path` and query its applications on a
     // worker.
     ShowOpenWith(PathBuf),
+    ScanDocument,
+    ScanUnavailable,
     PrintPdf(PathBuf),
     PrintFinished(bool),
     // The two independent MIME queries completed. `mime` guards against a
