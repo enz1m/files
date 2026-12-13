@@ -390,6 +390,14 @@ fn decode_image_bytes(bytes: &[u8], cancelled: &dyn Fn() -> bool) -> Result<Hand
         .map_err(|e| e.to_string())
 }
 
+struct PosterPixels(enzui_services::document_preview::RenderedPreview);
+
+impl AsRef<[u8]> for PosterPixels {
+    fn as_ref(&self) -> &[u8] {
+        self.0.pixels()
+    }
+}
+
 fn decode_source(path: &Path, mime: &str) -> Result<Handle, String> {
     let mut limits = DecodeLimits::DEFAULT;
     if mime == "application/pdf" {
@@ -416,7 +424,7 @@ fn decode_source(path: &Path, mime: &str) -> Result<Handle, String> {
     Ok(Handle::from_rgba(
         rendered.width(),
         rendered.height(),
-        rendered.pixels().to_vec(),
+        iced_runtime::core::Bytes::from_owner(PosterPixels(rendered)),
     ))
 }
 
@@ -656,4 +664,47 @@ fn write_failure_cache(
         1,
         &[0, 0, 0, 0],
     )
+}
+
+#[cfg(test)]
+mod poster_tiles {
+    use super::*;
+
+    #[test]
+    fn retained_passthrough_tile_keeps_its_poster_owner() {
+        let sandbox = tempfile::tempdir().expect("sandbox");
+        let path = sandbox.path().join("bars.y4m");
+        let mut video = b"YUV4MPEG2 W8 H4 F2:1 Ip A1:1 C420jpeg\n".to_vec();
+        for _ in 0..2 {
+            video.extend_from_slice(b"FRAME\n");
+            for _ in 0..4 {
+                video.extend_from_slice(&[16, 16, 16, 16, 235, 235, 235, 235]);
+            }
+            video.extend_from_slice(&[128; 16]);
+        }
+        std::fs::write(&path, video).expect("write fixture");
+        let poster = decode_source(&path, "video/x-yuv4mpeg").expect("decode poster");
+        let tile = thumbnail_handle(poster.clone()).expect("thumbnail");
+        drop(poster);
+        let Handle::Rgba {
+            width,
+            height,
+            pixels,
+            ..
+        } = tile
+        else {
+            panic!("expected an RGBA thumbnail");
+        };
+        assert!(
+            !pixels.is_unique(),
+            "a passthrough tile must keep the immutable poster owner"
+        );
+        assert_eq!((width, height), (8, 4));
+        assert_eq!(pixels.len(), 8 * 4 * 4);
+        for (index, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
+            let range = if index % 8 < 4 { 0..=15 } else { 240..=255 };
+            assert!(pixel[..3].iter().all(|channel| range.contains(channel)));
+            assert_eq!(pixel[3], 255);
+        }
+    }
 }
