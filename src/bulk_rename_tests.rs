@@ -6,18 +6,6 @@
 use super::*;
 use std::fs;
 
-fn apply_and_capture_rename(app: &mut App) -> activity::FileActivity {
-    let _ = app.update(Msg::ApplyBulkRename);
-    app.shared.activity_center
-        .iter()
-        .find(|row| row.key.provider == activity::FILES && row.kind == ActivityKind::Rename)
-        .map(|row| activity::FileActivity {
-            key: row.key,
-            generation: row.generation,
-        })
-        .expect("ApplyBulkRename publishes a Rename activity row")
-}
-
 struct TmpDir(PathBuf);
 impl TmpDir {
     fn new(tag: &str) -> Self {

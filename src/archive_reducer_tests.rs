@@ -4,20 +4,6 @@
 use super::*;
 use crate::model::EntryKind;
 use std::fs;
-use std::path::PathBuf;
-
-fn tmp(tag: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "files-app-2956-{tag}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir_all(&base).unwrap();
-    base
-}
 
 fn app_at(cwd: &Path) -> App {
     let (mut app, _t) = App::new();

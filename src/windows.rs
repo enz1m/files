@@ -428,7 +428,6 @@ fn scoped_task(task: Task<Msg>, id: Id, slot: u64) -> Task<Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use enzui_core::activation::{ApplicationIntent, launch_request};
 
     #[test]
     fn a_conflict_received_during_close_settles_its_shared_activity() {

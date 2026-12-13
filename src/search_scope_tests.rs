@@ -1,9 +1,7 @@
 // Search looks in subfolders by default, streams bounded walks, and explains
 // an empty result.
 
-use crate::message::Msg;
-use crate::model::{FileEntry, SearchFilterType, SearchScope};
-use crate::view::{SearchEmpty, WidenSearch, search_empty};
+use crate::model::FileEntry;
 use std::path::Path;
 
 fn walk(root: &Path, needle: &str, include_hidden: bool) -> (Vec<FileEntry>, usize) {
@@ -23,9 +21,6 @@ fn names(hits: &[FileEntry]) -> Vec<String> {
     names
 }
 
-fn english<T>(f: impl FnOnce() -> T) -> T {
-    crate::i18n::for_locale("en-US".parse().unwrap()).scope(f)
-}
 
 #[test]
 fn the_walk_does_not_follow_symlink_loops_and_stops_at_its_cap() {
