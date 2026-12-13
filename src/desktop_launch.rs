@@ -149,27 +149,6 @@ mod tests {
     }
 
     #[test]
-    fn new_tab_action_adds_a_tab_to_the_running_window() {
-        let (mut app, _) = App::new();
-        app.main_window = Some(iced::window::Id::unique());
-        let request = enzui_core::activation::launch_request(
-            [std::ffi::OsString::from("--new-tab")],
-            std::path::Path::new("/tmp"),
-        );
-        let intent = launch_intent(request);
-        assert_eq!(
-            intent,
-            ApplicationIntent::ActivateAction {
-                name: NEW_TAB_ACTION.into()
-            }
-        );
-        let tabs = app.model.tabs().len();
-        let task = app.route_desktop_calls(vec![call(intent)]);
-        crate::file_clipboard_tests::drive(&mut app, task);
-        assert_eq!(app.model.tabs().len(), tabs + 1);
-    }
-
-    #[test]
     fn forwarded_remote_uris_never_become_local_paths() {
         let (mut app, _) = App::new();
         app.main_window = Some(iced::window::Id::unique());

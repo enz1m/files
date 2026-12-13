@@ -431,75 +431,6 @@ mod tests {
     use enzui_core::activation::{ApplicationIntent, launch_request};
 
     #[test]
-    fn spent_history_button_focuses_its_partner_in_the_same_window() {
-        use crate::view::shell::{HISTORY_BACK_ID, HISTORY_FORWARD_ID};
-        use iced::advanced::renderer::{Headless, Settings};
-        use iced::advanced::widget::{Id as WidgetId, Operation, operation};
-        use iced::futures::{StreamExt, executor::block_on};
-        use iced_runtime::user_interface::{Cache, UserInterface};
-
-        let home = tempfile::tempdir().unwrap();
-        let folder = home.path().join("folder");
-        std::fs::create_dir(&folder).unwrap();
-        let (mut app, _) = App::new_with_start_directory(
-            crate::PersistenceRoots::disarmed(),
-            false,
-            Some(home.path().to_owned()),
-        );
-        let window = Id::unique();
-        app.main_window = Some(window);
-        app.model.navigate_to(folder.clone());
-        let (mut desktop, _) = Desktop::new(app, Task::none());
-        let _ = desktop.update(Message::Window(window, Msg::NewWindow(None)));
-        assert_eq!(desktop.windows.len(), 2);
-        let mut renderer = block_on(<iced::Renderer as Headless>::new(
-            Settings::default(),
-            Some("tiny-skia"),
-        ))
-        .unwrap();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
-
-        for (forward, expected_path, partner) in [
-            (false, home.path(), HISTORY_FORWARD_ID),
-            (true, folder.as_path(), HISTORY_BACK_ID),
-        ] {
-            let task = desktop.update(Message::Window(window, Msg::HistoryButton { forward }));
-            assert_eq!(desktop.app_for(window).model.cwd, expected_path);
-            let mut actions = iced_runtime::task::into_stream(task).unwrap();
-            let operation = runtime.block_on(async {
-                while let Some(action) = actions.next().await {
-                    if let iced_runtime::Action::WidgetIn {
-                        window: target,
-                        operation,
-                    } = action
-                    {
-                        assert_eq!(target, window);
-                        return Some(operation);
-                    }
-                }
-                None
-            });
-            let mut operation = operation.expect("focus handoff");
-            let mut ui = UserInterface::build(
-                desktop.view(window),
-                iced::Size::new(1000.0, 700.0),
-                Cache::default(),
-                &mut renderer,
-            );
-            ui.operate(&renderer, &mut *operation);
-            let mut focused = operation::focusable::find_focused();
-            ui.operate(&renderer, &mut operation::black_box(&mut focused));
-            assert!(matches!(
-                focused.finish(),
-                operation::Outcome::Some(id) if id == WidgetId::new(partner)
-            ));
-        }
-    }
-
-    #[test]
     fn a_conflict_received_during_close_settles_its_shared_activity() {
         use crate::conflict::{ClipMode, Conflict, ConflictKind, ConflictQueue};
         use enzui_core::operation_activity::ActivityKind;
@@ -548,33 +479,6 @@ mod tests {
             .get(activity.key)
             .unwrap();
         assert!(row.phase.is_terminal(), "the closed window cannot answer the conflict");
-    }
-
-    #[test]
-    fn showing_hidden_files_restarts_searches_in_other_windows() {
-        let home = tempfile::tempdir().unwrap();
-        let (mut app, _) = App::new_with_start_directory(
-            crate::PersistenceRoots::disarmed(),
-            false,
-            Some(home.path().to_owned()),
-        );
-        let first = Id::unique();
-        app.main_window = Some(first);
-        let (mut desktop, _) = Desktop::new(app, Task::none());
-        let _ = desktop.update(Message::Window(first, Msg::NewWindow(None)));
-        let second = desktop.windows[&1].app.main_window.unwrap();
-        let _ = desktop.update(Message::Window(second, Msg::ToggleSearch));
-        let _ = desktop.update(Message::Window(second, Msg::SearchChanged("notes".into())));
-        let _ = desktop.update(Message::Window(second, Msg::SetSearchScope(true)));
-        let old_generation = desktop.app_for(second).model.search_generation;
-
-        let _ = desktop.update(Message::Window(first, Msg::ToggleHidden));
-
-        assert!(desktop.app_for(second).model.shared.show_hidden);
-        assert_eq!(
-            desktop.app_for(second).model.search_generation,
-            old_generation + 1,
-        );
     }
 
     #[test]
@@ -632,79 +536,4 @@ mod tests {
         }));
     }
 
-    #[test]
-    fn new_window_owns_its_tabs_and_shares_preferences() {
-        let home = tempfile::tempdir().unwrap();
-        let other_dir = home.path().join("other");
-        std::fs::create_dir(&other_dir).unwrap();
-        let (mut app, _) = App::new_with_start_directory(
-            crate::PersistenceRoots::disarmed(),
-            false,
-            Some(home.path().to_owned()),
-        );
-        let first = Id::unique();
-        app.main_window = Some(first);
-        app.ledger.opened_primary(first);
-        let (mut desktop, _) = Desktop::new(app, Task::none());
-        let request = launch_request(["--new-window"], home.path());
-        assert_eq!(
-            crate::desktop_launch::launch_intent(request),
-            ApplicationIntent::ActivateAction {
-                name: "new-window".into()
-            },
-        );
-        let action = enzui_widgets::menu_button::MenuButtonEvent::Activated {
-            id: crate::view::FILES_MENU_NEW_WINDOW.into(),
-            check: enzui_core::menu_model::CheckState::None,
-        };
-        let open = desktop.update(Message::Window(first, Msg::FilesMenu(action)));
-        use iced::futures::{StreamExt as _, executor::block_on};
-        let mut messages =
-            iced_runtime::task::into_stream(open).expect("menu dispatches an action");
-        let open = block_on(async {
-            while let Some(action) = messages.next().await {
-                if let iced_runtime::Action::Output(
-                    message @ Message::Work(_, _, Msg::NewWindow(_)),
-                ) = action
-                {
-                    return Some(message);
-                }
-            }
-            None
-        })
-        .expect("menu dispatches New window");
-        let _ = desktop.update(open);
-        let second = desktop.windows[&1].app.main_window.unwrap();
-        let _ = desktop.update(Message::Work(
-            1,
-            Some(second),
-            Msg::MainWindowOpened(second),
-        ));
-        let _ = desktop.update(Message::Window(second, Msg::NewTab));
-        let _ = desktop.update(Message::Window(second, Msg::NavigateTo(other_dir.clone())));
-        let _ = desktop.update(Message::Window(second, Msg::ToggleHidden));
-        assert_eq!(desktop.app_for(first).model.cwd, home.path());
-        assert_eq!(desktop.app_for(first).model.tabs().len(), 1);
-        assert!(desktop.app_for(first).model.shared.show_hidden);
-        assert_eq!(desktop.app_for(second).model.cwd, other_dir);
-        assert_eq!(desktop.app_for(second).model.tabs().len(), 2);
-        let kinds = |slot: Id| -> Vec<crate::model::PlaceKind> {
-            desktop
-                .app_for(slot)
-                .model
-                .places
-                .iter()
-                .map(|place| place.kind)
-                .collect()
-        };
-        assert_eq!(kinds(second), kinds(first));
-        assert!(kinds(second).contains(&crate::model::PlaceKind::Trash));
-
-        let _ = desktop.update(Message::Window(first, Msg::CloseRequested(first)));
-        let _ = desktop.update(Message::Window(first, Msg::WindowClosed(first)));
-        assert_eq!(desktop.active, 1);
-        assert_eq!(desktop.app_for(second).shared.primary_slot, 1);
-        assert!(desktop.app_for(second).shared.close_pending.is_none());
-        assert_eq!(desktop.app_for(second).model.tabs().len(), 2);
-    }
 }

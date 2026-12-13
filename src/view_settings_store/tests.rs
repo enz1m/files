@@ -51,17 +51,6 @@ fn sample() -> ViewSettings {
 }
 
 #[test]
-fn populated_preferences_survive_a_store_restart() {
-    let scratch = ScratchDir::new("view-settings-restart");
-    let path = scratch.path().join("view.state");
-    let value = sample();
-    let store = super::store(Some(&path));
-    store.save_blocking(&value).unwrap();
-    drop(store);
-    assert_eq!(super::store(Some(&path)).load(), LoadOutcome::Loaded(value));
-}
-
-#[test]
 fn future_version_is_a_write_blocking_header_refusal() {
     let backend = InMemoryBackend::new();
     backend

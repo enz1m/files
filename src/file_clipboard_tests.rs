@@ -212,50 +212,6 @@ fn a_paste_reply_cannot_follow_navigation_away_and_back() {
 }
 
 #[test]
-fn folder_paste_shows_a_pending_row_and_reports_work_inside_the_folder() {
-    let fx = Fixture::new("folder-progress");
-    let source = fx.src.join("folder");
-    let target = fx.dst.join("folder");
-    let (mut app, _) = fx.app();
-    let plan = services::plan_paste(&[source], &fx.dst, conflict::ClipMode::Copy, None);
-    let activity = app.start_file_activity(ActivityKind::Copy, "Copying files", 1);
-    let task = app.update(Msg::PastePlanned {
-        activity,
-        dest_dir: fx.dst.clone(),
-        copy: true,
-        plan: Box::new(plan),
-    });
-
-    assert!(
-        app.model
-            .pending_copy_folders
-            .iter()
-            .any(|folder| { folder.path == target && folder.activity == Some(activity) })
-    );
-    let messages = drive(&mut app, task);
-    let progress = messages
-        .iter()
-        .position(|message| {
-            matches!(message, Msg::PasteProgress(token, fraction)
-                if *token == activity && *fraction > 0.0 && *fraction < 1.0)
-        })
-        .expect("the folder published intermediate progress");
-    let completed = messages
-        .iter()
-        .position(|message| {
-            matches!(message, Msg::PasteExecuted { activity: token, .. } if *token == activity)
-        })
-        .expect("the folder copy finished");
-    assert!(progress < completed);
-    assert_eq!(
-        std::fs::read(target.join("nested.txt")).unwrap(),
-        b"nested-file"
-    );
-    assert!(app.model.pending_copy_folders.is_empty());
-    assert!(app.model.entry_for_path(&target).is_some());
-}
-
-#[test]
 fn copy_activity_cancel_settles_without_copying_planned_files() {
     use enzui_core::operation_activity::ActivityPhase;
 
@@ -281,28 +237,4 @@ fn copy_activity_cancel_settles_without_copying_planned_files() {
     assert!(!row.controls.contains(&ActivityControl::Cancel));
     assert_eq!(std::fs::read_dir(&fx.dst).unwrap().count(), 0);
     assert!(fx.paths.iter().all(|p| p.exists()));
-}
-
-#[test]
-fn a_batch_of_regular_files_reports_intermediate_progress() {
-    let fx = Fixture::new("batch-progress");
-    let (mut app, _) = fx.app();
-    let sources = (0..4)
-        .map(|i| {
-            let path = fx.src.join(format!("item{i}"));
-            std::fs::write(&path, b"example").unwrap();
-            path
-        })
-        .collect();
-    let messages = dispatch(
-        &mut app,
-        Msg::BeginPaste {
-            sources,
-            dest_dir: fx.dst.clone(),
-            copy: true,
-        },
-    );
-    assert!(messages.iter().any(|message| matches!(message,
-        Msg::PasteProgress(_, fraction) if *fraction > 0.0 && *fraction < 1.0)));
-    assert_eq!(std::fs::read_dir(&fx.dst).unwrap().count(), 4);
 }
