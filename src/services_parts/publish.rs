@@ -1437,7 +1437,7 @@ mod paste_failure_tests {
             crate::conflict::ConflictChoice::Place,
             ClipMode::Copy,
             &mut CopyProgress::new(Some(&|| copied_entries.get() >= 2), &mut || {
-                copied_entries.set(copied_entries.get() + 1)
+                copied_entries.set(copied_entries.get() + 1);
             }),
         );
         assert_eq!(

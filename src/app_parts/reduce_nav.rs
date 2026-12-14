@@ -262,7 +262,9 @@ impl App {
         self.model.grid_scroll_y = offset;
         let now = std::time::Instant::now();
         if let Some(last) = &self.grid_scroll_at {
-            *last.lock().unwrap_or_else(|e| e.into_inner()) = now;
+            *last
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = now;
             return Task::none();
         }
         self.grid_scroll_at = Some(std::sync::Arc::new(std::sync::Mutex::new(now)));

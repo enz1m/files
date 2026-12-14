@@ -11,14 +11,22 @@ impl App {
             return Task::none();
         };
         // Input can arrive between the timer firing and handling its reply.
-        if last.lock().unwrap_or_else(|e| e.into_inner()).elapsed() >= QUIET {
+        if last
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .elapsed()
+            >= QUIET
+        {
             self.grid_scroll_at = None;
             return Task::none();
         }
         Task::perform(
             async move {
                 loop {
-                    let elapsed = last.lock().unwrap_or_else(|e| e.into_inner()).elapsed();
+                    let elapsed = last
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .elapsed();
                     if elapsed >= QUIET {
                         return;
                     }
