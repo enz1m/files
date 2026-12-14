@@ -135,7 +135,11 @@ pub(crate) fn view_settings<'a>(
     let sort_order = menu(
         crate::i18n::tr("Sort order"),
         SettingsMenu::SortOrder,
-        SORT_ORDER_LABELS[if model.shared.default_sort_ascending { 0 } else { 1 }],
+        SORT_ORDER_LABELS[if model.shared.default_sort_ascending {
+            0
+        } else {
+            1
+        }],
         SORT_ORDER_LABELS
             .iter()
             .enumerate()

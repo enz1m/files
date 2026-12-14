@@ -206,7 +206,10 @@ pub(crate) fn failure(
 
 impl crate::App {
     pub(super) fn begin_file_copy(&mut self, copy: bool) -> Task<crate::Msg> {
-        if self.detaching_window || self.shared.close_pending.is_some() || self.modal_owns_keyboard() {
+        if self.detaching_window
+            || self.shared.close_pending.is_some()
+            || self.modal_owns_keyboard()
+        {
             return Task::none();
         }
         let paths = self.model.clipboard_sources();
@@ -239,15 +242,12 @@ impl crate::App {
         {
             return Task::none();
         }
-        match self
-            .shared.file_clipboard
-            .paste(
-                self.slot,
-                self.model.cwd.clone(),
-                self.model.load_generation,
-                as_link,
-            )
-        {
+        match self.shared.file_clipboard.paste(
+            self.slot,
+            self.model.cwd.clone(),
+            self.model.load_generation,
+            as_link,
+        ) {
             Ok(task) => {
                 self.model.shared.clipboard_pending = true;
                 task.map(crate::Msg::FileClipboardFinished)

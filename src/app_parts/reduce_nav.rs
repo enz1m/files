@@ -430,7 +430,8 @@ impl App {
                 .mime;
             if self
                 .model
-                .shared.mime_defaults
+                .shared
+                .mime_defaults
                 .get(&mime)
                 .is_some_and(|spec| spec.program() != "gio")
             {

@@ -185,7 +185,8 @@ impl App {
     }
 
     pub(crate) fn center_subscription(&self) -> Subscription<Msg> {
-        self.shared.center
+        self.shared
+            .center
             .as_ref()
             .map_or_else(Subscription::none, |host| host.subscription(Msg::Center))
     }
@@ -243,7 +244,12 @@ impl App {
         for (call, request) in waiting {
             // A call whose deadline passed, or whose connection went away,
             // while it waited is already answered by the host.
-            if !self.shared.center.as_ref().is_some_and(|host| host.is_live(&call)) {
+            if !self
+                .shared
+                .center
+                .as_ref()
+                .is_some_and(|host| host.is_live(&call))
+            {
                 continue;
             }
             let (task, outcome) = self.apply_center_call(request);

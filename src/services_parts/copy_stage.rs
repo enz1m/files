@@ -194,10 +194,7 @@ impl CopyStage {
     }
 
     pub(super) fn for_override(entry: PathBuf) -> Self {
-        Self {
-            entry,
-            owner: None,
-        }
+        Self { entry, owner: None }
     }
 }
 

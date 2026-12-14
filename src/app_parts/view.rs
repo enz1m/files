@@ -245,7 +245,11 @@ impl App {
             dialog::folder_color(self.shared.themes.theme(), &self.model, path, window)
         } else if self.model.all_activity_open {
             // Fed the same centre as the surface, so it lists exactly its rows.
-            dialog::all_activity(self.shared.themes.theme(), &self.shared.activity_center, window)
+            dialog::all_activity(
+                self.shared.themes.theme(),
+                &self.shared.activity_center,
+                window,
+            )
         } else {
             iced::widget::Space::new().into()
         }
@@ -253,32 +257,39 @@ impl App {
     pub(crate) fn shared_subscriptions(&self) -> Subscription<Msg> {
         let retirement_retry = self.shared.close_pending.is_some()
             && self
-                .shared.close_deadline
+                .shared
+                .close_deadline
                 .is_some_and(|deadline| std::time::Instant::now() < deadline);
         let cleanup_debt = self.model.shared.downloads.has_cleanup_debt()
             && !self.model.shared.downloads.is_owner_uncertain()
             && (self.shared.close_pending.is_none() || retirement_retry);
-        let cleanup_tick = if cleanup_debt || self.shared.shutdown_helper.is_some() || retirement_retry {
-            let interval = if self.shared.shutdown_helper.is_some() {
-                std::time::Duration::from_millis(100)
+        let cleanup_tick =
+            if cleanup_debt || self.shared.shutdown_helper.is_some() || retirement_retry {
+                let interval = if self.shared.shutdown_helper.is_some() {
+                    std::time::Duration::from_millis(100)
+                } else {
+                    std::time::Duration::from_secs(2)
+                };
+                iced::time::every(interval).map(|_| Msg::CleanupRetryTick)
             } else {
-                std::time::Duration::from_secs(2)
+                Subscription::none()
             };
-            iced::time::every(interval).map(|_| Msg::CleanupRetryTick)
-        } else {
-            Subscription::none()
-        };
 
         let mut subscriptions = vec![
             cleanup_tick,
-            self.shared.themes
+            self.shared
+                .themes
                 .subscription()
                 .map(|event| Msg::Theme(Box::new(event))),
         ];
         if let Some(owner) = &self.shared.desktop_launch {
             subscriptions.push(owner.subscription(|_| Msg::DesktopLaunchWake));
         }
-        let save_wake = self.model.shared.downloads.destination_completion_subscription();
+        let save_wake = self
+            .model
+            .shared
+            .downloads
+            .destination_completion_subscription();
         subscriptions.push(save_wake.map(|_| Msg::DownloadPortalTick));
         if let Some(deadline) = self.shared.activity_schedule.armed_deadline() {
             let remaining = deadline.saturating_sub(self.activity_now_ms()).max(1);
@@ -287,7 +298,9 @@ impl App {
                     .map(|_| Msg::ActivityPrune),
             );
         }
-        subscriptions.push(enzui_core::app_runtime::accessibility_wake_subscription(Msg::A11yWake));
+        subscriptions.push(enzui_core::app_runtime::accessibility_wake_subscription(
+            Msg::A11yWake,
+        ));
         #[cfg(feature = "center")]
         subscriptions.push(self.center_subscription());
         #[cfg(feature = "center")]

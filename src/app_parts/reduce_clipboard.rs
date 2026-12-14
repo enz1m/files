@@ -15,7 +15,11 @@ impl App {
             unreachable!("misrouted message in reduce_paste_shortcut");
         };
         if self.model.screen == Screen::Downloads
-            && self.model.shared.features.enabled(features::FeatureId::Downloads)
+            && self
+                .model
+                .shared
+                .features
+                .enabled(features::FeatureId::Downloads)
         {
             iced::clipboard::read_text().map(Msg::DownloadLinkPasted)
         } else {
@@ -33,7 +37,8 @@ impl App {
         let url = text.trim();
         if downloads::is_enqueueable(url)
             && self.model.shared.downloads.can_add()
-            && (self.model.shared.downloads.add.is_none() || self.shared.download_dialog_owner == self.slot)
+            && (self.model.shared.downloads.add.is_none()
+                || self.shared.download_dialog_owner == self.slot)
         {
             self.shared.download_dialog_owner = self.slot;
             let mut add = downloads::AddDownloadState::new(

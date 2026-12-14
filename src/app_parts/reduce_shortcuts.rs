@@ -40,7 +40,8 @@ impl App {
                 self.model.shortcut_feedback = None;
                 match event {
                     KeyCapture::Candidate(candidate) => self
-                        .shared.shortcuts
+                        .shared
+                        .shortcuts
                         .try_rebind(&action, candidate, keybindings::validate)
                         .map_err(|refusal| (action, refusal.message())),
                     KeyCapture::Cleared => self.reset_shortcut(&action),
@@ -71,7 +72,8 @@ impl App {
     // that chord.
     fn reset_shortcut(&mut self, action: &str) -> Result<(), (String, String)> {
         let Some(default) = self
-            .shared.shortcuts
+            .shared
+            .shortcuts
             .defaults()
             .iter()
             .find(|binding| binding.id() == action)
@@ -83,7 +85,8 @@ impl App {
             ));
         };
         if let Some(owner) = self
-            .shared.shortcuts
+            .shared
+            .shortcuts
             .rows()
             .find(|row| row.id != action && row.overridden && *row.primary == default)
         {
@@ -102,7 +105,11 @@ impl App {
 
     // Writes the overrides off the UI thread.
     fn save_shortcuts(&mut self) -> Task<Msg> {
-        match self.shared.shortcuts.prepare_save(&self.shared.shortcuts_store) {
+        match self
+            .shared
+            .shortcuts
+            .prepare_save(&self.shared.shortcuts_store)
+        {
             Ok(op) => Task::perform(
                 crate::shell_work::run(move || op.execute()),
                 Msg::ShortcutsSaved,

@@ -337,11 +337,13 @@ impl App {
             private_data::ThumbnailCacheAuthority::Unavailable => None,
             private_data::ThumbnailCacheAuthority::Available(root) => match root.revalidate() {
                 Ok(()) => self
-                    .shared.thumbnail_cache
+                    .shared
+                    .thumbnail_cache
                     .nested_roots(thumbnail::FAILURE_CACHE_NAMESPACE)
                     .map(std::sync::Arc::new),
                 Err(_) => {
-                    self.shared.thumbnail_cache = private_data::ThumbnailCacheAuthority::Unavailable;
+                    self.shared.thumbnail_cache =
+                        private_data::ThumbnailCacheAuthority::Unavailable;
                     self.post_status(
                         crate::i18n::tr(private_data::THUMBNAIL_CACHE_REFUSED),
                         ToastTone::Warning,

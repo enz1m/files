@@ -566,7 +566,6 @@ pub(crate) struct Model {
     // The paused paste awaiting conflict decisions, or `None`.
     pub(crate) conflicts: Option<ConflictQueue>,
 
-
     // The open right-click context menu, or `None` when none is up.
     // Carries the right-clicked path, the raw anchor point and the roving
     // keyboard cursor. Clamping and dismissal belong to the

@@ -418,12 +418,18 @@ impl App {
             .max(1.0);
         match self.model.view_mode {
             model::ViewMode::List => {
-                let shell_width =
-                    view::shell_geometry(&self.model, self.shared.themes.theme(), self.window_width)
-                        .content_width;
+                let shell_width = view::shell_geometry(
+                    &self.model,
+                    self.shared.themes.theme(),
+                    self.window_width,
+                )
+                .content_width;
                 let content_width = view::shell::directory_view_width(&self.model, shell_width);
-                let row_height =
-                    view::list::row_height_for(&self.model, self.shared.themes.theme(), content_width);
+                let row_height = view::list::row_height_for(
+                    &self.model,
+                    self.shared.themes.theme(),
+                    content_width,
+                );
                 let top = index as f32 * row_height;
                 let bottom = top + row_height;
                 if top < self.model.list_scroll_y {

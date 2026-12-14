@@ -6,7 +6,9 @@ impl App {
             unreachable!("misrouted message in aux_toggle_feature");
         };
         // While refusal or debt exists, toggles are inert.
-        if self.model.shared.features_refusal.is_some() || self.model.shared.features_durability_debt {
+        if self.model.shared.features_refusal.is_some()
+            || self.model.shared.features_durability_debt
+        {
             return Task::none();
         }
         let prior = self.model.shared.features.clone();
@@ -16,7 +18,10 @@ impl App {
             self.model.shared.features_refusal = Some(features::FeaturesRefusal::CustodyLost);
             return Task::none();
         }
-        match features::save_bounded(&self.model.shared.features, &mut self.shared.features_persistence) {
+        match features::save_bounded(
+            &self.model.shared.features,
+            &mut self.shared.features_persistence,
+        ) {
             Ok(_) => {}
             Err(features::FeaturesPublishOutcome::Unchanged) => {
                 self.model.shared.features = prior;
@@ -33,7 +38,8 @@ impl App {
             }
             Err(features::FeaturesPublishOutcome::Unavailable) => {
                 self.model.shared.features = prior;
-                self.model.shared.features_refusal = Some(features::FeaturesRefusal::AuthorityUnavailable);
+                self.model.shared.features_refusal =
+                    Some(features::FeaturesRefusal::AuthorityUnavailable);
                 return Task::none();
             }
             #[cfg(test)]
@@ -46,8 +52,13 @@ impl App {
         let Msg::RetryFeatureSettings = message else {
             unreachable!("misrouted message in aux_retry_feature_settings");
         };
-        if self.model.shared.features_durability_debt && self.model.shared.features_refusal.is_none() {
-            match features::save_bounded(&self.model.shared.features, &mut self.shared.features_persistence) {
+        if self.model.shared.features_durability_debt
+            && self.model.shared.features_refusal.is_none()
+        {
+            match features::save_bounded(
+                &self.model.shared.features,
+                &mut self.shared.features_persistence,
+            ) {
                 Ok(_) => {
                     self.model.shared.features_durability_debt = false;
                 }
@@ -55,7 +66,8 @@ impl App {
                 Err(features::FeaturesPublishOutcome::Rotated) => {}
                 Err(features::FeaturesPublishOutcome::Lost) => {
                     self.model.shared.features_durability_debt = false;
-                    self.model.shared.features_refusal = Some(features::FeaturesRefusal::CustodyLost);
+                    self.model.shared.features_refusal =
+                        Some(features::FeaturesRefusal::CustodyLost);
                 }
                 Err(features::FeaturesPublishOutcome::Unavailable) => {
                     self.model.shared.features_durability_debt = false;
@@ -70,7 +82,9 @@ impl App {
             return Task::none();
         }
         if self.model.shared.features_refusal.is_some() {
-            self.shared.features_persistence.try_reacquire_for_recovery();
+            self.shared
+                .features_persistence
+                .try_reacquire_for_recovery();
             if !self.shared.features_persistence.is_write_blocked() {
                 let prior = self.model.shared.features.clone();
                 let (loaded, outcome) = features::load_bounded(&self.shared.features_persistence);
@@ -93,8 +107,12 @@ impl App {
         let Msg::ReplaceFeatureSettings = message else {
             unreachable!("misrouted message in aux_replace_feature_settings");
         };
-        if self.model.shared.features_refusal.is_some() || self.shared.features_persistence.is_write_blocked() {
-            self.shared.features_persistence.try_reacquire_for_recovery();
+        if self.model.shared.features_refusal.is_some()
+            || self.shared.features_persistence.is_write_blocked()
+        {
+            self.shared
+                .features_persistence
+                .try_reacquire_for_recovery();
             if self.shared.features_persistence.is_write_blocked() {
                 return Task::none();
             }
@@ -680,10 +698,12 @@ impl App {
             return Task::none();
         }
 
-        let path = self
-            .shared.pin_path
-            .clone()
-            .or_else(|| self.shared.pin_authority.as_ref().map(|a| a.path().to_path_buf()));
+        let path = self.shared.pin_path.clone().or_else(|| {
+            self.shared
+                .pin_authority
+                .as_ref()
+                .map(|a| a.path().to_path_buf())
+        });
         let Some(path) = path else {
             return Task::none();
         };
@@ -756,10 +776,12 @@ impl App {
             }
         };
 
-        let path = self
-            .shared.pin_path
-            .clone()
-            .or_else(|| self.shared.pin_authority.as_ref().map(|a| a.path().to_path_buf()));
+        let path = self.shared.pin_path.clone().or_else(|| {
+            self.shared
+                .pin_authority
+                .as_ref()
+                .map(|a| a.path().to_path_buf())
+        });
         let Some(path) = path else {
             #[cfg(test)]
             if self.shared.pin_mode == PinPersistenceMode::TestDisarmed {
@@ -804,7 +826,8 @@ impl App {
                             );
                         }
                         Some(_) => {
-                            self.model.shared.pins_refused = Some(services::PinRefusal::CustodyLost);
+                            self.model.shared.pins_refused =
+                                Some(services::PinRefusal::CustodyLost);
                             self.post_status(
                                 crate::i18n::tr("Bookmarks custody lost"),
                                 ToastTone::Error,

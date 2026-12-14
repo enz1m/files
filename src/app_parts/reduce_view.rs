@@ -127,7 +127,8 @@ impl App {
     fn zoom_geometry(&self) -> ZoomGeometry {
         let theme = self.shared.themes.theme();
         let shell_width =
-            view::shell_geometry(&self.model, self.shared.themes.theme(), self.window_width).content_width;
+            view::shell_geometry(&self.model, self.shared.themes.theme(), self.window_width)
+                .content_width;
         let content_width = view::shell::directory_view_width(&self.model, shell_width);
         match self.model.view_mode {
             model::ViewMode::List => ZoomGeometry {

@@ -5,39 +5,42 @@ use super::*;
 impl Model {
     pub(crate) fn new(home: PathBuf) -> Self {
         let shared = crate::windows::SharedSlot::new(SharedModel {
-                    clipboard_pending: false,
-                bookmarks: Vec::new(),
-                pin_retained_rows: 0,
-                pin_retained_bytes: 0,
-                pins_refused: None,
-                pin_durability_debt: false,
-                default_view_mode: ViewMode::List,
-                sort_folders_first: true,
-                default_sort_key: SortKey::Name,
-                default_sort_ascending: true,
-                sort_overrides: enzui_core::persist::Tracked::new(std::collections::BTreeMap::new()),
-                show_hidden: false,
-                colored_file_icons: true,
-                list_zoom: list_zoom_ladder().default_index(),
-                grid_zoom: grid_zoom_ladder().default_index(),
-                terminal_command: String::new(),
-                folder_colors: enzui_core::persist::Tracked::new(Default::default()),
-                visible_columns: [true, true, true],
-                grid_info: [false, false, false],
-                mime_defaults: std::collections::HashMap::new(),
-                shortcuts_notice: None,
-                journal: crate::journal::OpJournal::new(),
-                single_click_open: false,
-                downloads: crate::downloads::DownloadsState::default(),
-                features: crate::features::Features::default(),
-                extensions: crate::extensions::Catalog::default(),
-                features_refusal: None,
-                features_durability_debt: false,
-            });
+            clipboard_pending: false,
+            bookmarks: Vec::new(),
+            pin_retained_rows: 0,
+            pin_retained_bytes: 0,
+            pins_refused: None,
+            pin_durability_debt: false,
+            default_view_mode: ViewMode::List,
+            sort_folders_first: true,
+            default_sort_key: SortKey::Name,
+            default_sort_ascending: true,
+            sort_overrides: enzui_core::persist::Tracked::new(std::collections::BTreeMap::new()),
+            show_hidden: false,
+            colored_file_icons: true,
+            list_zoom: list_zoom_ladder().default_index(),
+            grid_zoom: grid_zoom_ladder().default_index(),
+            terminal_command: String::new(),
+            folder_colors: enzui_core::persist::Tracked::new(Default::default()),
+            visible_columns: [true, true, true],
+            grid_info: [false, false, false],
+            mime_defaults: std::collections::HashMap::new(),
+            shortcuts_notice: None,
+            journal: crate::journal::OpJournal::new(),
+            single_click_open: false,
+            downloads: crate::downloads::DownloadsState::default(),
+            features: crate::features::Features::default(),
+            extensions: crate::extensions::Catalog::default(),
+            features_refusal: None,
+            features_durability_debt: false,
+        });
         Self::with_shared(home, shared)
     }
 
-    pub(crate) fn with_shared(home: PathBuf, shared: crate::windows::SharedSlot<SharedModel>) -> Self {
+    pub(crate) fn with_shared(
+        home: PathBuf,
+        shared: crate::windows::SharedSlot<SharedModel>,
+    ) -> Self {
         let places = services::default_places(&home);
         let mut model = Self {
             shared,
@@ -430,12 +433,18 @@ impl Model {
         self.shared.colored_file_icons = settings.colored_file_icons;
         self.shared.list_zoom = list_zoom_ladder().clamp(settings.list_zoom);
         self.shared.grid_zoom = grid_zoom_ladder().clamp(settings.grid_zoom);
-        self.shared.terminal_command.clone_from(&settings.terminal_command);
-        self.shared.folder_colors.set(settings.folder_colors.clone());
+        self.shared
+            .terminal_command
+            .clone_from(&settings.terminal_command);
+        self.shared
+            .folder_colors
+            .set(settings.folder_colors.clone());
         self.shared.single_click_open = settings.single_click_open;
         self.shared.visible_columns = settings.visible_columns;
         self.shared.grid_info = settings.grid_info;
-        self.shared.sort_overrides.set(settings.sort_overrides.clone());
+        self.shared
+            .sort_overrides
+            .set(settings.sort_overrides.clone());
         self.apply_resolved_folder_sort();
     }
 
@@ -474,7 +483,8 @@ impl Model {
     // `Directory` screen.
     fn remember_folder_sort(&mut self) {
         if self.screen == Screen::Directory {
-            self.shared.sort_overrides
+            self.shared
+                .sort_overrides
                 .get_mut()
                 .insert(self.cwd.clone(), (self.sort_key, self.sort_ascending));
         }
@@ -496,13 +506,20 @@ impl Model {
 
     pub(crate) fn apply_resolved_folder_sort(&mut self) {
         let (key, ascending) = if self.screen == Screen::Directory {
-            self.shared.sort_overrides
+            self.shared
+                .sort_overrides
                 .get()
                 .get(&self.cwd)
                 .copied()
-                .unwrap_or((self.shared.default_sort_key, self.shared.default_sort_ascending))
+                .unwrap_or((
+                    self.shared.default_sort_key,
+                    self.shared.default_sort_ascending,
+                ))
         } else {
-            (self.shared.default_sort_key, self.shared.default_sort_ascending)
+            (
+                self.shared.default_sort_key,
+                self.shared.default_sort_ascending,
+            )
         };
         self.sort_key = key;
         self.sort_ascending = ascending;

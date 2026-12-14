@@ -288,9 +288,13 @@ impl Desktop {
         if searches.is_empty() {
             return task;
         }
-        Task::batch(std::iter::once(task).chain(
-            searches.into_iter().map(|(slot, id, task)| self.track(slot, id, task)),
-        ))
+        Task::batch(
+            std::iter::once(task).chain(
+                searches
+                    .into_iter()
+                    .map(|(slot, id, task)| self.track(slot, id, task)),
+            ),
+        )
     }
 
     fn open(&mut self, source: u64, activation: Option<Activation>) -> Task<Message> {
@@ -477,7 +481,10 @@ mod tests {
             .activity_center
             .get(activity.key)
             .unwrap();
-        assert!(row.phase.is_terminal(), "the closed window cannot answer the conflict");
+        assert!(
+            row.phase.is_terminal(),
+            "the closed window cannot answer the conflict"
+        );
     }
 
     #[test]
@@ -530,9 +537,13 @@ mod tests {
 
         let _ = desktop.update(receipt);
         assert!(desktop.app_for(survivor).model.shared.clipboard_pending);
-        assert!(desktop.app_for(survivor).shared.activity_center.iter().all(|row| {
-            row.kind != enzui_core::operation_activity::ActivityKind::Move
-        }));
+        assert!(
+            desktop
+                .app_for(survivor)
+                .shared
+                .activity_center
+                .iter()
+                .all(|row| { row.kind != enzui_core::operation_activity::ActivityKind::Move })
+        );
     }
-
 }

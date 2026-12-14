@@ -64,9 +64,9 @@ mod thumbnail;
 
 mod trash;
 mod view;
-mod windows;
 mod view_settings_load;
 mod view_settings_store;
+mod windows;
 
 mod dir_watch_worker;
 
@@ -239,9 +239,9 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
         let (mut app, task) = App::boot();
         #[cfg(feature = "center")]
         {
-            app.shared.agent = background::with_graceful_stop(enzui_agent_app::AgentProcess::desktop(
-                service.borrow_mut().take(),
-            ));
+            app.shared.agent = background::with_graceful_stop(
+                enzui_agent_app::AgentProcess::desktop(service.borrow_mut().take()),
+            );
         }
         #[cfg(not(feature = "center"))]
         {

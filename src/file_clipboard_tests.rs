@@ -53,7 +53,8 @@ impl Clipboard {
             reads: 0,
             refuse_offer: false,
         })));
-        app.shared.file_clipboard = file_clipboard::Runtime::with_provider(Arc::new(clipboard.clone()));
+        app.shared.file_clipboard =
+            file_clipboard::Runtime::with_provider(Arc::new(clipboard.clone()));
         clipboard
     }
     pub(crate) fn set(&self, transfer: FileTransfer) {

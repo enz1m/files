@@ -51,7 +51,8 @@ impl App {
             Ok(()) => {
                 match self
                     .model
-                    .shared.downloads
+                    .shared
+                    .downloads
                     .try_publish(&mut self.shared.downloads_settings)
                 {
                     Ok(()) => {
@@ -63,7 +64,9 @@ impl App {
                         self.model.shared.downloads.settings_draft = old_draft;
                         self.model.shared.downloads.last_destination_uri = old_uri;
                         let downloads = &mut self.model.shared.downloads;
-                        downloads.queue.set_max_active(downloads.settings.concurrency.get());
+                        downloads
+                            .queue
+                            .set_max_active(downloads.settings.concurrency.get());
                         self.model.shared.downloads.settings_draft.error =
                             Some(crate::i18n::tr("settings could not be saved").into());
                     }
@@ -100,7 +103,8 @@ impl App {
             // Durability debt republishes the retained model bytes.
             match self
                 .model
-                .shared.downloads
+                .shared
+                .downloads
                 .try_publish(&mut self.shared.downloads_settings)
             {
                 Ok(()) => {
@@ -131,7 +135,8 @@ impl App {
             if !self.shared.downloads_settings.is_unavailable() {
                 let outcome = self
                     .model
-                    .shared.downloads
+                    .shared
+                    .downloads
                     .load_settings_bounded(&self.shared.downloads_settings);
                 match outcome {
                     downloads::SettingsLoadOutcome::Applied
@@ -179,7 +184,12 @@ impl App {
         let Msg::Aria2Probed(result) = message else {
             unreachable!("misrouted message in reduce_aria2_probed");
         };
-        if self.model.shared.features.enabled(features::FeatureId::Downloads) {
+        if self
+            .model
+            .shared
+            .features
+            .enabled(features::FeatureId::Downloads)
+        {
             self.model.shared.downloads.set_backend_from_probe(result);
         }
         Task::none()
@@ -189,12 +199,18 @@ impl App {
         let Msg::ShowAddDownload = message else {
             unreachable!("misrouted message in reduce_show_add_download");
         };
-        if self.model.shared.downloads.add.is_some() && self.shared.download_dialog_owner != self.slot {
+        if self.model.shared.downloads.add.is_some()
+            && self.shared.download_dialog_owner != self.slot
+        {
             return Task::none();
         }
         // Guarded by feature enablement; HTTP remains available even
         // when the optional torrent backend is absent.
-        if self.model.shared.features.enabled(features::FeatureId::Downloads)
+        if self
+            .model
+            .shared
+            .features
+            .enabled(features::FeatureId::Downloads)
             && self.model.shared.downloads.can_add()
         {
             self.shared.download_dialog_owner = self.slot;
@@ -211,7 +227,14 @@ impl App {
             unreachable!("misrouted message in reduce_close_add_download");
         };
         // Cancel and settle before the pending-gated wake disappears.
-        if let Some(id) = self.model.shared.downloads.add.as_ref().and_then(|a| a.submitting) {
+        if let Some(id) = self
+            .model
+            .shared
+            .downloads
+            .add
+            .as_ref()
+            .and_then(|a| a.submitting)
+        {
             self.model.shared.downloads.cancel_destination(id);
         }
         self.model.shared.downloads.add = None;
@@ -254,14 +277,20 @@ impl App {
         let Msg::EnqueueDownload = message else {
             unreachable!("misrouted message in reduce_enqueue_download");
         };
-        if !self.model.shared.features.enabled(features::FeatureId::Downloads) {
+        if !self
+            .model
+            .shared
+            .features
+            .enabled(features::FeatureId::Downloads)
+        {
             return Task::none();
         }
         // One destination request per dialog; the backend may still be
         // settling availability.
         if self
             .model
-            .shared.downloads
+            .shared
+            .downloads
             .add
             .as_ref()
             .and_then(|a| a.submitting)
@@ -332,11 +361,21 @@ impl App {
         let Msg::EnqueueTorrent(path) = message else {
             unreachable!("misrouted message in reduce_enqueue_torrent");
         };
-        if !self.model.shared.features.enabled(features::FeatureId::Downloads) {
+        if !self
+            .model
+            .shared
+            .features
+            .enabled(features::FeatureId::Downloads)
+        {
             return Task::none();
         }
         let duplicate = self.model.shared.downloads.has_torrent_path(&path);
-        match self.model.shared.downloads.request_torrent_destination(&path) {
+        match self
+            .model
+            .shared
+            .downloads
+            .request_torrent_destination(&path)
+        {
             Ok(_) => Task::none(),
             Err(downloads::DestinationRequestError::Portal(outcome)) => {
                 if let Some(text) = downloads::destination_outcome_text(&outcome) {
@@ -369,7 +408,12 @@ impl App {
         let Msg::DownloadAction(id, action) = message else {
             unreachable!("misrouted message in reduce_download_action");
         };
-        if !self.model.shared.features.enabled(features::FeatureId::Downloads) {
+        if !self
+            .model
+            .shared
+            .features
+            .enabled(features::FeatureId::Downloads)
+        {
             return Task::none();
         }
         // Retry is refused before queue mutation while cleanup is unresolved.
@@ -380,7 +424,8 @@ impl App {
         }
         let was_paused = self
             .model
-            .shared.downloads
+            .shared
+            .downloads
             .queue
             .get(id)
             .is_some_and(|download| download.phase == enzui_core::download::Phase::Paused);
@@ -439,8 +484,17 @@ impl App {
         let Msg::TorrentTelemetry(progress) = message else {
             unreachable!("misrouted message in reduce_torrent_telemetry");
         };
-        if self.model.shared.features.enabled(features::FeatureId::Downloads) {
-            let _ = self.model.shared.downloads.record_torrent_telemetry(progress);
+        if self
+            .model
+            .shared
+            .features
+            .enabled(features::FeatureId::Downloads)
+        {
+            let _ = self
+                .model
+                .shared
+                .downloads
+                .record_torrent_telemetry(progress);
         }
         Task::none()
     }
@@ -477,7 +531,12 @@ impl App {
                 }
             }
         }
-        if self.model.shared.downloads.record_outcome(id, attempt, &outcome) {
+        if self
+            .model
+            .shared
+            .downloads
+            .record_outcome(id, attempt, &outcome)
+        {
             self.publish_download(id);
             let promoted = self.start_promoted();
             if cleanup_allowed {
@@ -507,7 +566,12 @@ impl App {
             self.model.shared.downloads.publication_debts.remove(&id.0);
             self.publish_download(id);
             // With publication debt cleared, a live stage may be cleaned up.
-            if let Some(stage_job) = self.model.shared.downloads.stage_cleanup_job(id, ps.attempt) {
+            if let Some(stage_job) = self
+                .model
+                .shared
+                .downloads
+                .stage_cleanup_job(id, ps.attempt)
+            {
                 let _ = self.model.shared.downloads.hold_cleanup(stage_job);
                 if let Some(cleanup) = self.model.shared.downloads.submit_drain_slot(id) {
                     return cleanup;
@@ -533,7 +597,10 @@ impl App {
         let attempt = settlement.attempt;
         match settlement.result {
             Ok(()) => {
-                self.model.shared.downloads.finish_paused_cleanup(id, attempt);
+                self.model
+                    .shared
+                    .downloads
+                    .finish_paused_cleanup(id, attempt);
             }
             Err(downloads::CleanupRefusal::Io | downloads::CleanupRefusal::Incomplete) => {
                 self.model.shared.downloads.record_cleanup_debt(id, attempt);
@@ -589,7 +656,8 @@ impl App {
             && self.extension_cancel.is_none()
             && !self.model.shared.downloads.has_cleanup_debt()
             && self.model.shared.downloads.cleanup_idle()
-            && self.model.shared.downloads.cleanup_owner_state == downloads::CleanupOwnerState::Ready
+            && self.model.shared.downloads.cleanup_owner_state
+                == downloads::CleanupOwnerState::Ready
         {
             return self.update(Msg::CleanupDrainComplete);
         }

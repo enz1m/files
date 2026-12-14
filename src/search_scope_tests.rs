@@ -21,7 +21,6 @@ fn names(hits: &[FileEntry]) -> Vec<String> {
     names
 }
 
-
 #[test]
 fn the_walk_does_not_follow_symlink_loops_and_stops_at_its_cap() {
     let home = tempfile::tempdir().unwrap();

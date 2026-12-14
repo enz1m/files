@@ -190,12 +190,15 @@ impl App {
         self.reconcile_open_context_menu();
         self.reconcile_folder_sizes();
         let shared = &mut *self.shared;
-        shared.shell_activity.sync_downloads(&shared.activity_center);
+        shared
+            .shell_activity
+            .sync_downloads(&shared.activity_center);
         self.reconcile_transfer_failure_toast();
         if let Some((id, entry)) = self.trash_undo_toast
             && self
                 .model
-                .shared.journal
+                .shared
+                .journal
                 .peek_undo()
                 .is_none_or(|top| top.id != entry)
         {
@@ -717,7 +720,11 @@ impl App {
             }
             Msg::PickerFallback(event) => self.picker.handle(event),
             Msg::DownloadDestinationFallback(event) => {
-                let (answered, focus) = self.model.shared.downloads.handle_destination_fallback(event);
+                let (answered, focus) = self
+                    .model
+                    .shared
+                    .downloads
+                    .handle_destination_fallback(event);
                 if answered {
                     Task::batch([focus, self.finish_download_destinations()])
                 } else {

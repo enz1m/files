@@ -281,7 +281,8 @@ impl RowKind {
             RowKind::DownloadTorrent => {
                 is_regular_torrent_entry(model, path, is_dir)
                     && model
-                        .shared.features
+                        .shared
+                        .features
                         .enabled(crate::features::FeatureId::Downloads)
                     && model.shared.downloads.backend == crate::downloads::Aria2Status::Ready
             }

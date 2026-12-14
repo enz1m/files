@@ -687,10 +687,10 @@ pub(crate) fn apply_bulk_rename(operations: &[(PathBuf, PathBuf)]) -> BulkRename
 
 #[path = "services_parts/bulk_rename.rs"]
 mod bulk_rename;
-#[path = "services_parts/publish.rs"]
-mod publish;
 #[path = "services_parts/copy_stage.rs"]
 mod copy_stage;
+#[path = "services_parts/publish.rs"]
+mod publish;
 pub(crate) use copy_stage::recover_copy_stages;
 #[path = "services_parts/stage.rs"]
 mod stage;

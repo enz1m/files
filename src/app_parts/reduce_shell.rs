@@ -59,7 +59,8 @@ impl App {
 
         // The tracker coalesces a drag's events into one eventual write.
         if let Some(role) = self.role_of(id) {
-            self.shared.placement
+            self.shared
+                .placement
                 .record_resize_for(&role, (size.width, size.height));
         }
 
@@ -109,7 +110,8 @@ impl App {
         self.ledger.opened_primary(id);
         // Reads the real first window size; a compositor may never send a resize.
         let tag_task = self
-            .shared.shell_activity
+            .shared
+            .shell_activity
             .pending_tag()
             .map_or_else(Task::none, |tag| {
                 let tag = tag.to_owned();
@@ -349,7 +351,8 @@ impl App {
         if self.shared.close_pending.is_some()
             && self.shared.shutdown_helper.is_none()
             && self.extension_cancel.is_none()
-            && self.model.shared.downloads.cleanup_owner_state == downloads::CleanupOwnerState::Ready
+            && self.model.shared.downloads.cleanup_owner_state
+                == downloads::CleanupOwnerState::Ready
         {
             self.shared.close_deadline = None;
             match self.model.shared.downloads.spawn_shutdown_helper() {

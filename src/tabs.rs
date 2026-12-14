@@ -271,8 +271,8 @@ impl Model {
         let mut tabs = Vec::with_capacity(kept.len());
         let mut next_id = 0;
         for (index, path) in kept.iter().enumerate() {
-            let snapshot =
-                (index != active).then(|| TabSnapshot::at((*path).clone(), self.shared.default_view_mode));
+            let snapshot = (index != active)
+                .then(|| TabSnapshot::at((*path).clone(), self.shared.default_view_mode));
             tabs.push(BrowserTab {
                 id: next_id,
                 snapshot,

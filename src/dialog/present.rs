@@ -266,7 +266,8 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
     // A built-in or installed extension's settings open as a subpage in place.
     if model.downloads_settings_open
         && model
-            .shared.features
+            .shared
+            .features
             .enabled(crate::features::FeatureId::Downloads)
     {
         return column![
@@ -287,7 +288,8 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
     }
 
     let sp = &theme.spacing;
-    let features_blocked = model.shared.features_refusal.is_some() || model.shared.features_durability_debt;
+    let features_blocked =
+        model.shared.features_refusal.is_some() || model.shared.features_durability_debt;
     let mut notices = column![].spacing(sp.xs()).width(Length::Fill);
     if let Some(refusal) = &model.shared.features_refusal {
         notices = notices.push(

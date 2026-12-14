@@ -160,7 +160,8 @@ impl App {
         };
         match self
             .model
-            .shared.journal
+            .shared
+            .journal
             .finish_redo_attempt(attempt, entry, placement)
         {
             journal::FinishAck::WrongAttempt => {

@@ -125,11 +125,15 @@ impl App {
                 }
             }
             if features_persistence.is_unavailable() {
-                model.shared.features_refusal = Some(features::FeaturesRefusal::AuthorityUnavailable);
+                model.shared.features_refusal =
+                    Some(features::FeaturesRefusal::AuthorityUnavailable);
             }
         }
         {
-            let outcome = model.shared.downloads.load_settings_bounded(&downloads_settings);
+            let outcome = model
+                .shared
+                .downloads
+                .load_settings_bounded(&downloads_settings);
             if downloads_settings.is_unavailable() {
                 model.shared.downloads.settings_refusal =
                     Some(downloads::SettingsRefusal::AuthorityUnavailable);
@@ -324,7 +328,10 @@ impl App {
             } else if open == "downloads-states" || open == "downloads-many" {
                 let extra = if open == "downloads-many" { 14 } else { 0 };
                 let downloads_dir = model.home.join("Downloads");
-                model.shared.downloads.seed_visual_states(&downloads_dir, extra);
+                model
+                    .shared
+                    .downloads
+                    .seed_visual_states(&downloads_dir, extra);
             } else if open == "downloads-torrent-fixture" {
                 model.shared.downloads.seed_torrent_fixture(start.clone());
                 startup_torrent_fixture = true;
@@ -343,7 +350,8 @@ impl App {
                 model::Screen::Trash,
                 PathBuf::from(services::TRASH_VIEW_ROOT),
             );
-            let authority = trash::try_admit_existing_trash_root(&home_data_dir.join("Trash"), true);
+            let authority =
+                trash::try_admit_existing_trash_root(&home_data_dir.join("Trash"), true);
             model.trash_entries = trash::list_trash_with_mounts(&home_data_dir, authority).entries;
         } else if open == "network" {
             model.navigate_screen(
@@ -469,7 +477,10 @@ impl App {
         };
 
         let (themes, theme_boot) = ThemeIntegration::boot();
-        let downloads_enabled = model.shared.features.enabled(features::FeatureId::Downloads);
+        let downloads_enabled = model
+            .shared
+            .features
+            .enabled(features::FeatureId::Downloads);
         let view_settings_gate = enzui_core::persist::SaveGate::with_baseline(
             vs_store,
             view_settings_store::ViewSettings::token(&model),
@@ -478,55 +489,55 @@ impl App {
             .as_ref()
             .map(|_| view_settings_store::ViewSettings::snapshot(&model));
         let shared = crate::windows::SharedSlot::new(SharedApp {
-                file_clipboard: file_clipboard::Runtime::default(),
-                #[cfg(feature = "center")]
-                center: None,
-                #[cfg(feature = "center")]
-                agent: enzui_agent_app::AgentProcess::default(),
-                #[cfg(feature = "center")]
-                stopping: None,
-                #[cfg(feature = "center")]
-                stop_exit: false,
-                themes,
-                desktop_launch: None,
-                pending_launches: Vec::new(),
-                download_dialog_owner: 0,
-                primary_slot: 0,
-                primary_session: None,
-                close_pending: None,
-                close_deadline: None,
-                shutdown_helper: None,
-                placement,
-                placement_path,
-                pin_mode: pin_mode_root,
-                pin_authority: pin_authority_root,
-                pin_path: pin_path_root,
-                home_data_dir,
-                home_trash,
-                thumbnail_cache,
-                features_persistence,
-                downloads_settings,
-                activity_center: {
-                    let mut center = ActivityCenter::new();
-                    center.register_provider(activity::FILES, true);
-                    center.register_provider(
-                        enzui_core::operation_activity::downloads::DOWNLOADS,
-                        downloads_enabled,
-                    );
-                    center
-                },
-                activity_schedule: ActivitySchedule::default(),
-                activity_clock: std::time::Instant::now(),
-                next_file_activity_id: 0,
-                shell_activity: shell_activity::ShellActivity::default(),
-                view_settings_gate,
-                view_settings_save_error: None,
-                shortcuts,
-                shortcuts_store,
-                view_settings_boot_snapshot,
-                view_settings_controller,
-                view_settings_load_baseline,
-            });
+            file_clipboard: file_clipboard::Runtime::default(),
+            #[cfg(feature = "center")]
+            center: None,
+            #[cfg(feature = "center")]
+            agent: enzui_agent_app::AgentProcess::default(),
+            #[cfg(feature = "center")]
+            stopping: None,
+            #[cfg(feature = "center")]
+            stop_exit: false,
+            themes,
+            desktop_launch: None,
+            pending_launches: Vec::new(),
+            download_dialog_owner: 0,
+            primary_slot: 0,
+            primary_session: None,
+            close_pending: None,
+            close_deadline: None,
+            shutdown_helper: None,
+            placement,
+            placement_path,
+            pin_mode: pin_mode_root,
+            pin_authority: pin_authority_root,
+            pin_path: pin_path_root,
+            home_data_dir,
+            home_trash,
+            thumbnail_cache,
+            features_persistence,
+            downloads_settings,
+            activity_center: {
+                let mut center = ActivityCenter::new();
+                center.register_provider(activity::FILES, true);
+                center.register_provider(
+                    enzui_core::operation_activity::downloads::DOWNLOADS,
+                    downloads_enabled,
+                );
+                center
+            },
+            activity_schedule: ActivitySchedule::default(),
+            activity_clock: std::time::Instant::now(),
+            next_file_activity_id: 0,
+            shell_activity: shell_activity::ShellActivity::default(),
+            view_settings_gate,
+            view_settings_save_error: None,
+            shortcuts,
+            shortcuts_store,
+            view_settings_boot_snapshot,
+            view_settings_controller,
+            view_settings_load_baseline,
+        });
         let mut app = Self::with_window_model(model, shared, startup_directory_requested);
         app.publish_downloads();
         if let Some(summary) = view_settings_load_notice {
@@ -563,7 +574,8 @@ impl App {
             // still run these.
             app.boot_transfers = app
                 .model
-                .shared.downloads
+                .shared
+                .downloads
                 .promote()
                 .into_iter()
                 .map(downloads::transfer_task)
@@ -739,7 +751,9 @@ impl App {
         let arguments: Vec<_> = arguments.into_iter().collect();
         let package = startup::first_extension_package(&arguments);
         let archive = startup::first_archive(&arguments);
-        let new_window = arguments.iter().any(|arg| arg == crate::desktop_launch::NEW_WINDOW_OPTION);
+        let new_window = arguments
+            .iter()
+            .any(|arg| arg == crate::desktop_launch::NEW_WINDOW_OPTION);
         let requested = startup::first_local_directory(arguments)
             .or_else(|| new_window.then(services::home_dir));
         let (mut app, load) = Self::new_with_start_directory(roots, persist_bookmarks, requested);

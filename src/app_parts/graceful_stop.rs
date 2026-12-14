@@ -30,7 +30,8 @@ impl App {
         }
         self.model.shared.downloads.cancel_all();
         let cancellable: Vec<_> = self
-            .shared.activity_center
+            .shared
+            .activity_center
             .iter()
             .filter(|row| row.is_active() && row.controls.contains(&ActivityControl::Cancel))
             .map(|row| row.key)
@@ -47,7 +48,8 @@ impl App {
     pub(crate) fn reconcile_graceful_stop(&mut self) -> Task<Msg> {
         let live = activity_consequences(&self.shared.activity_center);
         self.shared.agent.publish_stop_consequences(live.clone());
-        self.shared.agent
+        self.shared
+            .agent
             .publish_work(enzui_agent_app::activity_work(&self.shared.activity_center));
         let Some(stopping) = &self.shared.stopping else {
             return Task::none();

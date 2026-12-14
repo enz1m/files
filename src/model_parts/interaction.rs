@@ -51,7 +51,8 @@ impl Model {
         }
 
         let order: Vec<ItemId> = self
-            .shared.bookmarks
+            .shared
+            .bookmarks
             .iter()
             .map(|place| ItemId::new(place.id.clone()))
             .collect();
@@ -66,7 +67,8 @@ impl Model {
             .order
             .iter()
             .map(|id| {
-                self.shared.bookmarks
+                self.shared
+                    .bookmarks
                     .iter()
                     .find(|place| place.id == id.as_str())
                     .cloned()
@@ -182,7 +184,8 @@ impl Model {
         use std::os::unix::ffi::OsStrExt;
         self.shared.pin_retained_rows = self.shared.bookmarks.len();
         self.shared.pin_retained_bytes = self
-            .shared.bookmarks
+            .shared
+            .bookmarks
             .iter()
             .map(|p| p.label.len() + p.path.as_os_str().as_bytes().len())
             .sum();
