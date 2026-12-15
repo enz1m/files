@@ -102,9 +102,9 @@ const MAIN_LAYOUT: ShellLayout = ShellLayout::TitlebarSidebarContent;
 
 // The Wayland application id every files-app window advertises.
 //
-// The basename of `io.github.enzui.Files.desktop`, so the compositor associates
+// The basename of `dev.enzim.Files.desktop`, so the compositor associates
 // the browser window and every detached preview with the installed entry.
-pub(crate) const APP_ID: &str = "io.github.enzui.Files";
+pub(crate) const APP_ID: &str = "dev.enzim.Files";
 
 // The shared desktop application identity for this app's windows; [`APP_ID`] is
 // a valid constant, so construction cannot fail.

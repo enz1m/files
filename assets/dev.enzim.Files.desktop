@@ -24,7 +24,7 @@ Comment[pt_BR]=Navegue pelos arquivos e gerencie downloads
 Comment[sv]=Bläddra bland filer och hantera hämtningar
 Exec=files-app %U
 Actions=new-tab;new-window;
-Icon=io.github.enzui.Files
+Icon=dev.enzim.Files
 Terminal=false
 StartupNotify=true
 DBusActivatable=false
@@ -41,7 +41,7 @@ Keywords[nl]=bestanden;mappen;downloads;files;
 Keywords[pl]=pliki;foldery;pobrane;files;
 Keywords[pt_BR]=arquivos;pastas;downloads;files;
 Keywords[sv]=filer;mappar;hämtningar;files;
-StartupWMClass=io.github.enzui.Files
+StartupWMClass=dev.enzim.Files
 
 [Desktop Action new-tab]
 Name=New Tab

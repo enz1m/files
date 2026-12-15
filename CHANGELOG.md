@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.30 — 2026-12-15
+
+- The app ID is now dev.enzim.Files.
+
 ## 0.1.13 — 2026-12-02
 
 - Folder searches and file type lookups are faster. Paste explains when the destination runs out of space. Use touch to scroll, hold to drag files, and pinch to zoom previews.

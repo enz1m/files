@@ -83,7 +83,7 @@ fn archive_activity_reports_bytes_without_exposing_file_names() {
     let listener = UnixListener::bind(&socket).expect("bind private broker");
     listener.set_nonblocking(true).expect("bound accept wait");
     let publisher =
-        enzui_activity::Publisher::at_socket("io.github.enzui.Files", socket).expect("publisher");
+        enzui_activity::Publisher::at_socket("dev.enzim.Files", socket).expect("publisher");
     let token = "enzui-archive-test";
     app.shared.shell_activity =
         crate::shell_activity::ShellActivity::with_test_publisher(publisher, token.to_owned());
@@ -120,7 +120,7 @@ fn archive_activity_reports_bytes_without_exposing_file_names() {
             "heartbeat_ms": 30000, "rate_per_second": 4, "burst": 8,
         }),
     );
-    assert_eq!(hello["app_id"], "io.github.enzui.Files");
+    assert_eq!(hello["app_id"], "dev.enzim.Files");
     let mut jobs = BTreeMap::new();
     while jobs.len() < 2 {
         let publish = exchange(&mut stream, json!({"op":"ack","revision":1,"changed":true}));

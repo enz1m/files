@@ -226,7 +226,7 @@ pub(crate) const ABOUT_DESCRIPTION: &str =
 
 pub(crate) fn about_page_body<'a>(_theme: &EnzTheme, _window: iced::Size) -> Element<'a, Msg> {
     let mark = iced::widget::svg(iced::widget::svg::Handle::from_memory(
-        include_bytes!("../../assets/io.github.enzui.Files.svg").as_slice(),
+        include_bytes!("../../assets/dev.enzim.Files.svg").as_slice(),
     ))
     .width(64)
     .height(64);
