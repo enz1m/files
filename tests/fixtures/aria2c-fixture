@@ -4,7 +4,7 @@
 # files, or ad-hoc PATH surgery.
 #
 # It is spawned exactly like the real backend by
-# `files-app::downloads::run_aria2_torrent`. Selection is DATA, not an
+# `enzim-files::downloads::run_aria2_torrent`. Selection is DATA, not an
 # environment variable: the capture-only `downloads-torrent-fixture` boot path
 # (`DownloadsState::seed_torrent_fixture`) rewrites the data-carried
 # `backend_program` to this file via `fixture_backend_path()`, which resolves

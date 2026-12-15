@@ -414,7 +414,7 @@ pub(crate) fn publish_defaults(
 }
 
 pub(crate) fn state_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|p| p.join("files-app").join("features.conf"))
+    dirs::config_dir().map(|p| p.join("enzim-files").join("features.conf"))
 }
 
 #[cfg(test)]

@@ -68,9 +68,9 @@ pub(crate) fn id_to_path(id: &ItemId) -> Option<PathBuf> {
 
 // The stable collection identity shared by the list and the grid. Only one of
 // the two is realised per frame, so the drag host never sees a duplicate.
-pub(crate) const DIRECTORY_COLLECTION: &str = "files-app.directory";
+pub(crate) const DIRECTORY_COLLECTION: &str = "enzim-files.directory";
 // The breadcrumb's ancestor crumbs, as drop-only targets.
-pub(crate) const BREADCRUMB_COLLECTION: &str = "files-app.breadcrumb";
+pub(crate) const BREADCRUMB_COLLECTION: &str = "enzim-files.breadcrumb";
 
 // The payload kind a files drag offers and a files destination accepts. A
 // named kind, rather than [`PayloadKinds::universal`], makes `negotiate`

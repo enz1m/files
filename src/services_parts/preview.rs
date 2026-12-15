@@ -100,5 +100,5 @@ fn read_head_bytes(path: &Path, cap: usize) -> Option<Vec<u8>> {
 // Whether `path` is a virtual sentinel; `Screen` drives routing.
 
 pub(crate) fn is_virtual(path: &Path) -> bool {
-    path.to_string_lossy().starts_with("files-app://")
+    path.to_string_lossy().starts_with("enzim-files://")
 }

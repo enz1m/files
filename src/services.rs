@@ -24,13 +24,13 @@ fileserver\tpublic\n\
 fileserver\tprivate\tauth\n\
 nas.local\tmedia\n";
 
-pub(crate) const RECENT_VIEW_ROOT: &str = "files-app://recent";
-pub(crate) const TRASH_VIEW_ROOT: &str = "files-app://trash";
-pub(crate) const COMPUTER_VIEW_ROOT: &str = "files-app://computer";
+pub(crate) const RECENT_VIEW_ROOT: &str = "enzim-files://recent";
+pub(crate) const TRASH_VIEW_ROOT: &str = "enzim-files://trash";
+pub(crate) const COMPUTER_VIEW_ROOT: &str = "enzim-files://computer";
 // The Downloads plugin's virtual view (in-process HTTP plus optional aria2 torrents).
-pub(crate) const DOWNLOADS_VIEW_ROOT: &str = "files-app://downloads";
+pub(crate) const DOWNLOADS_VIEW_ROOT: &str = "enzim-files://downloads";
 
-pub(crate) const NETWORK_VIEW_ROOT: &str = "files-app://network";
+pub(crate) const NETWORK_VIEW_ROOT: &str = "enzim-files://network";
 
 pub(crate) fn path_suggestions(query: &str, home: &Path) -> Vec<PathBuf> {
     if query.is_empty() {

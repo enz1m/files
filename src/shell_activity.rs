@@ -89,7 +89,7 @@ impl ShellActivity {
                 total: total as u64,
                 unit: Unit::Items,
             }),
-            ..Status::running(glib::dgettext(Some("files-app"), label).to_string())
+            ..Status::running(glib::dgettext(Some("enzim-files"), label).to_string())
         };
         if let Ok(job) = publisher.start_after(
             status,

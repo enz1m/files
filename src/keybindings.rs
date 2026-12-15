@@ -20,7 +20,7 @@ use std::path::Path;
 use std::sync::RwLock;
 use std::sync::{Arc, LazyLock};
 
-// A bindable files-app command.
+// A bindable enzim-files command.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum FilesAction {
     // Open the "Select items matching…" glob dialog (`Ctrl+S`).
@@ -88,7 +88,7 @@ pub(crate) enum FilesAction {
     PreviousTab,
 }
 
-// A files-app catalog row: an unconditional framework [`ShortcutBinding`].
+// An enzim-files catalog row: an unconditional framework [`ShortcutBinding`].
 pub(crate) type FilesBinding = ShortcutBinding<FilesAction>;
 
 fn command(
@@ -100,7 +100,7 @@ fn command(
     ShortcutBinding::new(id, action, shortcut).with_description(label)
 }
 
-// Full catalog of bound files-app actions, in stable order.
+// Full catalog of bound enzim-files actions, in stable order.
 pub(crate) static ALL_BINDINGS: LazyLock<Vec<FilesBinding>> = LazyLock::new(|| {
     vec![
         command(

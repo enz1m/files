@@ -682,7 +682,7 @@ pub(crate) struct SharedModel {
     pub(crate) clipboard_pending: bool,
     // Ordered, reorderable sidebar pins, seeded with Home and XDG folders on first run.
     //
-    // Persisted to `$XDG_CONFIG_HOME/files-app/bookmarks`; `App::new` disables persistence.
+    // Persisted to `$XDG_CONFIG_HOME/enzim-files/bookmarks`; `App::new` disables persistence.
     pub(crate) bookmarks: Vec<Place>,
 
     // Retained count of admitted pin rows, for diagnostic counters.

@@ -23,7 +23,7 @@ pub(crate) const PIN_LABEL_BYTE_CAP: usize = 256;
 // Maximum encoded bytes in a single pin path.
 pub(crate) const PIN_PATH_BYTE_CAP: usize = 4096;
 
-// The bookmarks file, `$XDG_CONFIG_HOME/files-app/bookmarks` (default
+// The bookmarks file, `$XDG_CONFIG_HOME/enzim-files/bookmarks` (default
 // `~/.config`), or `None` when no config directory exists.
 #[must_use]
 pub(crate) fn bookmarks_path() -> Option<PathBuf> {
@@ -33,7 +33,7 @@ pub(crate) fn bookmarks_path() -> Option<PathBuf> {
 // The bookmarks file under an explicit config root, for sandboxed tests.
 #[must_use]
 pub(crate) fn bookmarks_path_in(config_root: &std::path::Path) -> PathBuf {
-    config_root.join("files-app").join("bookmarks")
+    config_root.join("enzim-files").join("bookmarks")
 }
 
 // The typed refusal for a bookmarks file whose authority would not open; a
@@ -86,7 +86,7 @@ fn parse_bookmark_line(line: &str) -> Option<Result<Place, PinRefusal>> {
 
 // Header marking a complete, explicit pinned-Places ordering. Legacy files
 // did not carry this marker and contained only user-added bookmarks.
-pub(crate) const SIDEBAR_PINS_V2_HEADER: &str = "# files-app sidebar pins v2";
+pub(crate) const SIDEBAR_PINS_V2_HEADER: &str = "# enzim-files sidebar pins v2";
 
 // Why a pins file or individual pin was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]

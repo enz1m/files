@@ -638,7 +638,7 @@ fn write_cache_admitted(
             encoder.add_text_chunk("Thumb::Image::Width".into(), source_width.to_string())?;
             encoder.add_text_chunk("Thumb::Image::Height".into(), source_height.to_string())?;
         }
-        encoder.add_text_chunk("Software".into(), "files-app".into())?;
+        encoder.add_text_chunk("Software".into(), "enzim-files".into())?;
         let mut writer = encoder.write_header()?;
         writer.write_image_data(rgba)?;
         writer.finish()?;

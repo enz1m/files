@@ -323,7 +323,7 @@ impl App {
             Msg::ApplicationWake => self.application_wake(),
             #[cfg(feature = "center")]
             Msg::BackgroundTaskRefused(error) => {
-                eprintln!("files-app: background task refused: {error}");
+                eprintln!("enzim-files: background task refused: {error}");
                 Task::none()
             }
 

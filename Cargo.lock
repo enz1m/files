@@ -1405,7 +1405,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "files-app"
+name = "enzim-files"
 version = "0.1.30"
 dependencies = [
  "cairo-rs",

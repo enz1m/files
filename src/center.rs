@@ -180,7 +180,7 @@ impl App {
         };
         match CenterHost::spawn(provision, metadata(), registry()) {
             Ok(host) => self.shared.center = Some(host),
-            Err(error) => eprintln!("files-app: center connector disabled: {error}"),
+            Err(error) => eprintln!("enzim-files: center connector disabled: {error}"),
         }
     }
 

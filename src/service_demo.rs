@@ -62,7 +62,7 @@ pub(crate) fn start() {
                         std::future::pending::<()>().await;
                     }
                     Err(error) => {
-                        eprintln!("files-app: demo services: {error}");
+                        eprintln!("enzim-files: demo services: {error}");
                         let _ = ready.send(false);
                     }
                 }

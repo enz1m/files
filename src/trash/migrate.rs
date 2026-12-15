@@ -245,7 +245,7 @@ fn copy_into_place(
     }
     for device in skipped {
         eprintln!(
-            "files-app: device node {} stays in the old Trash",
+            "enzim-files: device node {} stays in the old Trash",
             device.display()
         );
     }

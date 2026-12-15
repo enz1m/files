@@ -14,7 +14,7 @@
   <launchable type="desktop-id">dev.enzim.Files.desktop</launchable>
   <icon type="stock">dev.enzim.Files</icon>
   <provides>
-    <binary>files-app</binary>
+    <binary>enzim-files</binary>
   </provides>
   <categories>
     <category>System</category>

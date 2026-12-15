@@ -7,7 +7,7 @@
   "sdk-extensions": [
     "org.freedesktop.Sdk.Extension.rust-stable"
   ],
-  "command": "files-app",
+  "command": "enzim-files",
   "finish-args": [
     "--socket=wayland",
     "--talk-name=dev.enzim.Scanner1",
@@ -75,8 +75,8 @@
       "name": "files",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin files-app",
-        "install -Dm755 target/release/files-app /app/bin/files-app",
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-files",
+        "install -Dm755 target/release/enzim-files /app/bin/enzim-files",
         "install -Dm644 assets/dev.enzim.Files.desktop /app/share/applications/dev.enzim.Files.desktop",
         "install -Dm644 packaging/flatpak/dev.enzim.Files.metainfo.xml /app/share/metainfo/dev.enzim.Files.metainfo.xml",
         "install -Dm644 assets/dev.enzim.Files.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Files.svg",

@@ -57,7 +57,7 @@ pub(crate) fn claim_for_gui() -> Result<DesktopClaim, enzui_agent_app::Applicati
 // window and a windowless worker behave the same.
 pub(crate) fn with_graceful_stop(mut agent: AgentProcess<Msg>) -> AgentProcess<Msg> {
     if let Err(error) = agent.serve_lifecycle(enzui_agent_app::LifecycleCallers::installed()) {
-        eprintln!("files-app: graceful stop is unavailable: {error}");
+        eprintln!("enzim-files: graceful stop is unavailable: {error}");
     }
     agent
 }
@@ -112,7 +112,7 @@ impl App {
                 crate::center::metadata(),
                 crate::center::registry(),
             )
-            .map_err(|error| eprintln!("files-app: agent access is unavailable: {error}"))
+            .map_err(|error| eprintln!("enzim-files: agent access is unavailable: {error}"))
             .ok()
         });
         Ok((app, load))
