@@ -11,7 +11,7 @@
   "finish-args": [
     "--socket=wayland",
     "--talk-name=dev.enzui.Scanner1",
-    "--talk-name=org.enzimos.AI1",
+    "--talk-name=dev.enzim.AI1",
     "--device=dri",
     "--share=network",
     "--socket=pulseaudio",
@@ -20,8 +20,8 @@
     "--filesystem=xdg-run/gvfs",
     "--filesystem=xdg-run/gvfsd",
     "--system-talk-name=org.freedesktop.UDisks2",
-    "--talk-name=org.enzimos.Mount1",
-    "--system-talk-name=org.enzimos.History1"
+    "--talk-name=dev.enzim.Mount1",
+    "--system-talk-name=dev.enzim.History1"
   ],
   "build-options": {
     "append-path": "/usr/lib/sdk/rust-stable/bin"

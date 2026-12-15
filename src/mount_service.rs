@@ -1,4 +1,4 @@
-// The enzimOS mount service, `org.enzimos.Mount1` on the session bus: the main
+// The enzimOS mount service, `dev.enzim.Mount1` on the session bus: the main
 // route for drives, phones, network locations and disk images when it is
 // installed. Without it Files keeps its GIO, GVfs and udisksctl routes.
 //
@@ -15,10 +15,10 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-const NAME: &str = "org.enzimos.Mount1";
-const PATH: &str = "/org/enzimos/Mount1";
-const INTERFACE: &str = "org.enzimos.Mount1";
-const ERROR_PREFIX: &str = "org.enzimos.Mount1.Error.";
+const NAME: &str = "dev.enzim.Mount1";
+const PATH: &str = "/dev/enzim/Mount1";
+const INTERFACE: &str = "dev.enzim.Mount1";
+const ERROR_PREFIX: &str = "dev.enzim.Mount1.Error.";
 // Storage ids from the service carry this prefix, so operations route back.
 const ID_PREFIX: &str = "mount1:";
 // The service answers within about 45 s, plus any polkit prompt; the API

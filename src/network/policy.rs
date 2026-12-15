@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-const SYSTEM1_NAME: &str = "org.enzimos.System1";
-const SYSTEM1_PATH: &str = "/org/enzimos/System1";
+const SYSTEM1_NAME: &str = "dev.enzim.System1";
+const SYSTEM1_PATH: &str = "/dev/enzim/System1";
 const FIREWALLD_NAME: &str = "org.fedoraproject.FirewallD1";
 const SETTINGS_NAME: &str = "dev.enzui.Settings";
 const SETTINGS_PATH: &str = "/dev/enzui/Settings";

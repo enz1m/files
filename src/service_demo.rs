@@ -1,7 +1,7 @@
 // Demo stand-ins for the enzimOS mount and history services.
 //
 // `FILES_APP_DEMO_SERVICES=1` starts, inside Files, small fakes of
-// `org.enzimos.Mount1` and `org.enzimos.History1` on the session bus, so
+// `dev.enzim.Mount1` and `dev.enzim.History1` on the session bus, so
 // every screen built on them can be tried and captured where the real
 // services are not running (the capture sandbox has a private bus). Files
 // talks to them through its ordinary D-Bus client code; only the history
@@ -21,10 +21,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use zbus::zvariant::OwnedFd;
 
-const MOUNT_NAME: &str = "org.enzimos.Mount1";
-const MOUNT_PATH: &str = "/org/enzimos/Mount1";
-const HISTORY_NAME: &str = "org.enzimos.History1";
-const HISTORY_PATH: &str = "/org/enzimos/History1";
+const MOUNT_NAME: &str = "dev.enzim.Mount1";
+const MOUNT_PATH: &str = "/dev/enzim/Mount1";
+const HISTORY_NAME: &str = "dev.enzim.History1";
+const HISTORY_PATH: &str = "/dev/enzim/History1";
 
 static ENABLED: OnceLock<bool> = OnceLock::new();
 
@@ -122,10 +122,10 @@ const NOTES: [&str; 14] = [
 ];
 
 // ---------------------------------------------------------------------------
-// org.enzimos.Mount1
+// dev.enzim.Mount1
 
 #[derive(Debug, zbus::DBusError)]
-#[zbus(prefix = "org.enzimos.Mount1.Error")]
+#[zbus(prefix = "dev.enzim.Mount1.Error")]
 enum MountError {
     #[zbus(error)]
     ZBus(zbus::Error),
@@ -511,7 +511,7 @@ fn host_of(uri: &str) -> String {
     rest.split(['/', ':']).next().unwrap_or_default().to_owned()
 }
 
-#[zbus::interface(name = "org.enzimos.Mount1")]
+#[zbus::interface(name = "dev.enzim.Mount1")]
 impl Mount {
     #[zbus(property)]
     fn version(&self) -> u32 {
@@ -965,7 +965,7 @@ fn normalize_address(address: &str) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
-// org.enzimos.History1
+// dev.enzim.History1
 
 struct History {
     home: PathBuf,
@@ -1037,7 +1037,7 @@ fn mtime(meta: &std::fs::Metadata) -> i64 {
 type HistoryVersion = (u32, i64, u64, i64, bool);
 type HistoryEntry = (String, String, u64, i64, bool);
 
-#[zbus::interface(name = "org.enzimos.History1")]
+#[zbus::interface(name = "dev.enzim.History1")]
 impl History {
     fn snapshots(&self) -> Vec<(u32, i64)> {
         self.snapshots.clone()

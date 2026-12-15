@@ -1,6 +1,6 @@
 {
   "api": 1,
-  "id": "org.enzui.checksums",
+  "id": "dev.enzim.checksums",
   "version": "1.0.0",
   "name": "File checksums",
   "author": "enzUI",
