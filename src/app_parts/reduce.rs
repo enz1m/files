@@ -746,9 +746,9 @@ impl App {
                 async {
                     let bus = zbus::Connection::session().await?;
                     bus.call_method(
-                        Some("dev.enzui.Scanner1"),
-                        "/dev/enzui/Scanner1",
-                        Some("dev.enzui.Scanner1"),
+                        Some("dev.enzim.Scanner1"),
+                        "/dev/enzim/Scanner1",
+                        Some("dev.enzim.Scanner1"),
                         "Open",
                         &("",),
                     )
