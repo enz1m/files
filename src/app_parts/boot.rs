@@ -769,6 +769,9 @@ impl App {
         app.install_real_dir_watch_backend();
 
         app.arm_dir_watch();
+        if let Some(roots) = app.durable_cache_root_for_dispatch() {
+            thumbnail::spawn_prune(roots);
+        }
         // Both boot paths run these; the settled branch must not drop them with
         // `load`.
         let transfers = std::mem::take(&mut app.boot_transfers);

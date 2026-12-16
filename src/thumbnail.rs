@@ -35,6 +35,10 @@ pub(crate) const MAX_CONCURRENT_DECODES: usize = 3;
 // old failure markers cannot suppress a newly supported format.
 pub(crate) const FAILURE_CACHE_NAMESPACE: &str = "files-app-4";
 
+/// Cached thumbnails older than this are removed when Files starts, as
+/// GNOME's housekeeping does. They are made again when next needed.
+const MAX_CACHE_AGE: std::time::Duration = std::time::Duration::from_secs(180 * 86_400);
+
 const MAX_CACHE_BYTES: u64 = DecodeLimits::DEFAULT.max_encoded_bytes;
 
 #[cfg(test)]
@@ -666,9 +670,66 @@ fn write_failure_cache(
     )
 }
 
+/// Removes stale entries from Files' thumbnail roots on a background thread.
+pub(crate) fn spawn_prune(roots: Arc<ThumbnailNestedRoots>) {
+    let _ = std::thread::Builder::new()
+        .name("files-thumbnail-prune".into())
+        .spawn(move || {
+            let now = SystemTime::now();
+            for root in [&roots.normal, &roots.failure] {
+                let _ = prune_stale(root, now);
+            }
+        });
+}
+
+/// Unlinks `.png` entries last written before `now - MAX_CACHE_AGE` and
+/// returns how many were removed.
+pub(crate) fn prune_stale(root: &SecureRoot, now: SystemTime) -> std::io::Result<usize> {
+    let Ok(cutoff) = now
+        .checked_sub(MAX_CACHE_AGE)
+        .unwrap_or(UNIX_EPOCH)
+        .duration_since(UNIX_EPOCH)
+    else {
+        return Ok(0);
+    };
+    let cutoff = i128::try_from(cutoff.as_nanos()).unwrap_or(i128::MAX);
+    let mut removed = 0;
+    for entry in root.entry_names()? {
+        if entry.mtime_nanos < cutoff
+            && Path::new(&entry.name).extension() == Some(OsStr::new("png"))
+            && root.unlink_entry(&entry.name).is_ok()
+        {
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
 #[cfg(test)]
 mod poster_tiles {
     use super::*;
+
+    #[test]
+    fn stale_thumbnails_are_pruned() {
+        use std::os::unix::fs::PermissionsExt;
+        let sandbox = tempfile::tempdir().expect("sandbox");
+        std::fs::set_permissions(sandbox.path(), std::fs::Permissions::from_mode(0o700))
+            .expect("private root");
+        let now = SystemTime::now();
+        let day = std::time::Duration::from_secs(86_400);
+        for (name, age) in [("old.png", 181), ("new.png", 179), ("old.txt", 400)] {
+            let file = File::create(sandbox.path().join(name)).expect("entry");
+            file.set_modified(now - day * age).expect("mtime");
+        }
+        let root = SecureRoot::open(sandbox.path()).expect("root");
+        assert_eq!(prune_stale(&root, now).expect("prune"), 1);
+        let mut left: Vec<_> = std::fs::read_dir(sandbox.path())
+            .expect("list")
+            .map(|e| e.expect("entry").file_name().into_string().expect("utf-8"))
+            .collect();
+        left.sort();
+        assert_eq!(left, ["new.png", "old.txt"]);
+    }
 
     #[test]
     fn retained_passthrough_tile_keeps_its_poster_owner() {
