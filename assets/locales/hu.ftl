@@ -1859,3 +1859,4 @@ files-print-pdf = { "Nyomtatás…" }
 files-scan-document = { "Szkennelés…" }
 files-empty-trash-automatically-faf20f89 = { "Kuka automatikus ürítése" }
 files-permanently-delete-items-that-have-been-abe371bc = { "A 30 napnál régebben a kukában lévő elemek végleges törlése." }
+files-servers-68d7beb6 = { "Szerverek" }

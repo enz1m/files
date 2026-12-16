@@ -1861,3 +1861,4 @@ files-print-pdf = { "Print…" }
 files-scan-document = { "Scan…" }
 files-empty-trash-automatically-faf20f89 = { "Empty Trash automatically" }
 files-permanently-delete-items-that-have-been-abe371bc = { "Permanently delete items that have been in the Trash for more than 30 days." }
+files-servers-68d7beb6 = { "Servers" }

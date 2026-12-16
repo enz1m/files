@@ -526,6 +526,13 @@ pub(crate) fn location_row<'a>(
 }
 
 pub(crate) fn section(location: &Location) -> &'static str {
+    if location
+        .service
+        .as_ref()
+        .is_some_and(|service| service.group.is_some())
+    {
+        return crate::i18n::tr("Servers");
+    }
     match location.kind {
         Kind::Cloud | Kind::Network => crate::i18n::tr("Cloud and network"),
         Kind::Phone => crate::i18n::tr("Phones and cameras"),

@@ -1859,3 +1859,4 @@ files-print-pdf = { "Imprimir…" }
 files-scan-document = { "Escanear…" }
 files-empty-trash-automatically-faf20f89 = { "Vaciar la papelera automáticamente" }
 files-permanently-delete-items-that-have-been-abe371bc = { "Elimina definitivamente los elementos que llevan más de 30 días en la papelera." }
+files-servers-68d7beb6 = { "Servidores" }
