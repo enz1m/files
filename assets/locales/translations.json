@@ -618,5 +618,9 @@
   "Use Add download to fetch a file from an HTTP or HTTPS address.": {
     "de": "Laden Sie eine Datei von einer HTTP- oder HTTPS-Adresse herunter.",
     "ar": "نزّل ملفًا من عنوان HTTP أو HTTPS."
+  },
+  "Servers": {
+    "de": "Server",
+    "ar": "الخوادم"
   }
 }

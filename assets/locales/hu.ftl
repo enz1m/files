@@ -1857,3 +1857,4 @@ files-searched-only-place = { "Csak itt történt keresés: „" }{ $place }{ "�
 files-no-items-match-the-filters = { "Egy elem sem felel meg a szűrőknek" }
 files-print-pdf = { "Nyomtatás…" }
 files-scan-document = { "Szkennelés…" }
+files-servers-68d7beb6 = { "Szerverek" }

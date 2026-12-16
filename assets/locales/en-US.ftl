@@ -1859,3 +1859,4 @@ files-searched-only-place = { "Only " }{ $place }{ " was searched." }
 files-no-items-match-the-filters = { "No items match the filters" }
 files-print-pdf = { "Print…" }
 files-scan-document = { "Scan…" }
+files-servers-68d7beb6 = { "Servers" }

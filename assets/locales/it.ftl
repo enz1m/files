@@ -1857,3 +1857,4 @@ files-searched-only-place = { "La ricerca è stata eseguita solo in “" }{ $pla
 files-no-items-match-the-filters = { "Nessun elemento corrisponde ai filtri" }
 files-print-pdf = { "Stampa…" }
 files-scan-document = { "Scansiona…" }
+files-servers-68d7beb6 = { "Server" }

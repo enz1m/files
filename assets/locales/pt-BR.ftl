@@ -1857,3 +1857,4 @@ files-searched-only-place = { "Somente “" }{ $place }{ "” foi pesquisada." }
 files-no-items-match-the-filters = { "Nenhum item corresponde aos filtros" }
 files-print-pdf = { "Imprimir…" }
 files-scan-document = { "Digitalizar…" }
+files-servers-68d7beb6 = { "Servidores" }

@@ -1973,3 +1973,4 @@ files-searched-only-place = { "تم البحث في " }{ $place }{ " فقط." }
 files-no-items-match-the-filters = { "لا توجد عناصر تطابق عوامل التصفية" }
 files-print-pdf = { "طباعة…" }
 files-scan-document = { "مسح ضوئي…" }
+files-servers-68d7beb6 = { "الخوادم" }

@@ -1857,3 +1857,4 @@ files-searched-only-place = { "Endast ”" }{ $place }{ "” söktes igenom." }
 files-no-items-match-the-filters = { "Inga objekt matchar filtren" }
 files-print-pdf = { "Skriv ut…" }
 files-scan-document = { "Skanna…" }
+files-servers-68d7beb6 = { "Servrar" }

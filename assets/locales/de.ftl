@@ -1862,3 +1862,4 @@ files-searched-only-place = { "Nur „" }{ $place }{ "“ wurde durchsucht." }
 files-no-items-match-the-filters = { "Keine Objekte entsprechen den Filtern" }
 files-print-pdf = { "Drucken…" }
 files-scan-document = { "Scannen…" }
+files-servers-68d7beb6 = { "Server" }

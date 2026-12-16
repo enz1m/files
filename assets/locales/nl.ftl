@@ -1857,3 +1857,4 @@ files-searched-only-place = { "Alleen ‘" }{ $place }{ "’ is doorzocht." }
 files-no-items-match-the-filters = { "Geen items komen overeen met de filters" }
 files-print-pdf = { "Afdrukken…" }
 files-scan-document = { "Scannen…" }
+files-servers-68d7beb6 = { "Servers" }

@@ -76,6 +76,8 @@ pub(crate) struct ServiceItem {
     pub(crate) format_target: Option<String>,
     // The volume's file system type, such as `exfat` or `iso9660`.
     pub(crate) filesystem: Option<String>,
+    // A network location of a paired enzimOS Server: the server's name.
+    pub(crate) group: Option<String>,
     pub(crate) formatting: bool,
     // A cloud drive whose browser sign-in is still open.
     pub(crate) signing_in: bool,

@@ -193,6 +193,8 @@ struct Item {
     // What the drive is, such as "16 GB · ACME Stick".
     detail: Option<String>,
     can_power_off: bool,
+    // The paired server a network location belongs to.
+    group: Option<String>,
 }
 
 // Maps a `List` or `Changed` snapshot onto the storage model the sidebar and
@@ -278,6 +280,11 @@ fn location(item: Item, keyring: bool) -> Location {
             can_format: item.can_format && !item.read_only && item.format_target.is_some(),
             format_target: item.format_target,
             filesystem: item.filesystem.map(|name| bounded(&name)),
+            group: item
+                .group
+                .filter(|_| kind == Kind::Network)
+                .map(|name| bounded(&name))
+                .filter(|name| !name.is_empty()),
             formatting: item.state == "formatting",
             signing_in: item.state == "signing_in",
             failed: item.state == "failed",
