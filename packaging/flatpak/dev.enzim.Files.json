@@ -10,6 +10,7 @@
   "command": "enzim-files",
   "finish-args": [
     "--socket=wayland",
+    "--talk-name=org.a11y.Bus",
     "--talk-name=dev.enzim.Scanner1",
     "--talk-name=dev.enzim.AI1",
     "--device=dri",
