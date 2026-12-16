@@ -1000,13 +1000,13 @@ mod restore;
 #[cfg(test)]
 pub(crate) use listing::scan_fault;
 use listing::try_admit_trash_root;
+#[cfg(test)]
+pub(crate) use listing::{AUTO_EMPTY_DAYS, list_trash, list_trash_roots};
 pub(crate) use listing::{
     DeleteItem, DeleteRequest, MAX_CANDIDATES_SCANNED, MAX_RETAINED_TRASH_ENTRIES, TrashEntry,
-    TrashListing, TrashPayload, delete_trash_entries, list_trash_with_mounts,
+    TrashListing, TrashPayload, delete_trash_entries, empty_expired, list_trash_with_mounts,
     try_admit_existing_trash_root,
 };
-#[cfg(test)]
-pub(crate) use listing::{list_trash, list_trash_roots};
 pub(crate) use restore::{PublishError, RestoreError, RetireError, restore_without_replacing};
 pub(crate) use restore::{
     capture_admitted_metadata_twin, publish_metadata_twin, restore_payload_with_outcome,

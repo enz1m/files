@@ -80,6 +80,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::ToggleColoredFileIcons => "ToggleColoredFileIcons",
             Self::ToggleDetails => "ToggleDetails",
             Self::ToggleSingleClick => "ToggleSingleClick",
+            Self::ToggleAutoEmptyTrash => "ToggleAutoEmptyTrash",
             Self::ToggleColumn(..) => "ToggleColumn",
             Self::ToggleGridInfo(..) => "ToggleGridInfo",
             Self::ViewSettingsSaved(..) => "ViewSettingsSaved",

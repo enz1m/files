@@ -749,6 +749,8 @@ pub(crate) struct SharedModel {
     pub(crate) journal: crate::journal::OpJournal,
 
     pub(crate) single_click_open: bool,
+    // Permanently delete home Trash items after `trash::AUTO_EMPTY_DAYS` days.
+    pub(crate) auto_empty_trash: bool,
 
     // The Downloads plugin panel: backend status, the job list and the
     // Add-download dialog. Reached from the "Download Manager" sidebar row.

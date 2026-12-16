@@ -1857,3 +1857,5 @@ files-searched-only-place = { "Somente “" }{ $place }{ "” foi pesquisada." }
 files-no-items-match-the-filters = { "Nenhum item corresponde aos filtros" }
 files-print-pdf = { "Imprimir…" }
 files-scan-document = { "Digitalizar…" }
+files-empty-trash-automatically-faf20f89 = { "Esvaziar a lixeira automaticamente" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Excluir permanentemente os itens que estão na lixeira há mais de 30 dias." }

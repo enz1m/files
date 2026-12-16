@@ -880,6 +880,10 @@
     "files-empty-trash-0a37f174"
   ],
   [
+    "Empty Trash automatically",
+    "files-empty-trash-automatically-faf20f89"
+  ],
+  [
     "Empty Trash?",
     "files-empty-trash-d69328ff"
   ],
@@ -1970,6 +1974,10 @@
   [
     "Paused",
     "files-paused-1714351a"
+  ],
+  [
+    "Permanently delete items that have been in the Trash for more than 30 days.",
+    "files-permanently-delete-items-that-have-been-abe371bc"
   ],
   [
     "Permissions",

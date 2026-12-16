@@ -387,6 +387,7 @@ impl App {
             Msg::ToggleHidden => self.view_toggle_hidden(message),
             Msg::ToggleFoldersFirst => self.view_toggle_folders_first(message),
             Msg::ToggleSingleClick => self.view_toggle_single_click(message),
+            Msg::ToggleAutoEmptyTrash => self.view_toggle_auto_empty_trash(message),
             Msg::ToggleColoredFileIcons => self.view_toggle_colored_file_icons(message),
             Msg::ToggleColumn(..) => self.view_toggle_column(message),
             Msg::ToggleGridInfo(..) => self.view_toggle_grid_info(message),

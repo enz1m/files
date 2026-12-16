@@ -1857,3 +1857,5 @@ files-searched-only-place = { "Alleen ‘" }{ $place }{ "’ is doorzocht." }
 files-no-items-match-the-filters = { "Geen items komen overeen met de filters" }
 files-print-pdf = { "Afdrukken…" }
 files-scan-document = { "Scannen…" }
+files-empty-trash-automatically-faf20f89 = { "Prullenbak automatisch legen" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Onderdelen die langer dan 30 dagen in de prullenbak staan definitief verwijderen." }

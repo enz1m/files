@@ -651,3 +651,46 @@ fn mount_local_trash_end_to_end_uses_spec_dirs_admits_undo_and_lists() {
         "non-sticky .Trash must be ignored, got {fallback_trashed:?}"
     );
 }
+
+#[test]
+fn automatic_emptying_removes_only_items_older_than_the_limit() {
+    let (root, home_data) = workspace("auto-empty");
+    for name in ["old.txt", "recent.txt", "undated.txt"] {
+        let src = root.join(name);
+        fs::write(&src, b"x").unwrap();
+        move_to_trash_with(&src, &home_data).unwrap();
+    }
+    let info = home_data.join("Trash/info");
+    let dated = |name: &str, date: &str| {
+        let path = info.join(format!("{name}.trashinfo"));
+        let body = fs::read_to_string(&path).unwrap();
+        let body = body
+            .lines()
+            .filter(|line| !line.starts_with("DeletionDate="))
+            .map(|line| format!("{line}\n"))
+            .collect::<String>();
+        fs::write(&path, format!("{body}{date}")).unwrap();
+    };
+    let ago = |days: i64| {
+        glib::DateTime::now_local()
+            .unwrap()
+            .add_days(-(days as i32))
+            .unwrap()
+            .format("DeletionDate=%Y-%m-%dT%H:%M:%S\n")
+            .unwrap()
+            .to_string()
+    };
+    dated("old.txt", &ago(AUTO_EMPTY_DAYS + 1));
+    dated("recent.txt", &ago(AUTO_EMPTY_DAYS - 1));
+    dated("undated.txt", "");
+    let outcome = empty_expired(&home_data);
+    assert_eq!(outcome.deleted.len(), 1, "{outcome:?}");
+    let mut left: Vec<_> = list_trash(&home_data)
+        .into_iter()
+        .map(|entry| entry.name)
+        .collect();
+    left.sort();
+    assert_eq!(left, ["recent.txt", "undated.txt"]);
+    assert!(!info.join("old.txt.trashinfo").exists());
+    let _ = fs::remove_dir_all(root);
+}

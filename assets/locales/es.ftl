@@ -1857,3 +1857,5 @@ files-searched-only-place = { "Solo se buscó en «" }{ $place }{ "»." }
 files-no-items-match-the-filters = { "Ningún elemento coincide con los filtros" }
 files-print-pdf = { "Imprimir…" }
 files-scan-document = { "Escanear…" }
+files-empty-trash-automatically-faf20f89 = { "Vaciar la papelera automáticamente" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Elimina definitivamente los elementos que llevan más de 30 días en la papelera." }

@@ -241,6 +241,7 @@ pub(crate) enum Msg {
     ToggleDetails,
     // Toggle whether a plain click opens an entry instead of selecting it.
     ToggleSingleClick,
+    ToggleAutoEmptyTrash,
     // Show or hide one list-view metadata column (Size, Modified, Type).
     ToggleColumn(crate::model::MetaColumn),
     // Toggle one optional metadata field below Grid-view item names.

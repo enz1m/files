@@ -44,6 +44,7 @@ fn sample() -> ViewSettings {
         ],
         active_tab: 1,
         single_click_open: true,
+        auto_empty_trash: true,
         visible_columns: [false, true, false],
         grid_info: [true, false, true],
         sort_overrides,

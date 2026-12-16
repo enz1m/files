@@ -59,10 +59,10 @@ use iced::widget::column;
 use iced::{Element, Length};
 
 use crate::dialog::{
-    FOLDERS_FIRST_DESCRIPTION, SHOW_HIDDEN_DESCRIPTION, SINGLE_CLICK_DESCRIPTION,
-    SINGLE_CLICK_LABEL, SORT_KEY_LABELS, SORT_KEYS, SORT_ORDER_LABELS, VIEW_MODE_LABELS,
-    VIEW_MODES, VIEW_SETTINGS_SCOPE, VISIBLE_COLUMNS_LABEL, about_page_body, extensions_page_body,
-    sort_key_index, view_mode_index,
+    AUTO_EMPTY_TRASH_DESCRIPTION, AUTO_EMPTY_TRASH_LABEL, FOLDERS_FIRST_DESCRIPTION,
+    SHOW_HIDDEN_DESCRIPTION, SINGLE_CLICK_DESCRIPTION, SINGLE_CLICK_LABEL, SORT_KEY_LABELS,
+    SORT_KEYS, SORT_ORDER_LABELS, VIEW_MODE_LABELS, VIEW_MODES, VIEW_SETTINGS_SCOPE,
+    VISIBLE_COLUMNS_LABEL, about_page_body, extensions_page_body, sort_key_index, view_mode_index,
 };
 use crate::message::Msg;
 use crate::model::{Model, SettingsSection};
@@ -269,13 +269,22 @@ pub(crate) fn view_settings<'a>(
 
     // How Files behaves, apart from how listings look.
     let opening: Element<'a, Msg> = enz_preferences_group(
-        column![switch(
-            crate::i18n::tr(SINGLE_CLICK_LABEL),
-            crate::i18n::tr(SINGLE_CLICK_DESCRIPTION),
-            model.shared.single_click_open,
-            Msg::ToggleSingleClick,
-            "files-app-view-settings-single-click",
-        )]
+        column![
+            switch(
+                crate::i18n::tr(SINGLE_CLICK_LABEL),
+                crate::i18n::tr(SINGLE_CLICK_DESCRIPTION),
+                model.shared.single_click_open,
+                Msg::ToggleSingleClick,
+                "files-app-view-settings-single-click",
+            ),
+            switch(
+                crate::i18n::tr(AUTO_EMPTY_TRASH_LABEL),
+                crate::i18n::tr(AUTO_EMPTY_TRASH_DESCRIPTION),
+                model.shared.auto_empty_trash,
+                Msg::ToggleAutoEmptyTrash,
+                "files-app-view-settings-auto-empty-trash",
+            ),
+        ]
         .width(Length::Fill),
     )
     .into_element();

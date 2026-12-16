@@ -295,6 +295,29 @@ impl App {
         self.persist_view_settings()
     }
 
+    pub(crate) fn view_toggle_auto_empty_trash(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::ToggleAutoEmptyTrash = message else {
+            unreachable!("misrouted message in view_toggle_auto_empty_trash");
+        };
+        if let Some(task) = self.guard_view_settings_mutation() {
+            return task;
+        }
+        self.model.shared.auto_empty_trash = !self.model.shared.auto_empty_trash;
+        self.empty_expired_trash();
+        self.persist_view_settings()
+    }
+
+    // Runs once the saved settings are known and whenever the setting turns on.
+    pub(crate) fn empty_expired_trash(&self) {
+        if !self.model.shared.auto_empty_trash || self.shared.home_data_dir.as_os_str().is_empty() {
+            return;
+        }
+        let home = self.shared.home_data_dir.clone();
+        let _ = std::thread::Builder::new()
+            .name("files-trash-expiry".into())
+            .spawn(move || crate::trash::empty_expired(&home));
+    }
+
     pub(crate) fn view_toggle_colored_file_icons(&mut self, message: Msg) -> Task<Msg> {
         let Msg::ToggleColoredFileIcons = message else {
             unreachable!("misrouted message in view_toggle_colored_file_icons");
@@ -394,6 +417,7 @@ impl App {
                         false
                     }
                 };
+                self.empty_expired_trash();
                 // Rebaseline against whichever state now holds.
                 let new_token = view_settings_store::ViewSettings::token(&self.model);
                 self.shared.view_settings_gate.rebaseline(new_token);

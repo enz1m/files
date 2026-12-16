@@ -1857,3 +1857,5 @@ files-searched-only-place = { "Csak itt történt keresés: „" }{ $place }{ "�
 files-no-items-match-the-filters = { "Egy elem sem felel meg a szűrőknek" }
 files-print-pdf = { "Nyomtatás…" }
 files-scan-document = { "Szkennelés…" }
+files-empty-trash-automatically-faf20f89 = { "Kuka automatikus ürítése" }
+files-permanently-delete-items-that-have-been-abe371bc = { "A 30 napnál régebben a kukában lévő elemek végleges törlése." }

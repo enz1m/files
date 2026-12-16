@@ -715,6 +715,39 @@ pub(crate) fn delete_trash_entries(entries: &[TrashEntry]) -> PermanentDeleteOut
     out
 }
 
+// Days an item stays in the home Trash once automatic emptying is on.
+pub(crate) const AUTO_EMPTY_DAYS: i64 = 30;
+
+// Entries whose `DeletionDate` lies more than `days` days before `now` (Unix
+// seconds). Entries with an unknown or unreadable date, or without a retained
+// root, are kept.
+fn expired_entries(entries: &[TrashEntry], now: i64, days: i64) -> Vec<TrashEntry> {
+    let local = glib::TimeZone::local();
+    let cutoff = now.saturating_sub(days.saturating_mul(86_400));
+    entries
+        .iter()
+        .filter(|entry| {
+            entry.retained_root.is_some()
+                && glib::DateTime::from_iso8601(&entry.deletion_date, Some(&local))
+                    .is_ok_and(|date| date.to_unix() < cutoff)
+        })
+        .cloned()
+        .collect()
+}
+
+// Permanently deletes home Trash items deleted more than [`AUTO_EMPTY_DAYS`]
+// ago. Mount-local Trash directories are left alone.
+pub(crate) fn empty_expired(home_data_dir: &Path) -> PermanentDeleteOutcome {
+    let Some(authority) = try_admit_existing_trash_root(&home_data_dir.join("Trash"), true) else {
+        return PermanentDeleteOutcome::default();
+    };
+    let Ok(now) = glib::DateTime::now_utc().map(|date| date.to_unix()) else {
+        return PermanentDeleteOutcome::default();
+    };
+    let entries = list_trash_roots(home_data_dir, Some(authority), &[]).entries;
+    delete_trash_entries(&expired_entries(&entries, now, AUTO_EMPTY_DAYS))
+}
+
 // Test seam firing between `fstat` and `read`; empty in product builds.
 #[cfg(test)]
 pub(crate) mod scan_fault {

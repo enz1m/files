@@ -410,6 +410,11 @@ pub(crate) const SINGLE_CLICK_LABEL: &str = "Single-click to open";
 pub(crate) const SINGLE_CLICK_DESCRIPTION: &str =
     "Open files and folders with a single click instead of double-click.";
 
+pub(crate) const AUTO_EMPTY_TRASH_LABEL: &str = "Empty Trash automatically";
+
+pub(crate) const AUTO_EMPTY_TRASH_DESCRIPTION: &str =
+    "Permanently delete items that have been in the Trash for more than 30 days.";
+
 // No Terminal Application section: there is no terminal setting to configure.
 
 pub(crate) const RECURSIVE_SIZE_COMPUTING: &str = "Computing\u{2026}";

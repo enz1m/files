@@ -1859,3 +1859,5 @@ files-searched-only-place = { "Only " }{ $place }{ " was searched." }
 files-no-items-match-the-filters = { "No items match the filters" }
 files-print-pdf = { "Print…" }
 files-scan-document = { "Scan…" }
+files-empty-trash-automatically-faf20f89 = { "Empty Trash automatically" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Permanently delete items that have been in the Trash for more than 30 days." }

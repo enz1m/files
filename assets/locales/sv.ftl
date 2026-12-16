@@ -1857,3 +1857,5 @@ files-searched-only-place = { "Endast ”" }{ $place }{ "” söktes igenom." }
 files-no-items-match-the-filters = { "Inga objekt matchar filtren" }
 files-print-pdf = { "Skriv ut…" }
 files-scan-document = { "Skanna…" }
+files-empty-trash-automatically-faf20f89 = { "Töm papperskorgen automatiskt" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Radera objekt som har legat i papperskorgen i mer än 30 dagar permanent." }

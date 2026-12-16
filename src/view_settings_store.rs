@@ -79,8 +79,9 @@ pub(crate) type ViewSettingsToken = (
     [bool; 3],
     [bool; 3],
     u64,
-    // Zoom levels, folder-colour revision and tab session hash.
-    (usize, usize, u64, u64),
+    // Zoom levels, folder-colour revision, tab session hash and automatic
+    // Trash emptying.
+    (usize, usize, u64, u64, bool),
     String,
 );
 
@@ -105,6 +106,7 @@ pub(crate) struct ViewSettings {
     pub(crate) tabs: Vec<PathBuf>,
     pub(crate) active_tab: usize,
     pub(crate) single_click_open: bool,
+    pub(crate) auto_empty_trash: bool,
     pub(crate) visible_columns: [bool; 3],
     pub(crate) grid_info: [bool; 3],
     pub(crate) sort_overrides: BTreeMap<PathBuf, (SortKey, bool)>,
@@ -127,6 +129,7 @@ impl Default for ViewSettings {
             tabs: Vec::new(),
             active_tab: 0,
             single_click_open: false,
+            auto_empty_trash: false,
             visible_columns: [true; 3],
             grid_info: [false; 3],
             sort_overrides: BTreeMap::new(),
@@ -159,6 +162,7 @@ impl ViewSettings {
             terminal_command,
             folder_colors,
             single_click_open,
+            auto_empty_trash,
             visible_columns,
             grid_info,
             sort_overrides,
@@ -183,6 +187,7 @@ impl ViewSettings {
             tabs: model.session().0,
             active_tab: model.session().1,
             single_click_open: model.shared.single_click_open,
+            auto_empty_trash: model.shared.auto_empty_trash,
             visible_columns: model.shared.visible_columns,
             grid_info: model.shared.grid_info,
             sort_overrides: model.shared.sort_overrides.get().clone(),
@@ -214,6 +219,7 @@ impl ViewSettings {
                 model.shared.grid_zoom,
                 model.shared.folder_colors.revision(),
                 session_hash(&model.session()),
+                model.shared.auto_empty_trash,
             ),
             model.shared.terminal_command.clone(),
         )
@@ -273,6 +279,7 @@ impl Persistable for ViewSettings {
              show_hidden={}\n\
              colored_file_icons={}\n\
              single_click_open={}\n\
+             auto_empty_trash={}\n\
              visible_columns={}\n\
              grid_info={}\n\
              list_zoom={}\n\
@@ -285,6 +292,7 @@ impl Persistable for ViewSettings {
             bool_name(self.show_hidden),
             bool_name(self.colored_file_icons),
             bool_name(self.single_click_open),
+            bool_name(self.auto_empty_trash),
             bool_array(self.visible_columns),
             bool_array(self.grid_info),
             crate::model::list_zoom_ladder().factor(self.list_zoom),
@@ -504,6 +512,7 @@ impl Persistable for ViewSettings {
                 "show_hidden" => value.show_hidden = parse_bool(raw)?,
                 "colored_file_icons" => value.colored_file_icons = parse_bool(raw)?,
                 "single_click_open" => value.single_click_open = parse_bool(raw)?,
+                "auto_empty_trash" => value.auto_empty_trash = parse_bool(raw)?,
                 "visible_columns" => value.visible_columns = parse_bool_array(raw)?,
                 "grid_info" => value.grid_info = parse_bool_array(raw)?,
                 "list_zoom" => {

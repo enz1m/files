@@ -772,6 +772,7 @@ impl App {
         if let Some(roots) = app.durable_cache_root_for_dispatch() {
             thumbnail::spawn_prune(roots);
         }
+        app.empty_expired_trash();
         // Both boot paths run these; the settled branch must not drop them with
         // `load`.
         let transfers = std::mem::take(&mut app.boot_transfers);

@@ -28,6 +28,7 @@ impl Model {
             shortcuts_notice: None,
             journal: crate::journal::OpJournal::new(),
             single_click_open: false,
+            auto_empty_trash: false,
             downloads: crate::downloads::DownloadsState::default(),
             features: crate::features::Features::default(),
             extensions: crate::extensions::Catalog::default(),
@@ -440,6 +441,7 @@ impl Model {
             .folder_colors
             .set(settings.folder_colors.clone());
         self.shared.single_click_open = settings.single_click_open;
+        self.shared.auto_empty_trash = settings.auto_empty_trash;
         self.shared.visible_columns = settings.visible_columns;
         self.shared.grid_info = settings.grid_info;
         self.shared

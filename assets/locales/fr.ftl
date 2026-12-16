@@ -1857,3 +1857,5 @@ files-searched-only-place = { "Seul « " }{ $place }{ " » a été parcouru." }
 files-no-items-match-the-filters = { "Aucun élément ne correspond aux filtres" }
 files-print-pdf = { "Imprimer…" }
 files-scan-document = { "Numériser…" }
+files-empty-trash-automatically-faf20f89 = { "Vider la corbeille automatiquement" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Supprimer définitivement les éléments présents dans la corbeille depuis plus de 30 jours." }
