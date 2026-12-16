@@ -23,6 +23,7 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.31" date="2026-12-16"><description><p>The app command is now enzim-files, and integration with the desktop uses the dev.enzim service names.</p></description></release>
     <release version="0.1.30" date="2026-12-15"><description><p>The app ID is now dev.enzim.Files.</p></description></release>
     <release version="0.1.27" date="2026-12-12">
       <description><p>Confirm drive identity before formatting and offer encrypted formatting.</p></description>
