@@ -21,6 +21,7 @@ impl App {
             return;
         };
         let mut state = FormatState::new(id, location.name.clone(), item.filesystem.as_deref());
+        state.target = item.format_target.clone().unwrap_or_default();
         state.detail.clone_from(&item.detail);
         self.model.format = Some(state);
     }
@@ -47,6 +48,34 @@ impl App {
             }
             Msg::CloseFormat => {
                 self.model.format = None;
+                Task::none()
+            }
+            Msg::FormatEncryption(enabled) => {
+                if let Some(state) = self.choosing_format() {
+                    state.encrypt = enabled;
+                    state.secrets =
+                        std::array::from_fn(|_| enzui_core::form::SecretText::new(String::new()));
+                    state.revealed = [false; 2];
+                }
+                Task::none()
+            }
+            Msg::FormatSecret(repeat, text) => {
+                if let Some(state) = self.choosing_format() {
+                    state.secrets[usize::from(repeat)] = text;
+                }
+                Task::none()
+            }
+            Msg::RevealFormatSecret(repeat) => {
+                if let Some(state) = self.choosing_format() {
+                    let flag = &mut state.revealed[usize::from(repeat)];
+                    *flag = !*flag;
+                }
+                Task::none()
+            }
+            Msg::ReviewFormat => {
+                if let Some(state) = self.choosing_format().filter(|s| s.ready()) {
+                    state.phase = FormatPhase::Review;
+                }
                 Task::none()
             }
             Msg::ConfirmFormat => self.start_format(),
@@ -136,12 +165,15 @@ impl App {
     }
 
     fn start_format(&mut self) -> Task<Msg> {
-        let Some(state) = self.choosing_format() else {
+        let Some(state) = self
+            .model
+            .format
+            .as_ref()
+            .filter(|s| s.phase == FormatPhase::Review && s.ready())
+        else {
             return Task::none();
         };
-        if state.label_problem().is_some() {
-            return Task::none();
-        }
+
         let Some(target) = service::service_id(&state.id).map(str::to_owned) else {
             return Task::none();
         };
@@ -150,6 +182,8 @@ impl App {
             return Task::none();
         }
         if let Some(state) = self.model.format.as_mut() {
+            state.secrets =
+                std::array::from_fn(|_| enzui_core::form::SecretText::new(String::new()));
             state.phase = FormatPhase::Formatting;
         }
         let activity = self.start_service_activity(

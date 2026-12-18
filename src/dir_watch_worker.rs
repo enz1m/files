@@ -179,7 +179,7 @@ impl DirWatchWorker {
             type Output = Msg;
             fn hash(&self, state: &mut Hasher) {
                 use std::hash::Hash;
-                "files-app::dir-watch-installer".hash(state);
+                "enzim-files::dir-watch-installer".hash(state);
                 self.id.hash(state);
             }
             fn stream(

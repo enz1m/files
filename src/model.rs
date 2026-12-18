@@ -383,7 +383,7 @@ pub(crate) struct Model {
     pub(crate) home: PathBuf,
     pub(crate) screen: Screen,
     // Entries for the current directory, before sorting and filtering.
-    pub(crate) entries: Vec<FileEntry>,
+    pub(crate) entries: std::sync::Arc<Vec<FileEntry>>,
     pub(crate) pending_copy_folders: Vec<PendingCopyFolder>,
     pub(crate) load_error: Option<String>,
     // Id of the most recently dispatched directory read, from [`Model::begin_load`].
@@ -438,7 +438,9 @@ pub(crate) struct Model {
     pub(crate) tab_list_open: bool,
 
     // The selection set, keyed by path (stable across re-sorts).
-    pub(crate) selection: ListSelection<PathBuf>,
+    pub(crate) selection: Selection,
+    pub(crate) drag_paths: std::cell::RefCell<crate::drag_drop::NativeSelection>,
+    pub(crate) selected_bytes: std::cell::Cell<Option<(u64, u64, u64)>>,
 
     // Search state. `search_active` flips the titlebar into a search field.
     pub(crate) search_active: bool,
@@ -447,7 +449,7 @@ pub(crate) struct Model {
     // while `search_active`.
     pub(crate) search_scope: SearchScope,
     // Subtree search hits, filled batch by batch as the current walk replies.
-    pub(crate) search_results: Vec<FileEntry>,
+    pub(crate) search_results: std::sync::Arc<Vec<FileEntry>>,
     // The generation `search_results` came from; the first batch of a newer
     // walk replaces them.
     pub(crate) search_results_generation: u64,
@@ -563,7 +565,6 @@ pub(crate) struct Model {
 
     // The paused paste awaiting conflict decisions, or `None`.
     pub(crate) conflicts: Option<ConflictQueue>,
-
 
     // The open right-click context menu, or `None` when none is up.
     // Carries the right-clicked path, the raw anchor point and the roving
@@ -681,7 +682,7 @@ pub(crate) struct SharedModel {
     pub(crate) clipboard_pending: bool,
     // Ordered, reorderable sidebar pins, seeded with Home and XDG folders on first run.
     //
-    // Persisted to `$XDG_CONFIG_HOME/files-app/bookmarks`; `App::new` disables persistence.
+    // Persisted to `$XDG_CONFIG_HOME/enzim-files/bookmarks`; `App::new` disables persistence.
     pub(crate) bookmarks: Vec<Place>,
 
     // Retained count of admitted pin rows, for diagnostic counters.
@@ -748,6 +749,8 @@ pub(crate) struct SharedModel {
     pub(crate) journal: crate::journal::OpJournal,
 
     pub(crate) single_click_open: bool,
+    // Permanently delete home Trash items after `trash::AUTO_EMPTY_DAYS` days.
+    pub(crate) auto_empty_trash: bool,
 
     // The Downloads plugin panel: backend status, the job list and the
     // Add-download dialog. Reached from the "Download Manager" sidebar row.
@@ -820,4 +823,32 @@ pub(crate) enum SettingsMenu {
 pub(crate) struct PendingCopyFolder {
     pub(crate) path: PathBuf,
     pub(crate) activity: Option<crate::activity::FileActivity>,
+}
+
+// A drag or a pending selection can outlive both its rows and the user's
+// selection. Give each mutation a fresh identity, including tab switches.
+fn next_revision() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Selection {
+    pub(crate) revision: u64,
+    inner: std::sync::Arc<ListSelection<PathBuf>>,
+}
+
+impl std::ops::Deref for Selection {
+    type Target = ListSelection<PathBuf>;
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
+}
+
+impl std::ops::DerefMut for Selection {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.revision = next_revision();
+        std::sync::Arc::make_mut(&mut self.inner)
+    }
 }

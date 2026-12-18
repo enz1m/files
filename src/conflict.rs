@@ -95,8 +95,9 @@ pub(crate) enum ItemOutcome {
     Copied,
     // Left alone.
     Skipped,
-    // The destination file was overwritten.
-    Replaced,
+    // The destination was replaced; the old entry went to the Trash or was
+    // kept aside. The record is what Undo needs, when it could be captured.
+    Replaced(Option<Box<ReplaceRecord>>),
     // The two directory trees were unioned.
     Merged,
     // Unioned except for nested collisions, which the queue asks about next
@@ -104,17 +105,29 @@ pub(crate) enum ItemOutcome {
     MergedPartly(MergeRemainder),
     // The operation was attempted and failed.
     Failed(String),
+    Cancelled { published_children: bool },
+}
+
+// The identity Replace published at the destination and where the entry it
+// replaced went.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ReplaceRecord {
+    pub(crate) incoming: crate::journal::InodeIdent,
+    pub(crate) displaced: crate::journal::Displaced,
 }
 
 impl ItemOutcome {
     pub(crate) const fn changed_destination(&self) -> bool {
         matches!(
             self,
-            ItemOutcome::Replaced
+            ItemOutcome::Replaced(_)
                 | ItemOutcome::Merged
                 | ItemOutcome::MergedPartly(_)
                 | ItemOutcome::Moved
                 | ItemOutcome::Copied
+                | ItemOutcome::Cancelled {
+                    published_children: true
+                }
         )
     }
 }
@@ -156,7 +169,18 @@ pub(crate) struct ResolvedItem {
     pub(crate) src: PathBuf,
     pub(crate) dst: PathBuf,
     pub(crate) outcome: ItemOutcome,
+    pub(crate) moved_identity: Option<crate::journal::InodeIdent>,
     pub(crate) nested: bool,
+}
+
+// Capture the undo identity on the transfer worker, before later items
+// or a conflict dialog can delay observation of the destination.
+fn moved_identity(outcome: &ItemOutcome, dst: &Path) -> Option<crate::journal::InodeIdent> {
+    if matches!(outcome, ItemOutcome::Moved) {
+        crate::journal::InodeIdent::of(dst).ok()
+    } else {
+        None
+    }
 }
 
 // One conflict awaiting a decision.
@@ -224,23 +248,31 @@ impl ConflictQueue {
             // Free when planned; anything that appeared since fails the item
             // instead of being overwritten.
             let outcome = match perform(&src, &dst, ConflictChoice::Place, clip_mode) {
-                ItemOutcome::Replaced => match clip_mode {
+                ItemOutcome::Replaced(_) => match clip_mode {
                     ClipMode::Copy => ItemOutcome::Copied,
                     ClipMode::Cut => ItemOutcome::Moved,
                 },
                 other => other,
             };
+            let cancelled = matches!(outcome, ItemOutcome::Cancelled { .. });
             moved.push(ResolvedItem {
+                moved_identity: moved_identity(&outcome, &dst),
                 src,
                 dst,
                 outcome,
                 nested: false,
             });
+            if cancelled {
+                queue.cancel();
+                queue.resolved = moved;
+                return queue;
+            }
         }
         for (src, dst, reason) in plan.refused {
             moved.push(ResolvedItem {
                 src,
                 dst,
+                moved_identity: None,
                 outcome: ItemOutcome::Failed(reason),
                 nested: false,
             });
@@ -343,6 +375,7 @@ impl ConflictQueue {
         }
         let outcome = self.perform_one(&conflict, choice, perform);
         self.resolved.push(ResolvedItem {
+            moved_identity: moved_identity(&outcome, &conflict.dst),
             src: conflict.src,
             dst: conflict.dst,
             outcome,
@@ -361,6 +394,7 @@ impl ConflictQueue {
                     self.remaining.remove(0);
                     let outcome = self.perform_one(&next, choice, perform);
                     self.resolved.push(ResolvedItem {
+                        moved_identity: moved_identity(&outcome, &next.dst),
                         src: next.src,
                         dst: next.dst,
                         outcome,
@@ -390,6 +424,10 @@ impl ConflictQueue {
             return ItemOutcome::Skipped;
         }
         match perform(&conflict.src, &conflict.dst, choice, self.clip_mode) {
+            cancelled @ ItemOutcome::Cancelled { .. } => {
+                self.cancel();
+                cancelled
+            }
             ItemOutcome::MergedPartly(remainder) => {
                 self.remaining.splice(0..0, remainder.conflicts);
                 self.merged_sources.extend(remainder.source_dirs);
@@ -403,7 +441,11 @@ impl ConflictQueue {
     pub(crate) fn completed_items(&self) -> usize {
         self.resolved
             .iter()
-            .filter(|item| !item.nested && item.outcome.changed_destination())
+            .filter(|item| {
+                !item.nested
+                    && item.outcome.changed_destination()
+                    && !matches!(item.outcome, ItemOutcome::Cancelled { .. })
+            })
             .count()
     }
 
@@ -434,7 +476,7 @@ impl ConflictQueue {
         let replaced = self
             .resolved
             .iter()
-            .filter(|r| r.outcome == ItemOutcome::Replaced)
+            .filter(|r| matches!(r.outcome, ItemOutcome::Replaced(_)))
             .count();
         let merged = self
             .resolved

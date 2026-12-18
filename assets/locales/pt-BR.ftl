@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " ações em segundo plano" }
 files-background-bcff44e4 = { "Segundo plano" }
 files-backup-aeadfce0 = { "Backup" }
 files-backup-started-you-can-keep-working-98a0298c = { "Backup iniciado. Você pode continuar trabalhando enquanto ele é executado." }
-files-backup-was-removed-but-the-removal-ff915778 = { "o backup foi removido, mas a remoção ainda não é durável: " }{ $e }
 files-backups-3334fee2 = { "Backups" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Os backups estão ocupados. Tente novamente em instantes." }
 files-bare-repository-a86ef95d = { "Repositório bare" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " movidos para a Lixeira, " }{ $f }{ " com falha" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " movido para a Lixeira" }
+files-replace-name = { "Substituir " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Movendo { $count } item para a Lixeira
    *[other] Movendo { $count } itens para a Lixeira
@@ -1126,10 +1126,7 @@ files-no-folder-is-being-shown-4601f19b = { "nenhuma pasta está sendo mostrada"
 files-no-free-output-name-a11a771f = { "nenhum nome de saída livre" }
 files-no-installed-applications-advertise-support-for-8c46555f = { "Nenhum aplicativo instalado anuncia compatibilidade com " }{ $arg0 }{ "." }
 files-searching = { "Pesquisando…" }
-files-only-this-folder-was-searched = { "Somente esta pasta foi pesquisada." }
 files-clear-filters = { "Limpar filtros" }
-files-no-matches-in-place = { "Nenhuma correspondência em “" }{ $place }{ "”" }
-files-no-matches-in-place-or-subfolders = { "Nenhuma correspondência em “" }{ $place }{ "” ou nas subpastas" }
 files-no-media-inserted-8e2444ac = { "Nenhuma mídia inserida" }
 files-no-media-is-inserted-in-this-07433c01 = { "Nenhuma mídia está inserida nesta unidade" }
 files-no-mtp-device-bc9c7526 = { "nenhum dispositivo mtp" }
@@ -1704,7 +1701,6 @@ files-trashinfo-write-failed-e-d96f1203 = { "a gravação de trashinfo falhou: "
 files-trashing-name-did-not-settle-cleanly-700b340c = { "Mover " }{ $name }{ " para a lixeira não terminou de forma limpa; metadados preservados para recuperação" }
 files-tresorit-drive-09c81521 = { "Tresorit Drive" }
 files-trust-and-connect-767c7fb6 = { "Confiar e conectar" }
-files-try-a-different-search-456051c2 = { "Tente outra pesquisa." }
 files-try-again-df0fe9e0 = { "Tentar novamente" }
 files-twin-path-no-longer-denotes-a-46d63ad3 = { "o caminho gêmeo não indica mais um arquivo regular" }
 files-twin-substitution-rollback-rename-returned-ok-86e98601 = { "a renomeação de reversão de substituição gêmea retornou Ok, mas a identidade esperada não está na lixeira" }
@@ -1855,3 +1851,11 @@ files-image-text-prompt = Não foi possível abrir o pedido de permissão da IA
 files-image-text-failed = Não foi possível ler o texto da imagem
 
 files-not-enough-space = Não há espaço suficiente no destino.
+files-no-results-for-query = { "Nenhum resultado para “" }{ $query }{ "”" }
+files-searched-place-and-subfolders = { "Pesquisado em “" }{ $place }{ "” e nas subpastas." }
+files-searched-only-place = { "Somente “" }{ $place }{ "” foi pesquisada." }
+files-no-items-match-the-filters = { "Nenhum item corresponde aos filtros" }
+files-print-pdf = { "Imprimir…" }
+files-scan-document = { "Digitalizar…" }
+files-empty-trash-automatically-faf20f89 = { "Esvaziar a lixeira automaticamente" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Excluir permanentemente os itens que estão na lixeira há mais de 30 dias." }

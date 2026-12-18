@@ -1,5 +1,5 @@
 // Previous versions and backups through the enzimOS history service
-// (`org.enzimos.History1` on the system bus): earlier versions of a file,
+// (`dev.enzim.History1` on the system bus): earlier versions of a file,
 // a folder as it was, excluding folders from backups, removing files from
 // backups, and starting a backup. Without the service none of it is offered.
 //
@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-const NAME: &str = "org.enzimos.History1";
-const PATH: &str = "/org/enzimos/History1";
+const NAME: &str = "dev.enzim.History1";
+const PATH: &str = "/dev/enzim/History1";
 // Removing files from backups waits for the password prompt.
 const TIMEOUT: Duration = Duration::from_secs(180);
 // A folder restore copies at most this many entries.

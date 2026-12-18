@@ -168,7 +168,7 @@ fn grid_for_geometry<'a>(
         );
     }
     // The full selection travels with the drag, including offscreen entries.
-    let drag_selected = drag_drop::selected_ids_in_order(model);
+    let drag_selected = drag_drop::drag_selection(model, &selected_ids);
 
     let padded = container(virtual_grid)
         .padding(GRID_GAP)
@@ -265,7 +265,14 @@ pub(crate) const GRID_TILE_ID_PREFIX: &str = "files-app-grid-tile";
 pub(crate) fn grid_info_lines(model: &Model) -> usize {
     // An Everywhere search adds where each result is.
     let location = usize::from(searching_everywhere(model));
-    match model.shared.grid_info.iter().filter(|shown| **shown).count() + location {
+    match model
+        .shared
+        .grid_info
+        .iter()
+        .filter(|shown| **shown)
+        .count()
+        + location
+    {
         0 => 0,
         1 => 1,
         _ => 2,
@@ -273,7 +280,7 @@ pub(crate) fn grid_info_lines(model: &Model) -> usize {
 }
 
 fn searching_everywhere(model: &Model) -> bool {
-    model.search_active && model.search_scope == crate::model::SearchScope::Everywhere
+    crate::model::ProjectionPolicy::from_model(model).recursive()
 }
 
 // The metadata band's height excluding the gap above, from the framework's

@@ -141,10 +141,11 @@ pub(crate) use storage_dialogs::{
 pub(crate) use history_dialogs::{BROWSE_TITLE, VERSIONS_TITLE, browse_history, previous_versions};
 use present::present_sized;
 pub(crate) use present::{
-    Action, FOLDERS_FIRST_DESCRIPTION, RECURSIVE_SIZE_COMPUTING, SHOW_HIDDEN_DESCRIPTION,
-    SINGLE_CLICK_DESCRIPTION, SINGLE_CLICK_LABEL, SORT_KEY_LABELS, SORT_KEYS, SORT_ORDER_LABELS,
-    VIEW_MODE_LABELS, VIEW_MODES, VISIBLE_COLUMNS_LABEL, delete_confirm, device_confirm,
-    mount_question, present, sort_key_index, view_mode_index,
+    AUTO_EMPTY_TRASH_DESCRIPTION, AUTO_EMPTY_TRASH_LABEL, Action, FOLDERS_FIRST_DESCRIPTION,
+    RECURSIVE_SIZE_COMPUTING, SHOW_HIDDEN_DESCRIPTION, SINGLE_CLICK_DESCRIPTION,
+    SINGLE_CLICK_LABEL, SORT_KEY_LABELS, SORT_KEYS, SORT_ORDER_LABELS, VIEW_MODE_LABELS,
+    VIEW_MODES, VISIBLE_COLUMNS_LABEL, delete_confirm, device_confirm, mount_question, present,
+    sort_key_index, view_mode_index,
 };
 pub(crate) use present::{about_page_body, extensions_page_body};
 pub(crate) use properties::{BackupInfo, VIEW_SETTINGS_SCOPE, properties};

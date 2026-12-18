@@ -87,6 +87,17 @@ pub(crate) trait OpenLauncher: Send + Sync {
     // Nothing is re-split, so whitespace in a desktop file or target survives.
     fn run_command(&self, spec: &LaunchSpec, path: &Path) -> LaunchResult;
 
+    fn run_activated(
+        &self,
+        spec: &LaunchSpec,
+        path: &Path,
+        cancel: &CancelToken,
+        token: Option<&iced::window::ActivationToken>,
+    ) -> LaunchResult {
+        let _ = token;
+        self.run_command_cancellable(spec, path, cancel)
+    }
+
     // [`run_command`] under a caller-owned cancellation token.
     //
     // [`run_command`]: OpenLauncher::run_command
@@ -178,6 +189,22 @@ impl ProcessLauncher {
     }
 }
 
+fn launch_environment(
+    vars: impl Iterator<Item = (OsString, OsString)>,
+    token: Option<&iced::window::ActivationToken>,
+) -> Vec<(OsString, OsString)> {
+    let mut env: Vec<_> = vars
+        .filter(|(key, _)| key != "XDG_ACTIVATION_TOKEN" && key != "DESKTOP_STARTUP_ID")
+        .collect();
+    if let Some(value) = token.and_then(iced::window::ActivationToken::xdg_activation_token) {
+        env.push(("XDG_ACTIVATION_TOKEN".into(), value.into()));
+    }
+    if let Some(value) = token.and_then(iced::window::ActivationToken::desktop_startup_id) {
+        env.push(("DESKTOP_STARTUP_ID".into(), value.into()));
+    }
+    env
+}
+
 impl OpenLauncher for ProcessLauncher {
     fn run_command(&self, spec: &LaunchSpec, path: &Path) -> LaunchResult {
         self.run_command_cancellable(spec, path, &CancelToken::new())
@@ -188,6 +215,16 @@ impl OpenLauncher for ProcessLauncher {
         spec: &LaunchSpec,
         path: &Path,
         cancel: &CancelToken,
+    ) -> LaunchResult {
+        self.run_activated(spec, path, cancel, None)
+    }
+
+    fn run_activated(
+        &self,
+        spec: &LaunchSpec,
+        path: &Path,
+        cancel: &CancelToken,
+        token: Option<&iced::window::ActivationToken>,
     ) -> LaunchResult {
         if cancel.is_terminal() {
             return Err(cancelled_line(path));
@@ -202,7 +239,7 @@ impl OpenLauncher for ProcessLauncher {
             let request = DetachedLaunch::new(exe, folder)
                 .args(spec.args().iter().cloned())
                 .arg(path.as_os_str().to_os_string())
-                .envs(std::env::vars_os())
+                .envs(launch_environment(std::env::vars_os(), token))
                 .settle(LAUNCH_SETTLE);
             detached_launch::launch(&request)
         });
@@ -294,4 +331,24 @@ impl OpenLauncher for RecordingLauncher {
             Some(msg) => Err(msg.clone()),
         }
     }
+}
+
+#[test]
+fn open_forwards_only_the_current_gesture() {
+    let vars = || {
+        [
+            ("XDG_ACTIVATION_TOKEN".into(), "stale".into()),
+            ("DESKTOP_STARTUP_ID".into(), "previous".into()),
+            ("LANG".into(), "en".into()),
+        ]
+        .into_iter()
+    };
+    let token = iced::window::ActivationToken::for_platform(
+        iced::window::ActivationPlatform::Wayland,
+        "current".into(),
+    );
+    let mut expected = vec![("LANG".into(), "en".into())];
+    assert_eq!(launch_environment(vars(), None), expected);
+    expected.push(("XDG_ACTIVATION_TOKEN".into(), "current".into()));
+    assert_eq!(launch_environment(vars(), Some(&token)), expected);
 }

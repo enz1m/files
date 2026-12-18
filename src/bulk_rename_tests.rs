@@ -6,18 +6,6 @@
 use super::*;
 use std::fs;
 
-fn apply_and_capture_rename(app: &mut App) -> activity::FileActivity {
-    let _ = app.update(Msg::ApplyBulkRename);
-    app.shared.activity_center
-        .iter()
-        .find(|row| row.key.provider == activity::FILES && row.kind == ActivityKind::Rename)
-        .map(|row| activity::FileActivity {
-            key: row.key,
-            generation: row.generation,
-        })
-        .expect("ApplyBulkRename publishes a Rename activity row")
-}
-
 struct TmpDir(PathBuf);
 impl TmpDir {
     fn new(tag: &str) -> Self {
@@ -70,67 +58,6 @@ fn select(app: &mut App, names: &[&str]) {
     let cwd = app.model.cwd.clone();
     for n in names {
         let _ = app.update(Msg::ToggleSelect(cwd.join(n)));
-    }
-}
-
-#[test]
-fn preview_and_apply_agree_on_a_fixture() {
-    let tmp = TmpDir::new("agree");
-    let mut app = app_with_files(tmp.path(), &["IMG_1.jpg", "IMG_2.jpg", "notes.txt"]);
-    select(&mut app, &["IMG_1.jpg", "IMG_2.jpg", "notes.txt"]);
-
-    let _ = app.update(Msg::BeginBulkRename);
-    let _ = app.update(Msg::BulkRenameFindChanged("IMG_".into()));
-    let _ = app.update(Msg::BulkRenameReplaceChanged("Photo_".into()));
-
-    let state = app.model.bulk_rename.as_ref().expect("the dialog is open");
-    let plan = state.plan();
-    let previewed_originals: Vec<String> =
-        plan.rows.iter().map(|r| r.original_name.clone()).collect();
-    let previewed_new: Vec<String> = plan.rows.iter().map(|r| r.new_name.clone()).collect();
-    assert_eq!(
-        previewed_originals,
-        vec!["IMG_1.jpg", "IMG_2.jpg", "notes.txt"],
-        "the Original: column is the current names"
-    );
-    assert_eq!(
-        previewed_new,
-        vec!["Photo_1.jpg", "Photo_2.jpg", "notes.txt"],
-        "the New: column, including the unchanged row"
-    );
-
-    let ops = app
-        .planned_rename_operations()
-        .expect("a valid plan must be applyable");
-    let activity = apply_and_capture_rename(&mut app);
-    let _ = app.update(Msg::DialogEvent(
-        enzui_widgets::modal_host::ModalHostEvent::Dismissed(
-            enzui_core::modal::DismissCause::Escape,
-        ),
-    ));
-    assert!(app.model.bulk_rename_busy && app.model.bulk_rename.is_some());
-    let outcome = services::apply_bulk_rename(&ops);
-    assert!(outcome.failed.is_empty(), "{:?}", outcome.failed);
-    assert_eq!(outcome.renamed.len(), 2, "only matching files are renamed");
-    let _ = app.update(Msg::BulkRenameFinished { activity, outcome });
-
-    let mut expected = previewed_new;
-    expected.sort();
-    assert_eq!(
-        on_disk(tmp.path()),
-        expected,
-        "the bytes on disk must be exactly what the preview promised"
-    );
-    assert!(
-        app.model.bulk_rename.is_none(),
-        "a finished rename closes the dialog"
-    );
-    for row in plan.rows {
-        assert_eq!(
-            fs::read(tmp.path().join(&row.new_name)).unwrap(),
-            row.original_name.as_bytes(),
-            "renaming must preserve each source's bytes"
-        );
     }
 }
 

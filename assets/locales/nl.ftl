@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " achtergrondacties" }
 files-background-bcff44e4 = { "Achtergrond" }
 files-backup-aeadfce0 = { "Back-up" }
 files-backup-started-you-can-keep-working-98a0298c = { "Back-up gestart. U kunt doorwerken terwijl deze loopt." }
-files-backup-was-removed-but-the-removal-ff915778 = { "back-up is verwijderd, maar de verwijdering is nog niet duurzaam: " }{ $e }
 files-backups-3334fee2 = { "Back-ups" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Back-ups zijn bezig. Probeer het zo opnieuw." }
 files-bare-repository-a86ef95d = { "Kale repository" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " naar de prullenbak verplaatst, " }{ $f }{ " mislukt" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " naar de prullenbak verplaatst" }
+files-replace-name = { $name }{ " vervangen" }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] { $count } item naar de prullenbak verplaatsen
    *[other] { $count } items naar de prullenbak verplaatsen
@@ -1126,10 +1126,7 @@ files-no-folder-is-being-shown-4601f19b = { "er wordt geen map getoond" }
 files-no-free-output-name-a11a771f = { "geen vrije uitvoernaam" }
 files-no-installed-applications-advertise-support-for-8c46555f = { "Geen geïnstalleerde toepassing geeft aan " }{ $arg0 }{ " te ondersteunen." }
 files-searching = { "Zoeken…" }
-files-only-this-folder-was-searched = { "Alleen deze map is doorzocht." }
 files-clear-filters = { "Filters wissen" }
-files-no-matches-in-place = { "Geen overeenkomsten in ‘" }{ $place }{ "’" }
-files-no-matches-in-place-or-subfolders = { "Geen overeenkomsten in ‘" }{ $place }{ "’ of de submappen" }
 files-no-media-inserted-8e2444ac = { "Geen medium geplaatst" }
 files-no-media-is-inserted-in-this-07433c01 = { "Er is geen medium in dit station geplaatst" }
 files-no-mtp-device-bc9c7526 = { "geen mtp-apparaat" }
@@ -1704,7 +1701,6 @@ files-trashinfo-write-failed-e-d96f1203 = { "schrijven van trashinfo mislukt: " 
 files-trashing-name-did-not-settle-cleanly-700b340c = { "Naar de prullenbak verplaatsen van " }{ $name }{ " is niet netjes afgerond; metagegevens bewaard voor herstel" }
 files-tresorit-drive-09c81521 = { "Tresorit Drive" }
 files-trust-and-connect-767c7fb6 = { "Vertrouwen en verbinden" }
-files-try-a-different-search-456051c2 = { "Probeer een andere zoekopdracht." }
 files-try-again-df0fe9e0 = { "Opnieuw proberen" }
 files-twin-path-no-longer-denotes-a-46d63ad3 = { "tweelingpad verwijst niet meer naar een gewoon bestand" }
 files-twin-substitution-rollback-rename-returned-ok-86e98601 = { "hernoemen voor terugdraaien van tweelingvervanging gaf Ok, maar de verwachte identiteit staat niet in de prullenbak" }
@@ -1855,3 +1851,11 @@ files-image-text-prompt = Het AI-toestemmingsvenster kon niet worden geopend
 files-image-text-failed = De tekst in de afbeelding kon niet worden gelezen
 
 files-not-enough-space = Er is onvoldoende ruimte op de bestemming.
+files-no-results-for-query = { "Geen resultaten voor ‘" }{ $query }{ "’" }
+files-searched-place-and-subfolders = { "‘" }{ $place }{ "’ en de submappen zijn doorzocht." }
+files-searched-only-place = { "Alleen ‘" }{ $place }{ "’ is doorzocht." }
+files-no-items-match-the-filters = { "Geen items komen overeen met de filters" }
+files-print-pdf = { "Afdrukken…" }
+files-scan-document = { "Scannen…" }
+files-empty-trash-automatically-faf20f89 = { "Prullenbak automatisch legen" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Onderdelen die langer dan 30 dagen in de prullenbak staan definitief verwijderen." }

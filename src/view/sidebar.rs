@@ -46,10 +46,14 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
     for place in &model.places {
         if (place.kind == PlaceKind::Downloads
             && !model
-                .shared.features
+                .shared
+                .features
                 .enabled(crate::features::FeatureId::Downloads))
             || (place.kind == PlaceKind::Network
-                && !model.shared.features.enabled(crate::features::FeatureId::Network))
+                && !model
+                    .shared
+                    .features
+                    .enabled(crate::features::FeatureId::Network))
         {
             continue;
         }
@@ -113,7 +117,8 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
     }
     let pin_row_tokens = enzui_widgets::sidebar_row::SidebarRowTokens::from_palette(palette);
     let pinned_rows = model
-        .shared.bookmarks
+        .shared
+        .bookmarks
         .iter()
         .map(|bookmark| (bookmark.id.clone(), place_row(bookmark, model, theme)));
     folders = folders.push(

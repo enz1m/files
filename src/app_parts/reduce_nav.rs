@@ -41,6 +41,39 @@ impl App {
         else {
             unreachable!("misrouted directory snapshot");
         };
+        let current = model::ProjectionPolicy::from_model(&self.model);
+        if policy != current
+            && !current.recursive()
+            && self.model.cwd == path
+            && generation == self.model.load_generation
+            && result
+                .as_ref()
+                .is_ok_and(|(entries, _)| entries.len() >= 512)
+        {
+            // The sort or query changed while reading. Keep the same listing
+            // owner until its replacement index is ready.
+            return Task::perform(
+                crate::shell_work::run(move || {
+                    let result = result.map(|(entries, old)| {
+                        let provider = model::FileEntryProvider::build(
+                            &entries,
+                            model::EntrySource::Directory,
+                            &current,
+                            &old,
+                        );
+                        (entries, provider)
+                    });
+                    Msg::DirPrepared {
+                        path,
+                        generation,
+                        policy: current,
+                        mtime,
+                        result,
+                    }
+                }),
+                |msg| msg,
+            );
+        }
         let listed_path = path.clone();
         let generation_seen = generation;
         let (result, provider) = match result {
@@ -103,6 +136,7 @@ impl App {
         let accepted = self.model.screen == Screen::Directory
             && self.model.cwd == path
             && adopted == self.model.load_generation;
+        let mut retire = Task::none();
         if accepted {
             let rescan = std::mem::take(&mut self.dir_watch_pending_rescan);
             // A mount can replace the directory underneath an in-flight read.
@@ -112,13 +146,20 @@ impl App {
             self.dir_load_in_flight = false;
             self.model.listing_pending = false;
             self.model.listing_slow = false;
+            if self.model.entries.len() >= 512 {
+                let old = (
+                    std::mem::take(&mut self.model.entries),
+                    std::mem::take(&mut self.model.visible_provider),
+                );
+                retire = Task::perform(crate::shell_work::run(move || drop(old)), |()| Msg::Noop);
+            }
             match result {
                 Ok(entries) => match provider {
                     Some(provider) => self.model.set_prepared_entries(entries, provider),
                     None => self.model.set_entries(entries),
                 },
                 Err(e) => {
-                    self.model.entries.clear();
+                    self.model.entries = Default::default();
                     self.model.load_error = Some(e);
                     self.model.refresh_visible_provider();
                 }
@@ -135,7 +176,7 @@ impl App {
             });
             if rescan {
                 let reload = self.reload();
-                return Task::batch([reload, self.main_window_scope()]);
+                return Task::batch([retire, reload, self.main_window_scope()]);
             }
         }
 
@@ -167,13 +208,16 @@ impl App {
             };
             // Learn the listed folders' identities for their colour tags.
             let has_tags = !self.model.shared.folder_colors.get().records().is_empty();
-            let folders: Vec<PathBuf> = self
-                .model
-                .entries
-                .iter()
-                .filter(|entry| has_tags && entry.kind == model::EntryKind::Dir)
-                .map(|entry| entry.path.clone())
-                .collect();
+            let folders: Vec<PathBuf> = if has_tags {
+                self.model
+                    .entries
+                    .iter()
+                    .filter(|entry| entry.kind == model::EntryKind::Dir)
+                    .map(|entry| entry.path.clone())
+                    .collect()
+            } else {
+                Vec::new()
+            };
             let identities = if folders.is_empty() {
                 Task::none()
             } else {
@@ -185,7 +229,7 @@ impl App {
             // Read without running anything the folder configures.
             let project = self.project_probe();
             // Preview windows show pinned files and never observe the directory listing.
-            return Task::batch([focus, self.main_window_scope(), identities, project]);
+            return Task::batch([retire, focus, self.main_window_scope(), identities, project]);
         }
         Task::none()
     }
@@ -211,8 +255,20 @@ impl App {
         let Msg::GridScrolled(offset) = message else {
             unreachable!("misrouted message in nav_grid_scrolled");
         };
-        self.model.grid_scroll_y = offset.max(0.0);
-        Task::none()
+        let offset = offset.max(0.0);
+        if self.model.grid_scroll_y == offset {
+            return Task::none();
+        }
+        self.model.grid_scroll_y = offset;
+        let now = std::time::Instant::now();
+        if let Some(last) = &self.grid_scroll_at {
+            *last
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = now;
+            return Task::none();
+        }
+        self.grid_scroll_at = Some(std::sync::Arc::new(std::sync::Mutex::new(now)));
+        self.settle_grid_scroll()
     }
 
     pub(crate) fn nav_downloads_scrolled(&mut self, message: Msg) -> Task<Msg> {
@@ -231,9 +287,7 @@ impl App {
         // Ignore an edited/reloaded file's stale reply.
         let current = self
             .model
-            .entries
-            .iter()
-            .find(|entry| entry.path == outcome.stamp.path)
+            .entry_for_path(&outcome.stamp.path)
             .and_then(|entry| thumbnail::stamp(entry.path.clone(), entry.modified));
         if current.as_ref() == Some(&outcome.stamp) {
             let state = match outcome.result {
@@ -314,26 +368,27 @@ impl App {
         self.after_screen_change(screen)
     }
 
-    pub(crate) fn nav_go_back(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::GoBack = message else {
-            unreachable!("misrouted message in nav_go_back");
-        };
-        if let Some((_, screen)) = self.model.go_back() {
-            self.after_screen_change(screen)
-        } else {
-            Task::none()
-        }
-    }
+    pub(crate) fn nav_history(&mut self, forward: bool, toolbar: bool) -> Task<Msg> {
+        use crate::view::shell::{HISTORY_BACK_ID, HISTORY_FORWARD_ID};
 
-    pub(crate) fn nav_go_forward(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::GoForward = message else {
-            unreachable!("misrouted message in nav_go_forward");
-        };
-        if let Some((_, screen)) = self.model.go_forward() {
-            self.after_screen_change(screen)
+        let destination = if forward {
+            self.model.go_forward()
         } else {
-            Task::none()
+            self.model.go_back()
+        };
+        let Some((_, screen)) = destination else {
+            return Task::none();
+        };
+        let task = self.after_screen_change(screen);
+        if !toolbar {
+            return task;
         }
+        let partner = match forward {
+            true if !self.model.can_go_forward() => HISTORY_BACK_ID,
+            false if !self.model.can_go_back() => HISTORY_FORWARD_ID,
+            _ => return task,
+        };
+        Task::batch([iced::widget::operation::focus(partner), task])
     }
 
     pub(crate) fn nav_go_up(&mut self, message: Msg) -> Task<Msg> {
@@ -377,7 +432,8 @@ impl App {
                 .mime;
             if self
                 .model
-                .shared.mime_defaults
+                .shared
+                .mime_defaults
                 .get(&mime)
                 .is_some_and(|spec| spec.program() != "gio")
             {
@@ -450,26 +506,33 @@ impl App {
                     .and_then(|e| self.model.shared.mime_defaults.get(&e.mime).cloned())
             })
             .flatten();
+        if let Some(window) = self.main_window {
+            return iced::window::request_activation_token(window).map(move |result| {
+                Msg::OpenActivated(
+                    path.clone(),
+                    chosen.clone(),
+                    result.ok().map(std::sync::Arc::new),
+                )
+            });
+        }
+        self.open_activated(path, chosen, None)
+    }
+
+    pub(crate) fn open_activated(
+        &mut self,
+        path: PathBuf,
+        chosen: Option<launch::LaunchSpec>,
+        token: Option<iced::window::ActivationToken>,
+    ) -> Task<Msg> {
         if let Some(spec) = chosen {
-            let launcher = std::sync::Arc::clone(&self.launcher);
-            let (generation, cancel) = self.begin_launch();
-            let task = Task::perform(
-                crate::shell_work::run(move || {
-                    launcher.run_command_cancellable(&spec, &path, &cancel)
-                }),
-                move |result| Msg::OpenLaunched { generation, result },
-            );
-            self.own_launch(generation, task)
+            self.launch_activated(path, spec, token)
         } else if self.open_route == portal_open::OpenRoute::DesktopLauncher {
-            // A native install uses the desktop launcher: the portal cannot ask
-            // an unparented, id-less caller which app to use. See
-            // `portal_open::OpenRoute`.
-            self.open_with_default_handler(path)
+            self.launch_activated(path, launch::LaunchSpec::default_handler(), token)
         } else {
-            match self.file_opener.start(path.clone()) {
+            match self.file_opener.start(path.clone(), token.as_ref()) {
                 Ok(_) => Task::none(),
                 Err(error) if portal_open::should_fallback(&error) => {
-                    self.open_with_default_handler(path)
+                    self.launch_activated(path, launch::LaunchSpec::default_handler(), token)
                 }
                 Err(error) => {
                     if let Some(text) = portal_open::failure_text(&path, &Err(error)) {

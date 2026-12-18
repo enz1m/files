@@ -128,7 +128,7 @@ pub(crate) fn load(root: PathBuf) -> Catalog {
         let Some(id) = item.file_name().to_str().map(str::to_owned) else {
             continue;
         };
-        if id.starts_with('.') || id == "org.enzui.checksums" {
+        if id.starts_with('.') || id == "dev.enzim.checksums" {
             continue;
         }
         if !manifest::identifier(&id) {
@@ -267,12 +267,12 @@ impl Store {
         }
     }
     pub(crate) fn restore(&self) -> Result<(), String> {
-        self.save("org.enzui.checksums", &State::default())
+        self.save("dev.enzim.checksums", &State::default())
     }
     pub(crate) fn install(&self, package: &Prepared) -> Result<(), String> {
         let id = &package.manifest.id;
         package.manifest.validate()?;
-        if id.starts_with("org.enzui.") {
+        if id.starts_with("dev.enzim.") {
             return Err(crate::i18n::tr("Bundled extensions are updated with Files").into());
         }
         let target = self.root.join(id);

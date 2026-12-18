@@ -30,14 +30,21 @@ pub(crate) fn details_pane<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element
     // Folders add 0 to the total, matching the Size column's em dash; a recursive
     // walk per folder would need batched off-thread work.
     if model.selection.len() >= 2 {
-        let mut total: u64 = 0;
-        for p in model.selection.iter() {
-            if let Some(e) = model.entry_for_path(p)
-                && !matches!(e.kind, crate::model::EntryKind::Dir)
-            {
-                total = total.saturating_add(e.size);
+        let selection = model.selection.revision;
+        let rows = model.visible_provider.revision;
+        let total = match model.selected_bytes.get() {
+            Some((s, r, bytes)) if (s, r) == (selection, rows) => bytes,
+            _ => {
+                let bytes = model
+                    .selection
+                    .iter()
+                    .filter_map(|path| model.entry_for_path(path))
+                    .filter(|entry| !matches!(entry.kind, crate::model::EntryKind::Dir))
+                    .fold(0_u64, |sum, entry| sum.saturating_add(entry.size));
+                model.selected_bytes.set(Some((selection, rows, bytes)));
+                bytes
             }
-        }
+        };
         let heading = enz_text(crate::i18n::format(
             "files-items-selected-075427f0",
             &[("arg0", (model.selection.len()).to_string())],

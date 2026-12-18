@@ -5,8 +5,12 @@ impl App {
     pub(crate) fn reduce_extensions(&mut self, message: Msg) -> Task<Msg> {
         match message {
             Msg::ExtensionsLoaded(mut catalog) => {
-                catalog.pending.clone_from(&self.model.shared.extensions.pending);
-                catalog.remove.clone_from(&self.model.shared.extensions.remove);
+                catalog
+                    .pending
+                    .clone_from(&self.model.shared.extensions.pending);
+                catalog
+                    .remove
+                    .clone_from(&self.model.shared.extensions.remove);
 
                 catalog.drafts = self.model.shared.extensions.drafts.clone();
                 catalog.busy = self.model.shared.extensions.busy;
@@ -82,7 +86,8 @@ impl App {
                 }
                 if let Some(installed) = self
                     .model
-                    .shared.extensions
+                    .shared
+                    .extensions
                     .entries
                     .iter()
                     .find(|e| e.id == extension)
@@ -95,7 +100,8 @@ impl App {
                         &installed.settings(),
                     );
                     self.model
-                        .shared.extensions
+                        .shared
+                        .extensions
                         .drafts
                         .entry(extension)
                         .or_insert(defaults)
@@ -109,7 +115,8 @@ impl App {
                 };
                 let Some(manifest) = self
                     .model
-                    .shared.extensions
+                    .shared
+                    .extensions
                     .entries
                     .iter()
                     .find(|entry| entry.id == id)
@@ -169,13 +176,15 @@ impl App {
                 path,
                 background,
             } => {
-                if self.model.shared.extensions.busy || crate::services::is_virtual(&self.model.cwd) {
+                if self.model.shared.extensions.busy || crate::services::is_virtual(&self.model.cwd)
+                {
                     return Task::none();
                 }
                 let entries = self.extension_selection(&path, background);
                 let Some((installed, contribution)) = self
                     .model
-                    .shared.extensions
+                    .shared
+                    .extensions
                     .actions(&entries, background)
                     .into_iter()
                     .find(|(e, a)| e.id == extension && a.id == action)

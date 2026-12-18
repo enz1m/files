@@ -1,5 +1,5 @@
 {
-  "app-id": "io.github.enzui.Files",
+  "app-id": "dev.enzim.Files",
   "branch": "stable",
   "runtime": "org.freedesktop.Platform",
   "runtime-version": "25.08",
@@ -7,10 +7,12 @@
   "sdk-extensions": [
     "org.freedesktop.Sdk.Extension.rust-stable"
   ],
-  "command": "files-app",
+  "command": "enzim-files",
   "finish-args": [
     "--socket=wayland",
-    "--talk-name=org.enzimos.AI1",
+    "--talk-name=org.a11y.Bus",
+    "--talk-name=dev.enzim.Scanner1",
+    "--talk-name=dev.enzim.AI1",
     "--device=dri",
     "--share=network",
     "--socket=pulseaudio",
@@ -19,8 +21,8 @@
     "--filesystem=xdg-run/gvfs",
     "--filesystem=xdg-run/gvfsd",
     "--system-talk-name=org.freedesktop.UDisks2",
-    "--talk-name=org.enzimos.Mount1",
-    "--system-talk-name=org.enzimos.History1"
+    "--talk-name=dev.enzim.Mount1",
+    "--system-talk-name=dev.enzim.History1"
   ],
   "build-options": {
     "append-path": "/usr/lib/sdk/rust-stable/bin"
@@ -74,15 +76,15 @@
       "name": "files",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin files-app",
-        "install -Dm755 target/release/files-app /app/bin/files-app",
-        "install -Dm644 assets/io.github.enzui.Files.desktop /app/share/applications/io.github.enzui.Files.desktop",
-        "install -Dm644 packaging/flatpak/io.github.enzui.Files.metainfo.xml /app/share/metainfo/io.github.enzui.Files.metainfo.xml",
-        "install -Dm644 assets/io.github.enzui.Files.svg /app/share/icons/hicolor/scalable/apps/io.github.enzui.Files.svg",
-        "install -Dm644 LICENSE /app/share/licenses/io.github.enzui.Files/LICENSE",
-        "install -Dm644 assets/io.github.enzui.Files.extensions.xml /app/share/mime/packages/io.github.enzui.Files.xml",
-        "install -Dm644 vendor/gst-curl/LICENSE-MIT /app/share/licenses/io.github.enzui.Files/gst-curl/LICENSE-MIT",
-        "install -Dm644 vendor/gst-curl/UPSTREAM.json /app/share/licenses/io.github.enzui.Files/gst-curl/UPSTREAM.json"
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-files",
+        "install -Dm755 target/release/enzim-files /app/bin/enzim-files",
+        "install -Dm644 assets/dev.enzim.Files.desktop /app/share/applications/dev.enzim.Files.desktop",
+        "install -Dm644 packaging/flatpak/dev.enzim.Files.metainfo.xml /app/share/metainfo/dev.enzim.Files.metainfo.xml",
+        "install -Dm644 assets/dev.enzim.Files.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Files.svg",
+        "install -Dm644 LICENSE /app/share/licenses/dev.enzim.Files/LICENSE",
+        "install -Dm644 assets/dev.enzim.Files.extensions.xml /app/share/mime/packages/dev.enzim.Files.xml",
+        "install -Dm644 vendor/gst-curl/LICENSE-MIT /app/share/licenses/dev.enzim.Files/gst-curl/LICENSE-MIT",
+        "install -Dm644 vendor/gst-curl/UPSTREAM.json /app/share/licenses/dev.enzim.Files/gst-curl/UPSTREAM.json"
       ],
       "sources": [
         {
@@ -93,8 +95,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/files/releases/download/v0.1.16/files-cargo-vendor-0.1.16.tar.xz",
-          "sha256": "cee9265f35ac27c39663994a840c3b59e2b9f0133bdd12d9754e4978d73bd806",
+          "url": "https://github.com/enz1m/files/releases/download/v0.1.31/files-cargo-vendor-0.1.31.tar.xz",
+          "sha256": "47d3d15f968e87b105a1ecc83e4b940c05dd314eef195b06f6423ec8d9dba551",
           "strip-components": 1
         },
         {

@@ -51,7 +51,8 @@ impl Model {
         }
 
         let order: Vec<ItemId> = self
-            .shared.bookmarks
+            .shared
+            .bookmarks
             .iter()
             .map(|place| ItemId::new(place.id.clone()))
             .collect();
@@ -66,7 +67,8 @@ impl Model {
             .order
             .iter()
             .map(|id| {
-                self.shared.bookmarks
+                self.shared
+                    .bookmarks
                     .iter()
                     .find(|place| place.id == id.as_str())
                     .cloned()
@@ -182,7 +184,8 @@ impl Model {
         use std::os::unix::ffi::OsStrExt;
         self.shared.pin_retained_rows = self.shared.bookmarks.len();
         self.shared.pin_retained_bytes = self
-            .shared.bookmarks
+            .shared
+            .bookmarks
             .iter()
             .map(|p| p.label.len() + p.path.as_os_str().as_bytes().len())
             .sum();
@@ -309,7 +312,7 @@ impl Model {
         self.selection.clear();
         // The old folder's files must not stay on screen, or act, under the
         // new folder's path while its listing is on its way.
-        self.entries.clear();
+        self.entries = Default::default();
         self.load_error = None;
         self.listing_pending = true;
         self.listing_slow = false;
@@ -330,7 +333,7 @@ impl Model {
         // dispatched for the previous folder, including a repeated query.
         self.begin_search();
         self.search_scope = SearchScope::default();
-        self.search_results.clear();
+        self.search_results = Default::default();
         self.search_walking = false;
         self.path_edit_active = false;
         // Realised rows derive from these offsets, so a folder opened after a
@@ -363,7 +366,7 @@ impl Model {
             || self
                 .entries
                 .iter()
-                .chain(&self.search_results)
+                .chain(self.search_results.iter())
                 .any(|entry| entry.path == path)
         {
             self.selection

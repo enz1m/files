@@ -32,7 +32,7 @@ pub(super) fn host() -> enzui_services::extension_package::Host {
         api: API..=API,
         permissions: &["clipboard", "navigate"],
         builtins: &["checksum"],
-        reserved_prefixes: &["org.enzui."],
+        reserved_prefixes: &["dev.enzim."],
         reserved_names: &[],
     }
 }

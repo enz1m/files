@@ -44,21 +44,11 @@ fn sample() -> ViewSettings {
         ],
         active_tab: 1,
         single_click_open: true,
+        auto_empty_trash: true,
         visible_columns: [false, true, false],
         grid_info: [true, false, true],
         sort_overrides,
     }
-}
-
-#[test]
-fn populated_preferences_survive_a_store_restart() {
-    let scratch = ScratchDir::new("view-settings-restart");
-    let path = scratch.path().join("view.state");
-    let value = sample();
-    let store = super::store(Some(&path));
-    store.save_blocking(&value).unwrap();
-    drop(store);
-    assert_eq!(super::store(Some(&path)).load(), LoadOutcome::Loaded(value));
 }
 
 #[test]

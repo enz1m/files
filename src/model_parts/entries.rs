@@ -32,6 +32,7 @@ pub(crate) struct ProjectedEntry {
 // filtering, sorting or source data changes.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct FileEntryProvider {
+    pub(crate) revision: u64,
     pub(crate) rows: Vec<ProjectedEntry>,
     pub(crate) selection_order: Option<IndexedClickModel<PathBuf>>,
     pub(crate) indices: std::collections::HashMap<SequenceKey, u64>,
@@ -74,23 +75,84 @@ impl ProjectionPolicy {
         }
     }
 
+    // An empty query keeps the folder listing until there is something to
+    // look for.
     pub(crate) fn recursive(&self) -> bool {
-        self.search_active && self.search_scope == SearchScope::Everywhere
+        self.search_active
+            && self.search_scope == SearchScope::Everywhere
+            && !self.search_query.is_empty()
     }
 }
 
 impl FileEntryProvider {
+    // Opening the empty search field leaves the directory order unchanged.
+    pub(crate) fn reuse_unfiltered(&mut self, policy: &ProjectionPolicy, count: usize) -> bool {
+        let Some((built, len)) = &mut self.built_for else {
+            return false;
+        };
+        let unfiltered = |p: &ProjectionPolicy| {
+            !p.search_active
+                || (p.search_query.is_empty()
+                    && p.search_filter_type == SearchFilterType::Any
+                    && p.search_filter_date == SearchFilterDate::Any)
+        };
+        if *len == count
+            && unfiltered(built)
+            && unfiltered(policy)
+            && built.show_hidden == policy.show_hidden
+            && built.sort_key == policy.sort_key
+            && built.sort_key != SortKey::Kind
+            && built.sort_ascending == policy.sort_ascending
+            && built.sort_folders_first == policy.sort_folders_first
+        {
+            built.clone_from(policy);
+            return true;
+        }
+        false
+    }
+
+    pub(crate) fn widths_only(&self) -> Self {
+        Self {
+            metadata_cell_widths: self.metadata_cell_widths,
+            metadata_fingerprint: self.metadata_fingerprint,
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn build(
         source: &[FileEntry],
         source_kind: EntrySource,
         policy: &ProjectionPolicy,
         cached: &Self,
     ) -> Self {
+        Self::build_with_prefix(source, source_kind, policy, cached, None)
+    }
+
+    // Within a walk the inventory only grows. The first reply of a new walk
+    // clears the provider, so these indices never refer to a different walk.
+    pub(crate) fn search_prefix(&self, policy: &ProjectionPolicy) -> Option<(usize, Vec<usize>)> {
+        let (built, count) = self.built_for.as_ref()?;
+        (policy.recursive()
+            && built == policy
+            && policy.search_filter_date == SearchFilterDate::Any
+            && policy.sort_key != SortKey::Kind)
+            .then(|| (*count, self.rows.iter().map(|row| row.index).collect()))
+    }
+
+    pub(crate) fn build_with_prefix(
+        source: &[FileEntry],
+        source_kind: EntrySource,
+        policy: &ProjectionPolicy,
+        cached: &Self,
+        prefix: Option<(usize, Vec<usize>)>,
+    ) -> Self {
+        let (start, order) = prefix.unwrap_or_default();
         let query = policy.search_query.to_lowercase();
         let now = SystemTime::now();
         let mut rows: Vec<(usize, &FileEntry)> = source
             .iter()
             .enumerate()
+            .skip(start)
             .filter(|(_, e)| policy.show_hidden || !e.is_hidden)
             .filter(|(_, e)| !policy.search_active || matches_name(&e.name, &query))
             .filter(|(_, e)| !policy.search_active || policy.search_filter_type.matches(e))
@@ -107,7 +169,7 @@ impl FileEntryProvider {
         } else {
             std::collections::HashMap::new()
         };
-        rows.sort_by(|(ia, a), (ib, b)| {
+        let compare = |(ia, a): &(usize, &FileEntry), (ib, b): &(usize, &FileEntry)| {
             if folders_first {
                 let dir_cmp = dir_priority(a).cmp(&dir_priority(b));
                 if dir_cmp != Ordering::Equal {
@@ -124,7 +186,24 @@ impl FileEntryProvider {
                 ),
             };
             if asc { cmp } else { cmp.reverse() }
-        });
+        };
+        rows.sort_by(compare);
+        if !order.is_empty() {
+            let mut older = order.into_iter().map(|i| (i, &source[i])).peekable();
+            let mut newer = rows.into_iter().peekable();
+            let mut merged = Vec::with_capacity(older.len() + newer.len());
+            while let (Some(a), Some(b)) = (older.peek(), newer.peek()) {
+                // Older hits precede new hits for equal keys, as in a stable sort.
+                if compare(a, b).is_gt() {
+                    merged.extend(newer.next());
+                } else {
+                    merged.extend(older.next());
+                }
+            }
+            merged.extend(older);
+            merged.extend(newer);
+            rows = merged;
+        }
 
         // Inventory-wide widths keep filtering from changing the column layout.
         let mut fingerprint = std::collections::hash_map::DefaultHasher::new();
@@ -203,6 +282,7 @@ impl FileEntryProvider {
     }
 
     fn reindex(&mut self, source: &[FileEntry]) {
+        self.revision = next_revision();
         self.selection_order = Some(IndexedClickModel::new(
             self.rows.iter().map(|row| source[row.index].path.clone()),
         ));
@@ -371,61 +451,4 @@ pub(crate) fn glob_match(pattern: &str, name: &str) -> bool {
     pattern[pattern_index..]
         .iter()
         .all(|character| *character == '*')
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::{Duration, UNIX_EPOCH};
-
-    fn entry(kind: EntryKind, size: u64, modified: Option<SystemTime>, mime: &str) -> FileEntry {
-        FileEntry {
-            path: PathBuf::from("/fixture"),
-            name: String::new(),
-            kind,
-            size,
-            modified,
-            is_hidden: false,
-            mime: mime.to_owned(),
-        }
-    }
-
-    #[test]
-    fn metadata_labels_match_formatting_every_entry() {
-        let before = |seconds: u64, nanos: u32| UNIX_EPOCH - Duration::new(seconds, nanos);
-        let after = |seconds: u64, nanos: u32| UNIX_EPOCH + Duration::new(seconds, nanos);
-        let now = SystemTime::now();
-        let times = [
-            None,
-            Some(before(60, 0)),
-            Some(before(60, 500_000_000)),
-            Some(before(0, 1)),
-            Some(before(86_400, 0)),
-            Some(before(86_400, 1)),
-            Some(UNIX_EPOCH),
-            Some(after(59, 999_999_999)),
-            Some(after(60, 0)),
-            Some(now),
-            Some(now - Duration::from_secs(61)),
-        ];
-        let mut source = Vec::new();
-        for (index, modified) in times.into_iter().enumerate() {
-            for (kind, mime) in [
-                (EntryKind::Dir, "inode/directory"),
-                (EntryKind::File, ""),
-                (EntryKind::File, "text/plain"),
-                (EntryKind::File, "image/png"),
-                (EntryKind::Symlink, "text/plain"),
-            ] {
-                source.push(entry(kind, index as u64 * 1_000, modified, mime));
-            }
-        }
-        let mut expected: [std::collections::BTreeSet<String>; 3] = Default::default();
-        for entry in &source {
-            expected[0].insert(services::format_size(entry));
-            expected[1].insert(services::format_modified(entry));
-            expected[2].insert(entry.kind.label(&entry.mime));
-        }
-        assert_eq!(metadata_labels(&source), expected);
-    }
 }

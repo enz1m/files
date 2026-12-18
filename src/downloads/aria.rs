@@ -14,7 +14,7 @@ pub(super) fn run_aria2_torrent(
 }
 
 // The deterministic backend stand-in for sanctioned visual captures
-// (`files-app/tests/fixtures/aria2c-fixture`), located through the
+// (`enzim-files/tests/fixtures/aria2c-fixture`), located through the
 // compile-time manifest dir so nothing reads `std::env`. Used only on the
 // `downloads-torrent-fixture` boot path.
 pub(super) fn fixture_backend_path() -> PathBuf {

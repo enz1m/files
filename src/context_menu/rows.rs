@@ -39,6 +39,7 @@ pub(crate) enum RowKind {
     OpenWith,
     // Mobile: hand the entry (or the selection it is in) to the phone's share sheet.
     Share,
+    PrintPdf,
     // Choose or clear the folder's colour tag.
     FolderColor,
     // Show the properties dialog for the entry.
@@ -92,10 +93,11 @@ impl RowKind {
     // cursor. Pin and Unpin are excluded: only one applies, so [`menu_model`]
     // inserts it in the Navigate group. Groups must stay monotonic for the
     // separator renderer.
-    pub(crate) const ALL: [RowKind; 26] = [
+    pub(crate) const ALL: [RowKind; 27] = [
         RowKind::Open,
         RowKind::OpenWith,
         RowKind::Share,
+        RowKind::PrintPdf,
         RowKind::OpenPreview,
         RowKind::MountImage,
         RowKind::RevealParent,
@@ -135,6 +137,7 @@ impl RowKind {
             RowKind::Open
             | RowKind::OpenWith
             | RowKind::Share
+            | RowKind::PrintPdf
             | RowKind::OpenPreview
             | RowKind::MountImage
             | RowKind::RevealParent
@@ -182,6 +185,7 @@ impl RowKind {
             RowKind::Rename | RowKind::RenameMultiple => "pencil-line",
             RowKind::OpenWith => "app-window",
             RowKind::Share => "share-2",
+            RowKind::PrintPdf => "printer",
             RowKind::Properties => "info",
             RowKind::FolderColor => "palette",
             RowKind::DownloadTorrent => "download",
@@ -216,6 +220,7 @@ impl RowKind {
             RowKind::CreateLink => crate::i18n::tr("Create Link…"),
             RowKind::Rename => crate::i18n::tr("Rename"),
             RowKind::RenameMultiple => crate::i18n::tr("Rename Multiple\u{2026}"),
+            RowKind::PrintPdf => crate::i18n::tr("Print…"),
             RowKind::OpenWith => crate::i18n::tr("Open With\u{2026}"),
             RowKind::Share => crate::i18n::tr("Share\u{2026}"),
             RowKind::Properties => crate::i18n::tr("Properties"),
@@ -272,10 +277,19 @@ impl RowKind {
             RowKind::RenameMultiple => model.selection.len() > 1,
             RowKind::OpenWith => !is_dir,
             RowKind::Share => !is_dir && !crate::services::is_virtual(path),
+            RowKind::PrintPdf => {
+                !is_dir
+                    && !crate::services::is_virtual(path)
+                    && path
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+                    && (!model.is_selected(path) || model.selection.len() == 1)
+            }
             RowKind::DownloadTorrent => {
                 is_regular_torrent_entry(model, path, is_dir)
                     && model
-                        .shared.features
+                        .shared
+                        .features
                         .enabled(crate::features::FeatureId::Downloads)
                     && model.shared.downloads.backend == crate::downloads::Aria2Status::Ready
             }

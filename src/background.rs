@@ -57,7 +57,7 @@ pub(crate) fn claim_for_gui() -> Result<DesktopClaim, enzui_agent_app::Applicati
 // window and a windowless worker behave the same.
 pub(crate) fn with_graceful_stop(mut agent: AgentProcess<Msg>) -> AgentProcess<Msg> {
     if let Err(error) = agent.serve_lifecycle(enzui_agent_app::LifecycleCallers::installed()) {
-        eprintln!("files-app: graceful stop is unavailable: {error}");
+        eprintln!("enzim-files: graceful stop is unavailable: {error}");
     }
     agent
 }
@@ -112,7 +112,7 @@ impl App {
                 crate::center::metadata(),
                 crate::center::registry(),
             )
-            .map_err(|error| eprintln!("files-app: agent access is unavailable: {error}"))
+            .map_err(|error| eprintln!("enzim-files: agent access is unavailable: {error}"))
             .ok()
         });
         Ok((app, load))
@@ -166,7 +166,8 @@ impl App {
     // The single-instance wake and pre-window task results, for both the
     // windowless runtime and a presented window.
     pub(crate) fn agent_subscription(&self) -> Subscription<Msg> {
-        self.shared.agent
+        self.shared
+            .agent
             .subscription(|_| Msg::ApplicationWake, Msg::BackgroundTaskRefused)
     }
 }
@@ -185,7 +186,9 @@ struct Background(App);
 
 impl std::fmt::Debug for Background {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("Background").field(&self.0.shared.agent).finish()
+        f.debug_tuple("Background")
+            .field(&self.0.shared.agent)
+            .finish()
     }
 }
 
@@ -205,12 +208,17 @@ impl BackgroundApp for Background {
         if app.shared.stop_exit {
             return Disposition::Exit;
         }
-        enzui_agent_app::disposition(app.shared.center.as_ref(), &app.shared.agent, app.dir_load_in_flight)
+        enzui_agent_app::disposition(
+            app.shared.center.as_ref(),
+            &app.shared.agent,
+            app.dir_load_in_flight,
+        )
     }
 
     fn wake_at(&self) -> Option<Instant> {
         self.0
-            .shared.center
+            .shared
+            .center
             .as_ref()
             .and_then(enzui_agent_app::deadline_instant)
     }

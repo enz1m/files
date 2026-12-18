@@ -319,6 +319,8 @@ fn rollback_middle_race_leaves_replacement_untouched_and_returns_uncertain() {
     assert_eq!(fs::read(&precheck_bak).unwrap(), b"recorded");
 }
 
+#[path = "tests/replace_tests.rs"]
+mod replace_tests;
 #[path = "tests/symlink_tests.rs"]
 mod symlink_tests;
 #[path = "tests/toctou_tests.rs"]

@@ -618,5 +618,11 @@
   "Use Add download to fetch a file from an HTTP or HTTPS address.": {
     "de": "Laden Sie eine Datei von einer HTTP- oder HTTPS-Adresse herunter.",
     "ar": "نزّل ملفًا من عنوان HTTP أو HTTPS."
+  },
+  "Empty Trash automatically": {
+    "de": "Papierkorb automatisch leeren"
+  },
+  "Permanently delete items that have been in the Trash for more than 30 days.": {
+    "de": "Objekte, die seit mehr als 30 Tagen im Papierkorb liegen, endgültig löschen."
   }
 }

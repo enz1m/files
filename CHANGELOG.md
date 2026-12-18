@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.32 — 2026-12-16
+
+- Screen readers can now see and read the app.
+
+## 0.1.31 — 2026-12-16
+
+- The app command is now enzim-files, and integration with the desktop uses the dev.enzim service names.
+
+## 0.1.30 — 2026-12-15
+
+- The app ID is now dev.enzim.Files.
+
 ## 0.1.13 — 2026-12-02
 
 - Folder searches and file type lookups are faster. Paste explains when the destination runs out of space. Use touch to scroll, hold to drag files, and pinch to zoom previews.

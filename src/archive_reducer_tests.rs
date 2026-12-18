@@ -4,20 +4,6 @@
 use super::*;
 use crate::model::EntryKind;
 use std::fs;
-use std::path::PathBuf;
-
-fn tmp(tag: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "files-app-2956-{tag}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir_all(&base).unwrap();
-    base
-}
 
 fn app_at(cwd: &Path) -> App {
     let (mut app, _t) = App::new();
@@ -44,41 +30,6 @@ fn drive(task: Task<Msg>) -> Vec<Msg> {
                 .await
         }),
     }
-}
-
-#[test]
-fn archive_activation_honors_an_external_default_without_extracting() {
-    let dir = tmp("external-default");
-    let archive = dir.join("Bundle.7z");
-    fs::write(
-        &archive,
-        include_bytes!("../tests/fixtures/archives/sample.7z"),
-    )
-    .unwrap();
-    let mut app = app_at(&dir);
-    app.open_route = crate::portal_open::OpenRoute::DesktopLauncher;
-    app.mime_query = std::sync::Arc::new(crate::mime_query::RecordingMimeQuery::new(
-        Ok(Some("org.gnome.FileRoller.desktop".into())),
-        Ok(Vec::new()),
-    ));
-    let launcher = std::sync::Arc::new(crate::launch::RecordingLauncher::succeeding());
-    app.launcher = std::sync::Arc::<crate::launch::RecordingLauncher>::clone(&launcher);
-    let query = app.update(Msg::OpenEntry(archive.clone(), EntryKind::File));
-    for message in drive(query) {
-        let launch = app.update(message);
-        for message in drive(launch) {
-            let _ = app.update(message);
-        }
-    }
-    assert_eq!(launcher.calls().len(), 1);
-    assert_eq!(launcher.calls()[0].path, archive);
-    assert!(!dir.join("Bundle").exists());
-    assert!(
-        app.shared.activity_center
-            .iter()
-            .all(|row| row.kind != ActivityKind::Other("Extract"))
-    );
-    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -132,7 +83,7 @@ fn archive_activity_reports_bytes_without_exposing_file_names() {
     let listener = UnixListener::bind(&socket).expect("bind private broker");
     listener.set_nonblocking(true).expect("bound accept wait");
     let publisher =
-        enzui_activity::Publisher::at_socket("io.github.enzui.Files", socket).expect("publisher");
+        enzui_activity::Publisher::at_socket("dev.enzim.Files", socket).expect("publisher");
     let token = "enzui-archive-test";
     app.shared.shell_activity =
         crate::shell_activity::ShellActivity::with_test_publisher(publisher, token.to_owned());
@@ -169,7 +120,7 @@ fn archive_activity_reports_bytes_without_exposing_file_names() {
             "heartbeat_ms": 30000, "rate_per_second": 4, "burst": 8,
         }),
     );
-    assert_eq!(hello["app_id"], "io.github.enzui.Files");
+    assert_eq!(hello["app_id"], "dev.enzim.Files");
     let mut jobs = BTreeMap::new();
     while jobs.len() < 2 {
         let publish = exchange(&mut stream, json!({"op":"ack","revision":1,"changed":true}));

@@ -35,6 +35,9 @@ use super::{computer, downloads, grid, list, network, sidebar};
 use crate::message::Msg;
 use crate::model::{Model, Screen, ViewMode};
 
+pub(crate) const HISTORY_BACK_ID: &str = "files-app-navigation-back";
+pub(crate) const HISTORY_FORWARD_ID: &str = "files-app-navigation-forward";
+
 // The parent-folder control's accessible name; the control runs `Msg::GoUp`.
 pub(crate) const PARENT_FOLDER_LABEL: &str = "Go to parent folder";
 /// The location bar keeps room for the current folder name and Copy path.
@@ -111,9 +114,9 @@ pub(super) fn titlebar<'a>(
         // one icon step.
         .padding_x(theme.spacing.xs())
         .leading(
-            enz_toolbar_icon("navigation.back", Msg::GoBack)
+            enz_toolbar_icon("navigation.back", Msg::HistoryButton { forward: false })
                 .label(crate::i18n::tr("Back"))
-                .id(iced::advanced::widget::Id::new("files-app-navigation-back"))
+                .id(iced::advanced::widget::Id::new(HISTORY_BACK_ID))
                 .enabled(model.can_go_back())
                 .into_element(),
         )
@@ -121,11 +124,9 @@ pub(super) fn titlebar<'a>(
         // browser and file manager; Forward among the trailing commands put
         // the pair a window-width apart.
         .leading(
-            enz_toolbar_icon("navigation.forward", Msg::GoForward)
+            enz_toolbar_icon("navigation.forward", Msg::HistoryButton { forward: true })
                 .label(crate::i18n::tr("Forward"))
-                .id(iced::advanced::widget::Id::new(
-                    "files-app-navigation-forward",
-                ))
+                .id(iced::advanced::widget::Id::new(HISTORY_FORWARD_ID))
                 .enabled(model.can_go_forward())
                 .into_element(),
         )
@@ -572,12 +573,23 @@ fn directory_body<'a>(
     // whose optional child comes after the list, so the list keeps its place
     // in the tree when the strip appears.
     let strip = super::project_strip::strip(model, theme, content_width);
+    let loading = (model.listing_pending && model.listing_slow).then(|| {
+        container(
+            enz_text(crate::i18n::tr("Loading…"))
+                .size(TextSize::Footnote)
+                .tone(TextTone::Muted)
+                .into_element(),
+        )
+        .padding([theme.spacing.sm(), theme.spacing.md()])
+        .into()
+    });
     iced::widget::Column::with_children(
         [
             pending.unwrap_or_else(|| iced::widget::Space::new().into()),
             body,
         ]
         .into_iter()
+        .chain(loading)
         .chain(strip),
     )
     .into()

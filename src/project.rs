@@ -439,7 +439,7 @@ const TRUST_FORMAT: &str = "files-app-trusted-projects";
 const TRUST_VERSION: u32 = 1;
 
 pub(crate) fn trust_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|config| config.join("files-app").join("trusted-projects"))
+    dirs::config_dir().map(|config| config.join("enzim-files").join("trusted-projects"))
 }
 
 pub(crate) fn load_trusted(path: &Path) -> Vec<PathBuf> {

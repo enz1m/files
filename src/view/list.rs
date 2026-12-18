@@ -87,6 +87,8 @@ fn cached_metadata_column_widths(model: &Model, theme: &EnzTheme) -> [f32; 3] {
 pub(crate) const ROW_HEIGHT: f32 = 30.0;
 /// Phone list rows: room for two lines and a finger
 pub(crate) const PHONE_ROW_HEIGHT: f32 = 58.0;
+// Keep drawing and pointer geometry on the same small overscan band.
+const OVERSCAN_ROWS: usize = 2;
 
 // The minimum readable Name column width; below it the trailing metadata
 // columns are dropped, so the columns yield before the name does.
@@ -224,7 +226,6 @@ pub(crate) fn view_hosted_by<'a>(
     let outer_gutter = ListRowSurfaceTokens::from_palette(&theme.palette).outer_gutter;
     let inner_width = (content_width - 2.0 * outer_gutter).max(0.0);
 
-    // The builder runs only for the realised window plus five rows of overscan.
     let virtual_rows: Element<'a, Msg> = enz_virtual_list(
         &model.visible_provider,
         row_height,
@@ -248,7 +249,7 @@ pub(crate) fn view_hosted_by<'a>(
     // view (`Scrollable::initial_offset`).
     .scroll_offset(model.list_scroll_y)
     .viewport_height(viewport_height)
-    .overscan(5)
+    .overscan(OVERSCAN_ROWS)
     .id(iced::widget::Id::new(LIST_SCROLLER_ID))
     .scrollbar_tokens(super::widgets::directory_scrollbar_tokens())
     .on_scroll(|viewport| Msg::ListScrolled(viewport.absolute_offset().y))
@@ -305,7 +306,7 @@ pub(crate) fn view_hosted_by<'a>(
     }
     // The drag carries the full selection, including offscreen rows; the marquee's
     // highlight set stays realised-only.
-    let drag_selected = drag_drop::selected_ids_in_order(model);
+    let drag_selected = drag_drop::drag_selection(model, &selected_ids);
 
     // Phone: a finger dragging over the list scrolls it. Row drag-and-drop (a Move by default)
     // would turn a slow scroll that started on a folder into moving it into another folder.
@@ -387,7 +388,7 @@ fn realised_range_with_height(
     row_height: f32,
 ) -> std::ops::Range<usize> {
     let geometry = HeightModel::new(item_count, row_height);
-    RealizationWindow::new(5).realize(
+    RealizationWindow::new(OVERSCAN_ROWS).realize(
         &geometry,
         &Anchor::from_scroll_top(&geometry, scroll_y),
         viewport_height,
@@ -584,8 +585,8 @@ fn entry_row<'a>(
             .and_then(|projected| model.projected_entry(&projected))
             .is_some_and(|e| model.is_selected(&e.path))
     };
-    let group_above = neighbour_selected(index.checked_sub(1));
-    let group_below = neighbour_selected(index.checked_add(1));
+    let group_above = selected && neighbour_selected(index.checked_sub(1));
+    let group_below = selected && neighbour_selected(index.checked_add(1));
 
     // Decorative: the row surface already announces the name. The reserved icon
     // slot keeps every name at one x-origin, and long names elide.
@@ -630,11 +631,6 @@ fn entry_row<'a>(
     // Name is the flexible child, so narrowing elides the name instead of pushing
     // metadata off the row; header and rows share one `visible_cols` resolution.
     let _ = index;
-    let values = [
-        services::format_size(entry),
-        services::format_modified(entry),
-        entry.kind.label(&entry.mime),
-    ];
     let mut content = row![primary]
         .mirrored(crate::i18n::rtl())
         .spacing(theme.spacing.sm())
@@ -644,10 +640,13 @@ fn entry_row<'a>(
     if !compact {
         for column in 0..3 {
             if visible_cols[column] {
-                let cell = if column == 0 && matches!(entry.kind, crate::model::EntryKind::Dir) {
-                    folder_size_cell(entry, model, theme, values[0].clone())
-                } else {
-                    meta(values[column].clone())
+                let cell = match column {
+                    0 if matches!(entry.kind, crate::model::EntryKind::Dir) => {
+                        folder_size_cell(entry, model, theme, services::format_size(entry))
+                    }
+                    0 => meta(services::format_size(entry)),
+                    1 => meta(services::format_modified(entry)),
+                    _ => meta(entry.kind.label(&entry.mime)),
                 };
                 content = content.push(
                     container(cell)

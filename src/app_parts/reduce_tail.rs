@@ -135,7 +135,8 @@ impl App {
             if action
                 && self
                     .model
-                    .shared.journal
+                    .shared
+                    .journal
                     .peek_undo()
                     .is_some_and(|top| top.id == entry)
             {

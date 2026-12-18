@@ -199,7 +199,6 @@ files-background-actions-441af9b7 = { "إجراءات " }{ $arg0 }{ " في ال�
 files-background-bcff44e4 = { "الخلفية" }
 files-backup-aeadfce0 = { "النسخ الاحتياطي" }
 files-backup-started-you-can-keep-working-98a0298c = { "بدأ النسخ الاحتياطي. يمكنك متابعة العمل أثناء تشغيله." }
-files-backup-was-removed-but-the-removal-ff915778 = { "أُزيلت النسخة الاحتياطية لكن الإزالة لم تُثبَّت بعد: " }{ $e }
 files-backups-3334fee2 = { "النسخ الاحتياطية" }
 files-backups-are-busy-try-again-in-5415dcfa = { "النسخ الاحتياطي مشغول. حاول مرة أخرى بعد لحظة." }
 files-bare-repository-a86ef95d = { "مستودع مجرد" }
@@ -1125,6 +1124,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "نُقل " }{ $n }{ " إلى المهملات، وفشل " }{ $f }
 files-moved-name-to-trash-4d5d36b2 = { "نُقل " }{ $name }{ " إلى المهملات" }
+files-replace-name = { "استبدال " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [zero] جارٍ نقل { $count } عنصر إلى المهملات
     [one] جارٍ نقل عنصر واحد إلى المهملات
@@ -1204,10 +1204,7 @@ files-no-folder-is-being-shown-4601f19b = { "لا يُعرض أي مجلد" }
 files-no-free-output-name-a11a771f = { "لا يوجد اسم إخراج متاح" }
 files-no-installed-applications-advertise-support-for-8c46555f = { "لا تعلن أي تطبيقات مثبتة دعمها لـ " }{ $arg0 }{ "." }
 files-searching = { "جارٍ البحث…" }
-files-only-this-folder-was-searched = { "تم البحث في هذا المجلد فقط." }
 files-clear-filters = { "مسح عوامل التصفية" }
-files-no-matches-in-place = { "لا توجد نتائج في " }{ $place }
-files-no-matches-in-place-or-subfolders = { "لا توجد نتائج في " }{ $place }{ " أو مجلداته الفرعية" }
 files-no-media-inserted-8e2444ac = { "لا يوجد وسيط مُدرج" }
 files-no-media-is-inserted-in-this-07433c01 = { "لا يوجد وسيط مُدرج في محرك الأقراص هذا" }
 files-no-mtp-device-bc9c7526 = { "لا يوجد جهاز MTP" }
@@ -1814,7 +1811,6 @@ files-trashinfo-write-failed-e-d96f1203 = { "فشلت كتابة trashinfo: " }{
 files-trashing-name-did-not-settle-cleanly-700b340c = { "لم يستقر نقل " }{ $name }{ " إلى المهملات بشكل سليم؛ حُفظت البيانات الوصفية للاسترداد" }
 files-tresorit-drive-09c81521 = { "Tresorit Drive" }
 files-trust-and-connect-767c7fb6 = { "الوثوق والاتصال" }
-files-try-a-different-search-456051c2 = { "جرّب بحثًا مختلفًا." }
 files-try-again-df0fe9e0 = { "حاول مرة أخرى" }
 files-twin-path-no-longer-denotes-a-46d63ad3 = { "لم يعد مسار التوأم يشير إلى ملف عادي" }
 files-twin-substitution-rollback-rename-returned-ok-86e98601 = { "أرجعت إعادة تسمية التراجع عن استبدال التوأم Ok لكن الهوية المتوقعة ليست في المهملات" }
@@ -1971,3 +1967,9 @@ files-image-text-prompt = تعذّر فتح طلب إذن الذكاء الاص�
 files-image-text-failed = تعذّرت قراءة النص من الصورة
 
 files-not-enough-space = لا توجد مساحة كافية في الوجهة.
+files-no-results-for-query = { "لا توجد نتائج لـ «" }{ $query }{ "»" }
+files-searched-place-and-subfolders = { "تم البحث في " }{ $place }{ " ومجلداته الفرعية." }
+files-searched-only-place = { "تم البحث في " }{ $place }{ " فقط." }
+files-no-items-match-the-filters = { "لا توجد عناصر تطابق عوامل التصفية" }
+files-print-pdf = { "طباعة…" }
+files-scan-document = { "مسح ضوئي…" }

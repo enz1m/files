@@ -24,13 +24,13 @@ fileserver\tpublic\n\
 fileserver\tprivate\tauth\n\
 nas.local\tmedia\n";
 
-pub(crate) const RECENT_VIEW_ROOT: &str = "files-app://recent";
-pub(crate) const TRASH_VIEW_ROOT: &str = "files-app://trash";
-pub(crate) const COMPUTER_VIEW_ROOT: &str = "files-app://computer";
+pub(crate) const RECENT_VIEW_ROOT: &str = "enzim-files://recent";
+pub(crate) const TRASH_VIEW_ROOT: &str = "enzim-files://trash";
+pub(crate) const COMPUTER_VIEW_ROOT: &str = "enzim-files://computer";
 // The Downloads plugin's virtual view (in-process HTTP plus optional aria2 torrents).
-pub(crate) const DOWNLOADS_VIEW_ROOT: &str = "files-app://downloads";
+pub(crate) const DOWNLOADS_VIEW_ROOT: &str = "enzim-files://downloads";
 
-pub(crate) const NETWORK_VIEW_ROOT: &str = "files-app://network";
+pub(crate) const NETWORK_VIEW_ROOT: &str = "enzim-files://network";
 
 pub(crate) fn path_suggestions(query: &str, home: &Path) -> Vec<PathBuf> {
     if query.is_empty() {
@@ -69,6 +69,15 @@ pub(crate) fn path_suggestions(query: &str, home: &Path) -> Vec<PathBuf> {
 // Read a directory into `FileEntry` rows. Symlinks are noticed via
 // `symlink_metadata` and then dereferenced to fill kind/size for the target.
 pub(crate) fn read_directory(path: &Path) -> io::Result<Vec<FileEntry>> {
+    read_directory_with_preview(path, |_| {})
+}
+
+pub(crate) fn read_directory_with_preview(
+    path: &Path,
+    preview: impl FnOnce(&[FileEntry]),
+) -> io::Result<Vec<FileEntry>> {
+    let mut preview = Some(preview);
+    let start = std::time::Instant::now();
     let mut out = Vec::new();
     let mut metadata_error = None;
     for dent in std::fs::read_dir(path)? {
@@ -77,6 +86,13 @@ pub(crate) fn read_directory(path: &Path) -> io::Result<Vec<FileEntry>> {
             Err(error) => {
                 metadata_error.get_or_insert(error);
             }
+        }
+        if preview.is_some()
+            && !out.is_empty()
+            && (out.len() >= 128 || start.elapsed() >= Duration::from_millis(80))
+            && let Some(send) = preview.take()
+        {
+            send(&out);
         }
     }
     if out.is_empty()
@@ -133,13 +149,17 @@ fn sniff_mime(path: &Path, size: u64) -> Option<String> {
 }
 
 fn entry_from_path(entry_path: PathBuf) -> io::Result<FileEntry> {
+    let metadata = std::fs::symlink_metadata(&entry_path)?;
+    entry_with_metadata(entry_path, metadata)
+}
+
+fn entry_with_metadata(entry_path: PathBuf, sym_md: std::fs::Metadata) -> io::Result<FileEntry> {
     let name = entry_path
         .file_name()
         .ok_or(io::ErrorKind::InvalidInput)?
         .to_string_lossy()
         .into_owned();
     let is_hidden = name.starts_with('.');
-    let sym_md = std::fs::symlink_metadata(&entry_path)?;
     let (kind, size, modified) = if sym_md.file_type().is_symlink() {
         let target_md = std::fs::metadata(&entry_path).ok();
         let kind = if target_md.as_ref().is_some_and(std::fs::Metadata::is_dir) {
@@ -667,21 +687,28 @@ pub(crate) fn apply_bulk_rename(operations: &[(PathBuf, PathBuf)]) -> BulkRename
 
 #[path = "services_parts/bulk_rename.rs"]
 mod bulk_rename;
+#[path = "services_parts/copy_stage.rs"]
+mod copy_stage;
 #[path = "services_parts/publish.rs"]
 mod publish;
+pub(crate) use copy_stage::recover_copy_stages;
 #[path = "services_parts/stage.rs"]
 mod stage;
 #[cfg(test)]
 pub(crate) use publish::perform_conflict_choice;
 pub(crate) use publish::{
-    CopiedSources, perform_conflict_choice_with_progress, plan_paste, plan_trash_restore,
-    remove_emptied_merge_sources, remove_stage_residue_fallible, source_kept,
+    CopiedSources, CopyProgress, make_dirs_writable, perform_conflict_choice_with_progress,
+    plan_paste, plan_trash_restore, remove_copied_stage, remove_emptied_merge_sources,
+    remove_stage_residue_fallible, reserve_unused_sibling, source_kept,
 };
 #[cfg(test)]
-pub(crate) use stage::{MoveSeams, move_replacing_with};
-pub(crate) use stage::{copy_new_for_move, rename_paths_no_replace};
+pub(crate) use stage::{MoveSeams, move_replacing_recorded, move_replacing_with};
 pub(crate) use stage::{
-    is_cross_filesystem_error, move_replacing, rename_reversing, same_fs_no_replace_rename,
+    copy_new_for_move, copy_new_keeping_special_files, rename_paths_no_replace,
+};
+pub(crate) use stage::{
+    is_cross_filesystem_error, move_replacing, move_without_replacing, rename_reversing,
+    same_fs_no_replace_rename,
 };
 
 // Explicit resource policy for the short unmount helpers.

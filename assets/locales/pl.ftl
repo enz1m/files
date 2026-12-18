@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { "Działania w tle: " }{ $arg0 }
 files-background-bcff44e4 = { "Tło" }
 files-backup-aeadfce0 = { "Kopia zapasowa" }
 files-backup-started-you-can-keep-working-98a0298c = { "Rozpoczęto tworzenie kopii zapasowej. Możesz pracować dalej, gdy trwa." }
-files-backup-was-removed-but-the-removal-ff915778 = { "kopia zapasowa została usunięta, ale usunięcie nie jest jeszcze trwałe: " }{ $e }
 files-backups-3334fee2 = { "Kopie zapasowe" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Kopie zapasowe są zajęte. Spróbuj ponownie za chwilę." }
 files-bare-repository-a86ef95d = { "Repozytorium bez kopii roboczej" }
@@ -1091,6 +1090,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Przeniesiono do kosza: " }{ $n }{ ", niepowodzenia: " }{ $f }
 files-moved-name-to-trash-4d5d36b2 = { "Przeniesiono " }{ $name }{ " do kosza" }
+files-replace-name = { "Zastąp " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Przenoszenie { $count } elementu do kosza
     [few] Przenoszenie { $count } elementów do kosza
@@ -1166,10 +1166,7 @@ files-no-folder-is-being-shown-4601f19b = { "nie jest wyświetlany żaden folder
 files-no-free-output-name-a11a771f = { "brak wolnej nazwy pliku wynikowego" }
 files-no-installed-applications-advertise-support-for-8c46555f = { "Żadna z zainstalowanych aplikacji nie deklaruje obsługi " }{ $arg0 }{ "." }
 files-searching = { "Wyszukiwanie…" }
-files-only-this-folder-was-searched = { "Przeszukano tylko ten folder." }
 files-clear-filters = { "Wyczyść filtry" }
-files-no-matches-in-place = { "Brak wyników w folderze „" }{ $place }{ "”" }
-files-no-matches-in-place-or-subfolders = { "Brak wyników w folderze „" }{ $place }{ "” ani w jego podfolderach" }
 files-no-media-inserted-8e2444ac = { "Nie włożono nośnika" }
 files-no-media-is-inserted-in-this-07433c01 = { "Nie włożono nośnika do tego napędu" }
 files-no-mtp-device-bc9c7526 = { "brak urządzenia MTP" }
@@ -1760,7 +1757,6 @@ files-trashinfo-write-failed-e-d96f1203 = { "nie udało się zapisać metadanych
 files-trashing-name-did-not-settle-cleanly-700b340c = { "Nie udało się w pełni zakończyć przenoszenia " }{ $name }{ " do kosza. Zachowano metadane w celu odzyskania." }
 files-tresorit-drive-09c81521 = { "Dysk Tresorit" }
 files-trust-and-connect-767c7fb6 = { "Zaufaj i połącz" }
-files-try-a-different-search-456051c2 = { "Spróbuj wyszukać inaczej." }
 files-try-again-df0fe9e0 = { "Spróbuj ponownie" }
 files-twin-path-no-longer-denotes-a-46d63ad3 = { "ścieżka kopii nie wskazuje już zwykłego pliku" }
 files-twin-substitution-rollback-rename-returned-ok-86e98601 = { "cofanie podmiany kopii zwróciło Ok, ale wpisu nie ma w koszu" }
@@ -1913,3 +1909,11 @@ files-image-text-prompt = Nie udało się otworzyć monitu o uprawnienia dla AI
 files-image-text-failed = Nie udało się odczytać tekstu z obrazu
 
 files-not-enough-space = Brak wolnego miejsca w miejscu docelowym.
+files-no-results-for-query = { "Brak wyników dla „" }{ $query }{ "”" }
+files-searched-place-and-subfolders = { "Przeszukano folder „" }{ $place }{ "” i jego podfoldery." }
+files-searched-only-place = { "Przeszukano tylko folder „" }{ $place }{ "”." }
+files-no-items-match-the-filters = { "Żaden element nie pasuje do filtrów" }
+files-print-pdf = { "Drukuj…" }
+files-scan-document = { "Skanuj…" }
+files-empty-trash-automatically-faf20f89 = { "Automatycznie opróżniaj kosz" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Trwale usuwaj elementy, które są w koszu dłużej niż 30 dni." }

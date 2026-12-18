@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " háttérművelet" }
 files-background-bcff44e4 = { "Háttér" }
 files-backup-aeadfce0 = { "Biztonsági mentés" }
 files-backup-started-you-can-keep-working-98a0298c = { "A biztonsági mentés elindult. Futás közben folytathatja a munkát." }
-files-backup-was-removed-but-the-removal-ff915778 = { "a biztonsági mentés eltávolítva, de az eltávolítás még nem tartós: " }{ $e }
 files-backups-3334fee2 = { "Biztonsági mentések" }
 files-backups-are-busy-try-again-in-5415dcfa = { "A biztonsági mentések foglaltak. Próbálja újra egy pillanat múlva." }
 files-bare-repository-a86ef95d = { "Csupasz tároló" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " a Kukába helyezve, " }{ $f }{ " sikertelen" }
 files-moved-name-to-trash-4d5d36b2 = { "A(z) " }{ $name }{ " a Kukába helyezve" }
+files-replace-name = { "A(z) " }{ $name }{ " cseréje" }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] { $count } elem áthelyezése a Kukába
    *[other] { $count } elem áthelyezése a Kukába
@@ -1126,10 +1126,7 @@ files-no-folder-is-being-shown-4601f19b = { "nincs megjelenített mappa" }
 files-no-free-output-name-a11a771f = { "nincs szabad kimeneti név" }
 files-no-installed-applications-advertise-support-for-8c46555f = { "Egyetlen telepített alkalmazás sem hirdet támogatást ehhez: " }{ $arg0 }{ "." }
 files-searching = { "Keresés…" }
-files-only-this-folder-was-searched = { "Csak ebben a mappában történt keresés." }
 files-clear-filters = { "Szűrők törlése" }
-files-no-matches-in-place = { "Nincs találat ebben: „" }{ $place }{ "”" }
-files-no-matches-in-place-or-subfolders = { "Nincs találat ebben: „" }{ $place }{ "”, sem az almappáiban" }
 files-no-media-inserted-8e2444ac = { "Nincs behelyezett adathordozó" }
 files-no-media-is-inserted-in-this-07433c01 = { "Ebben a meghajtóban nincs adathordozó" }
 files-no-mtp-device-bc9c7526 = { "nincs MTP-eszköz" }
@@ -1704,7 +1701,6 @@ files-trashinfo-write-failed-e-d96f1203 = { "a trashinfo írása sikertelen: " }
 files-trashing-name-did-not-settle-cleanly-700b340c = { "A(z) " }{ $name }{ " Kukába helyezése nem zárult le tisztán; a metaadatok megmaradtak a helyreállításhoz" }
 files-tresorit-drive-09c81521 = { "Tresorit Drive" }
 files-trust-and-connect-767c7fb6 = { "Megbízhatónak jelölés és csatlakozás" }
-files-try-a-different-search-456051c2 = { "Próbáljon másik keresést." }
 files-try-again-df0fe9e0 = { "Újra" }
 files-twin-path-no-longer-denotes-a-46d63ad3 = { "az ikerútvonal már nem szokásos fájlt jelöl" }
 files-twin-substitution-rollback-rename-returned-ok-86e98601 = { "az ikercsere visszagörgető átnevezése Ok értéket adott, de a várt azonosító nincs a kukában" }
@@ -1855,3 +1851,11 @@ files-image-text-prompt = Nem sikerült megnyitni az MI engedélykérését
 files-image-text-failed = Nem sikerült beolvasni a kép szövegét
 
 files-not-enough-space = Nincs elég hely a célhelyen.
+files-no-results-for-query = { "Nincs találat erre: „" }{ $query }{ "”" }
+files-searched-place-and-subfolders = { "Keresés itt: „" }{ $place }{ "” és az almappái." }
+files-searched-only-place = { "Csak itt történt keresés: „" }{ $place }{ "”." }
+files-no-items-match-the-filters = { "Egy elem sem felel meg a szűrőknek" }
+files-print-pdf = { "Nyomtatás…" }
+files-scan-document = { "Szkennelés…" }
+files-empty-trash-automatically-faf20f89 = { "Kuka automatikus ürítése" }
+files-permanently-delete-items-that-have-been-abe371bc = { "A 30 napnál régebben a kukában lévő elemek végleges törlése." }

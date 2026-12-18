@@ -200,7 +200,8 @@ fn undo_toast_restores_only_its_own_trash_operation() {
     fs::rename(&source, &renamed).unwrap();
     let inode = journal::InodeIdent::of(&renamed).unwrap();
     app.model
-        .shared.journal
+        .shared
+        .journal
         .record(
             journal::OpRecord::Rename {
                 src: source.clone(),

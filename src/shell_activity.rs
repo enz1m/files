@@ -18,7 +18,7 @@ impl ShellActivity {
     #[cfg(not(test))]
     pub(crate) fn production() -> Self {
         Self {
-            publisher: Publisher::new("io.github.enzui.Files").ok(),
+            publisher: Publisher::new("dev.enzim.Files").ok(),
             pending_tag: enzui_activity::new_window_token().ok(),
             ..Self::default()
         }
@@ -89,7 +89,7 @@ impl ShellActivity {
                 total: total as u64,
                 unit: Unit::Items,
             }),
-            ..Status::running(glib::dgettext(Some("files-app"), label).to_string())
+            ..Status::running(glib::dgettext(Some("enzim-files"), label).to_string())
         };
         if let Ok(job) = publisher.start_after(
             status,
@@ -167,7 +167,9 @@ impl Transfer {
     }
 
     pub(crate) fn performed(&mut self, outcome: &conflict::ItemOutcome) {
-        if outcome.changed_destination() {
+        if outcome.changed_destination()
+            && !matches!(outcome, conflict::ItemOutcome::Cancelled { .. })
+        {
             self.done = self.done.saturating_add(1).min(self.total);
             let progress = (self.total > 0).then_some(Progress {
                 done: self.done,

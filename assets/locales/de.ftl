@@ -190,7 +190,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " Hintergrundaktionen" }
 files-background-bcff44e4 = { "Hintergrund" }
 files-backup-aeadfce0 = { "Sicherung" }
 files-backup-started-you-can-keep-working-98a0298c = { "Sicherung gestartet. Sie können währenddessen weiterarbeiten." }
-files-backup-was-removed-but-the-removal-ff915778 = { "Die Sicherung wurde entfernt, aber das Entfernen ist noch nicht dauerhaft: " }{ $e }
 files-backups-3334fee2 = { "Sicherungen" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Sicherungen sind beschäftigt. Versuchen Sie es gleich noch einmal." }
 files-bare-repository-a86ef95d = { "Bare-Repository" }
@@ -1058,6 +1057,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " in den Papierkorb verschoben, " }{ $f }{ " fehlgeschlagen" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " in den Papierkorb verschoben" }
+files-replace-name = { $name }{ " ersetzen" }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] { $count } Element wird in den Papierkorb verschoben
    *[other] { $count } Elemente werden in den Papierkorb verschoben
@@ -1129,10 +1129,7 @@ files-no-folder-is-being-shown-4601f19b = { "es wird kein Ordner angezeigt" }
 files-no-free-output-name-a11a771f = { "kein freier Ausgabename" }
 files-no-installed-applications-advertise-support-for-8c46555f = { "Keine installierte Anwendung gibt Unterstützung für " }{ $arg0 }{ " an." }
 files-searching = { "Suche läuft…" }
-files-only-this-folder-was-searched = { "Nur dieser Ordner wurde durchsucht." }
 files-clear-filters = { "Filter zurücksetzen" }
-files-no-matches-in-place = { "Keine Treffer in „" }{ $place }{ "“" }
-files-no-matches-in-place-or-subfolders = { "Keine Treffer in „" }{ $place }{ "“ oder seinen Unterordnern" }
 files-no-media-inserted-8e2444ac = { "Kein Medium eingelegt" }
 files-no-media-is-inserted-in-this-07433c01 = { "In diesem Laufwerk ist kein Medium eingelegt" }
 files-no-mtp-device-bc9c7526 = { "kein MTP-Gerät" }
@@ -1707,7 +1704,6 @@ files-trashinfo-write-failed-e-d96f1203 = { "Schreiben der Papierkorb-Metadatei 
 files-trashing-name-did-not-settle-cleanly-700b340c = { $name }{ " konnte nicht vollständig in den Papierkorb verschoben werden. Die Metadaten bleiben zur Wiederherstellung erhalten." }
 files-tresorit-drive-09c81521 = { "Tresorit Drive" }
 files-trust-and-connect-767c7fb6 = { "Vertrauen und verbinden" }
-files-try-a-different-search-456051c2 = { "Versuchen Sie es mit einem anderen Suchbegriff." }
 files-try-again-df0fe9e0 = { "Erneut versuchen" }
 files-twin-path-no-longer-denotes-a-46d63ad3 = { "Der Pfad des Gegenstücks verweist nicht mehr auf eine reguläre Datei" }
 files-twin-substitution-rollback-rename-returned-ok-86e98601 = { "Die Rückbenennung nach dem Austausch des Gegenstücks meldete Erfolg. Das erwartete Objekt fehlt jedoch im Papierkorb." }
@@ -1860,3 +1856,11 @@ files-image-text-prompt = Die KI-Berechtigungsabfrage konnte nicht geöffnet wer
 files-image-text-failed = Der Text im Bild konnte nicht gelesen werden
 
 files-not-enough-space = Am Ziel ist nicht genügend Speicherplatz verfügbar.
+files-no-results-for-query = { "Keine Ergebnisse für „" }{ $query }{ "“" }
+files-searched-place-and-subfolders = { "„" }{ $place }{ "“ und seine Unterordner wurden durchsucht." }
+files-searched-only-place = { "Nur „" }{ $place }{ "“ wurde durchsucht." }
+files-no-items-match-the-filters = { "Keine Objekte entsprechen den Filtern" }
+files-print-pdf = { "Drucken…" }
+files-scan-document = { "Scannen…" }
+files-empty-trash-automatically-faf20f89 = { "Papierkorb automatisch leeren" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Objekte, die seit mehr als 30 Tagen im Papierkorb liegen, endgültig löschen." }

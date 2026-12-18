@@ -3,6 +3,40 @@
 use super::*;
 
 impl App {
+    // One trailing timer for the entire gesture. Keep cached previews and
+    // retire offscreen work immediately, but do not feed codecs passing tiles.
+    pub(crate) fn settle_grid_scroll(&mut self) -> Task<Msg> {
+        const QUIET: std::time::Duration = std::time::Duration::from_millis(140);
+        let Some(last) = self.grid_scroll_at.clone() else {
+            return Task::none();
+        };
+        // Input can arrive between the timer firing and handling its reply.
+        if last
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .elapsed()
+            >= QUIET
+        {
+            self.grid_scroll_at = None;
+            return Task::none();
+        }
+        Task::perform(
+            async move {
+                loop {
+                    let elapsed = last
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .elapsed();
+                    if elapsed >= QUIET {
+                        return;
+                    }
+                    crate::shell_work::delay(QUIET - elapsed).await;
+                }
+            },
+            |()| Msg::GridScrollSettled,
+        )
+    }
+
     pub(crate) fn schedule_inspector(&mut self) -> Task<Msg> {
         if !self.model.details_open || self.model.selection.len() != 1 {
             return Task::none();
@@ -33,7 +67,12 @@ impl App {
 
     pub(crate) fn schedule_thumbnails(&mut self) -> Task<Msg> {
         use std::collections::{BTreeMap, BTreeSet};
-        if !self.model.shared.features.enabled(features::FeatureId::Thumbnails) {
+        if !self
+            .model
+            .shared
+            .features
+            .enabled(features::FeatureId::Thumbnails)
+        {
             for (_, handle) in self
                 .thumbnail_operations
                 .drain()
@@ -140,12 +179,12 @@ impl App {
                 .insert(path, thumbnail::Request { stamp, mime });
         }
 
+        if self.grid_scroll_at.is_some() && self.model.view_mode == model::ViewMode::Grid {
+            return Task::none();
+        }
         // Promotion is the only place a blocking worker is created, which caps
         // active GStreamer pipelines at three instead of one per tile.
-        let busy = self
-            .thumbnail_operations
-            .len()
-            .max(thumbnail::running_decodes());
+        let busy = self.thumbnail_operations.len();
         let available = thumbnail::MAX_CONCURRENT_DECODES.saturating_sub(busy);
         let promote: Vec<_> = self
             .thumbnail_queue
@@ -156,6 +195,9 @@ impl App {
         // `None` means the cache authority is unavailable: decode in memory with
         // no cache I/O. Revalidation failure here is permanent, so no later pass
         // reacquires by pathname.
+        if promote.is_empty() {
+            return Task::none();
+        }
         let cache_root_opt = self.durable_cache_root_for_dispatch();
         for path in promote {
             let Some(request) = self.thumbnail_queue.remove(&path) else {
@@ -163,10 +205,7 @@ impl App {
             };
             let cache = cache_root_opt.clone();
             let (task, handle) = Task::perform(
-                crate::shell_work::run_cancellable(
-                    crate::shell_work::Pool::Background,
-                    move |cancelled| thumbnail::load(request, cache, cancelled),
-                ),
+                thumbnail::decode_visible(request, cache),
                 Msg::ThumbnailLoaded,
             )
             .abortable();

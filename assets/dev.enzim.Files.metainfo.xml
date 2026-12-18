@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.enzui.Files</id>
+  <id>dev.enzim.Files</id>
   <name>Files</name>
   <summary>Browse files and manage downloads</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <developer id="io.github.enzui">
+  <developer id="dev.enzim">
     <name>enzUI contributors</name>
   </developer>
   <description>
     <p>Files browses local folders, network shares and devices, manages files, and downloads HTTP, HTTPS and torrent resources.</p>
   </description>
-  <launchable type="desktop-id">io.github.enzui.Files.desktop</launchable>
-  <icon type="stock">io.github.enzui.Files</icon>
+  <launchable type="desktop-id">dev.enzim.Files.desktop</launchable>
+  <icon type="stock">dev.enzim.Files</icon>
   <provides>
-    <binary>files-app</binary>
+    <binary>enzim-files</binary>
   </provides>
   <categories>
     <category>System</category>
@@ -23,6 +23,42 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.32" date="2026-12-16"><description><p>Screen readers can now see and read the app.</p></description></release>
+    <release version="0.1.31" date="2026-12-16"><description><p>The app command is now enzim-files, and integration with the desktop uses the dev.enzim service names.</p></description></release>
+    <release version="0.1.30" date="2026-12-15"><description><p>The app ID is now dev.enzim.Files.</p></description></release>
+    <release version="0.1.27" date="2026-12-12">
+      <description><p>Confirm drive identity before formatting and offer encrypted formatting.</p></description>
+    </release>
+    <release version="0.1.26" date="2026-12-12">
+      <description><p>Print sends a selected PDF to the print dialog, and Scan in the folder menu opens the desktop scan dialog. A file opened with an app that is already running brings that app to the front.</p></description>
+    </release>
+    <release version="0.1.25" date="2026-12-12">
+      <description><p>Large folders open and sort without blocking the window, copies finish sooner, and thumbnails wait until scrolling stops. Scrolling long lists reuses the rows already on screen, software rendering skips hidden work, and keyboard focus stays visible on selected rows and highlighted cards.</p></description>
+    </release>
+    <release version="0.1.24" date="2026-12-12">
+      <description><p>Opens faster and uses less memory.</p></description>
+    </release>
+    <release version="0.1.23" date="2026-12-10">
+      <description><p>Interface and accessibility improvements.</p></description>
+    </release>
+    <release version="0.1.22" date="2026-12-10">
+      <description><p>Fixes moving older deleted items into the Trash.</p></description>
+    </release>
+    <release version="0.1.21" date="2026-12-10">
+      <description><p>Deleted files now go to the same Trash as the rest of the desktop; items deleted with earlier versions are moved there.</p></description>
+    </release>
+    <release version="0.1.20" date="2026-12-09">
+      <description><p>Replacing a file or folder now moves the old one to the Trash instead of deleting it, and Undo brings it back.</p></description>
+    </release>
+    <release version="0.1.19" date="2026-12-09">
+      <description><p>Search keeps the folder visible until you type and names your query when nothing matches. Copying preserves hard links and sparse files, bulk rename reports names it skipped, and the history controls keep keyboard focus.</p></description>
+    </release>
+    <release version="0.1.18" date="2026-12-06">
+      <description><p>Files with very long names can be copied, moved and trashed, and cancelling a copy stops it and shows the outcome in the activity list.</p></description>
+    </release>
+    <release version="0.1.17" date="2026-12-06">
+      <description><p>Files deleted on other drives go to that drive's Trash and can be restored or undone, including folders.</p></description>
+    </release>
     <release version="0.1.16" date="2026-12-03">
       <description><p>New Files windows keep the Locations section in the sidebar.</p></description>
     </release>

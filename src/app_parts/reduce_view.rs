@@ -17,6 +17,63 @@ impl ZoomGeometry {
 }
 
 impl App {
+    pub(crate) fn project_listing(&mut self, previous: Option<&str>) -> Task<Msg> {
+        if let Some(work) = self.projection_work.take() {
+            work.abort();
+        }
+        let policy = model::ProjectionPolicy::from_model(&self.model);
+        let (source, kind) = if policy.recursive() {
+            (&self.model.search_results, model::EntrySource::Search)
+        } else {
+            (&self.model.entries, model::EntrySource::Directory)
+        };
+        if kind == model::EntrySource::Directory
+            && self
+                .model
+                .visible_provider
+                .reuse_unfiltered(&policy, source.len())
+        {
+            return Task::none();
+        }
+        let retire = if self
+            .model
+            .visible_provider
+            .rows
+            .first()
+            .is_some_and(|row| row.source != kind)
+        {
+            let old = std::mem::take(&mut self.model.visible_provider);
+            Task::perform(crate::shell_work::run(move || drop(old)), |()| Msg::Noop)
+        } else {
+            Task::none()
+        };
+        if source.len() < 512 {
+            if !previous.is_some_and(|query| self.model.refine_folder_query(query)) {
+                self.model.refresh_visible_provider();
+            }
+            return retire;
+        }
+        let source = std::sync::Arc::clone(source);
+        let cached = self.model.visible_provider.widths_only();
+        let prefix = self.model.visible_provider.search_prefix(&policy);
+        let (task, handle) = Task::perform(
+            crate::shell_work::run_cancellable(crate::shell_work::Pool::Listing, move |_| {
+                let provider = model::FileEntryProvider::build_with_prefix(
+                    &source, kind, &policy, &cached, prefix,
+                );
+                Msg::ProjectionReady {
+                    source,
+                    policy,
+                    provider: Box::new(provider),
+                }
+            }),
+            |message| message,
+        )
+        .abortable();
+        self.projection_work = Some(handle);
+        Task::batch([task, retire])
+    }
+
     // Steps the current view's zoom level, persists it, and keeps the anchor row
     // (the active row when visible, else the top row) at the same viewport height.
     pub(crate) fn view_zoom(&mut self, message: Msg) -> Task<Msg> {
@@ -70,7 +127,8 @@ impl App {
     fn zoom_geometry(&self) -> ZoomGeometry {
         let theme = self.shared.themes.theme();
         let shell_width =
-            view::shell_geometry(&self.model, self.shared.themes.theme(), self.window_width).content_width;
+            view::shell_geometry(&self.model, self.shared.themes.theme(), self.window_width)
+                .content_width;
         let content_width = view::shell::directory_view_width(&self.model, shell_width);
         match self.model.view_mode {
             model::ViewMode::List => ZoomGeometry {
@@ -237,6 +295,29 @@ impl App {
         self.persist_view_settings()
     }
 
+    pub(crate) fn view_toggle_auto_empty_trash(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::ToggleAutoEmptyTrash = message else {
+            unreachable!("misrouted message in view_toggle_auto_empty_trash");
+        };
+        if let Some(task) = self.guard_view_settings_mutation() {
+            return task;
+        }
+        self.model.shared.auto_empty_trash = !self.model.shared.auto_empty_trash;
+        self.empty_expired_trash();
+        self.persist_view_settings()
+    }
+
+    // Runs once the saved settings are known and whenever the setting turns on.
+    pub(crate) fn empty_expired_trash(&self) {
+        if !self.model.shared.auto_empty_trash || self.shared.home_data_dir.as_os_str().is_empty() {
+            return;
+        }
+        let home = self.shared.home_data_dir.clone();
+        let _ = std::thread::Builder::new()
+            .name("files-trash-expiry".into())
+            .spawn(move || crate::trash::empty_expired(&home));
+    }
+
     pub(crate) fn view_toggle_colored_file_icons(&mut self, message: Msg) -> Task<Msg> {
         let Msg::ToggleColoredFileIcons = message else {
             unreachable!("misrouted message in view_toggle_colored_file_icons");
@@ -336,6 +417,7 @@ impl App {
                         false
                     }
                 };
+                self.empty_expired_trash();
                 // Rebaseline against whichever state now holds.
                 let new_token = view_settings_store::ViewSettings::token(&self.model);
                 self.shared.view_settings_gate.rebaseline(new_token);

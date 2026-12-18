@@ -18,7 +18,12 @@ impl App {
     }
 
     pub(crate) fn add_download_submitting(&self) -> Option<enzui_core::download::DownloadId> {
-        self.model.shared.downloads.add.as_ref().and_then(|a| a.submitting)
+        self.model
+            .shared
+            .downloads
+            .add
+            .as_ref()
+            .and_then(|a| a.submitting)
     }
 
     // Admits and starts downloads whose Save dialogs granted a destination.
@@ -49,7 +54,8 @@ impl App {
                     }
                     match self
                         .model
-                        .shared.downloads
+                        .shared
+                        .downloads
                         .try_publish(&mut self.shared.downloads_settings)
                     {
                         Ok(()) => {}
@@ -261,7 +267,12 @@ impl App {
             Screen::Computer => Task::perform(load_drives(), Msg::DrivesLoaded),
             // Re-probed on every visit, so installing aria2 needs no restart.
             Screen::Downloads => {
-                if !self.model.shared.features.enabled(features::FeatureId::Downloads) {
+                if !self
+                    .model
+                    .shared
+                    .features
+                    .enabled(features::FeatureId::Downloads)
+                {
                     Task::none()
                 } else {
                     self.model.shared.downloads.backend = downloads::Aria2Status::Probing;
@@ -270,7 +281,11 @@ impl App {
             }
             Screen::Network => {
                 if network::is_server_path(&self.model.cwd)
-                    || !self.model.shared.features.enabled(features::FeatureId::Network)
+                    || !self
+                        .model
+                        .shared
+                        .features
+                        .enabled(features::FeatureId::Network)
                 {
                     Task::none()
                 } else if matches!(self.model.network.discovery, network::DiscoveryState::Idle) {
@@ -287,11 +302,21 @@ impl App {
     }
 
     pub(crate) fn open_with_default_handler(&mut self, path: PathBuf) -> Task<Msg> {
+        self.launch_activated(path, launch::LaunchSpec::default_handler(), None)
+    }
+
+    pub(crate) fn launch_activated(
+        &mut self,
+        path: PathBuf,
+        spec: launch::LaunchSpec,
+        token: Option<iced::window::ActivationToken>,
+    ) -> Task<Msg> {
         let launcher = std::sync::Arc::clone(&self.launcher);
-        let spec = launch::LaunchSpec::default_handler();
         let (generation, cancel) = self.begin_launch();
         let task = Task::perform(
-            crate::shell_work::run(move || launcher.run_command_cancellable(&spec, &path, &cancel)),
+            crate::shell_work::run(move || {
+                launcher.run_activated(&spec, &path, &cancel, token.as_ref())
+            }),
             move |result| Msg::OpenLaunched { generation, result },
         );
         self.own_launch(generation, task)

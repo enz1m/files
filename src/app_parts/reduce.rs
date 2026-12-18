@@ -38,20 +38,23 @@ impl App {
             matches!(&message, Msg::SearchChanged(_)).then(|| self.model.search_query.clone());
         let refresh_projection = matches!(
             &message,
-            Msg::ToggleHidden
+            Msg::SortBy(_)
+                | Msg::SetSortKey(_)
+                | Msg::SetSortAscending(_)
+                | Msg::ToggleHidden
                 | Msg::ToggleFoldersFirst
                 | Msg::ToggleSearch
                 | Msg::BeginPathEdit
                 | Msg::SearchChanged(_)
                 | Msg::SetSearchScope(_)
                 | Msg::ClearSearchFilters
-                | Msg::SearchResultsReady { .. }
                 | Msg::SetFilterType(_)
                 | Msg::SetFilterDate(_)
                 | Msg::NavigateTo(_)
                 | Msg::NavigateScreen(_, _)
                 | Msg::GoBack
                 | Msg::GoForward
+                | Msg::HistoryButton { .. }
                 | Msg::GoUp
         );
         // Scroll offsets are app state: re-parenting by a modal or sidebar toggle
@@ -183,20 +186,23 @@ impl App {
             stack_focus
         };
         let focus_task = Task::batch([stack_focus, settings_focus]);
-        if refresh_projection
-            && !previous_query.is_some_and(|query| self.model.refine_folder_query(&query))
-        {
-            self.model.refresh_visible_provider();
-        }
+        let projection = if refresh_projection {
+            self.project_listing(previous_query.as_deref())
+        } else {
+            Task::none()
+        };
         self.reconcile_open_context_menu();
         self.reconcile_folder_sizes();
         let shared = &mut *self.shared;
-        shared.shell_activity.sync_downloads(&shared.activity_center);
+        shared
+            .shell_activity
+            .sync_downloads(&shared.activity_center);
         self.reconcile_transfer_failure_toast();
         if let Some((id, entry)) = self.trash_undo_toast
             && self
                 .model
-                .shared.journal
+                .shared
+                .journal
                 .peek_undo()
                 .is_none_or(|top| top.id != entry)
         {
@@ -226,6 +232,7 @@ impl App {
             a11y_pending,
             task,
             focus_task,
+            projection,
             self.schedule_thumbnails(),
             self.schedule_inspector(),
             waiting_calls,
@@ -239,6 +246,54 @@ impl App {
             Msg::Theme(..) => self.nav_theme(message),
             Msg::A11yWake(..) => self.nav_a11y_wake(message),
             Msg::DirLoaded { .. } => self.nav_dir_loaded(message),
+            Msg::ProjectionReady {
+                source,
+                policy,
+                provider,
+            } => {
+                let current = if policy.recursive() {
+                    &self.model.search_results
+                } else {
+                    &self.model.entries
+                };
+                let old = if std::sync::Arc::ptr_eq(&source, current)
+                    && policy == model::ProjectionPolicy::from_model(&self.model)
+                {
+                    std::mem::replace(&mut self.model.visible_provider, *provider)
+                } else {
+                    *provider
+                };
+                Task::perform(crate::shell_work::run(move || drop((source, old))), |()| {
+                    Msg::Noop
+                })
+            }
+            Msg::SelectionReady {
+                revision,
+                rows,
+                selection,
+            } => {
+                if self.model.selection.revision == revision
+                    && self.model.visible_provider.revision == rows
+                {
+                    self.model.selection = selection;
+                }
+                Task::none()
+            }
+            Msg::DirPreview {
+                generation,
+                entries,
+            } => {
+                if self.model.screen == Screen::Directory
+                    && self.model.listing_pending
+                    && self.model.load_generation == generation
+                    && self.model.entries.is_empty()
+                    && !self.dir_watch_pending_rescan
+                    && !self.model.search_active
+                {
+                    self.model.set_entries(entries);
+                }
+                Task::none()
+            }
             Msg::DirPrepared { .. } => self.nav_dir_prepared(message),
             Msg::TypedPathChecked { .. } => self.reduce_typed_path_checked(message),
             Msg::WatchRescanDue { generation } => self.consume_watch_rescan_due(generation),
@@ -260,6 +315,7 @@ impl App {
             }
             Msg::DrivesLoaded(..) => self.nav_drives_loaded(message),
             Msg::ListScrolled(..) => self.nav_list_scrolled(message),
+            Msg::GridScrollSettled => self.settle_grid_scroll(),
             Msg::GridScrolled(..) => self.nav_grid_scrolled(message),
             Msg::DownloadsScrolled(..) => self.nav_downloads_scrolled(message),
             Msg::ThumbnailLoaded(..) => self.nav_thumbnail_loaded(message),
@@ -271,12 +327,14 @@ impl App {
             Msg::ApplicationWake => self.application_wake(),
             #[cfg(feature = "center")]
             Msg::BackgroundTaskRefused(error) => {
-                eprintln!("files-app: background task refused: {error}");
+                eprintln!("enzim-files: background task refused: {error}");
                 Task::none()
             }
 
             Msg::NavigateScreen(..) => self.nav_navigate_screen(message),
-            Msg::GoBack => self.nav_go_back(message),
+            Msg::GoBack => self.nav_history(false, false),
+            Msg::GoForward => self.nav_history(true, false),
+            Msg::HistoryButton { forward } => self.nav_history(forward, true),
             Msg::PhoneSection(path) => {
                 let task = self.update(Msg::NavigateTo(path));
                 self.model.back.clear();
@@ -288,12 +346,18 @@ impl App {
                 Task::none()
             }
             Msg::PhoneBack => self.phone_back(),
-            Msg::GoForward => self.nav_go_forward(message),
             Msg::GoUp => self.nav_go_up(message),
             Msg::OpenEntry(..) => self.nav_open_entry(message),
             Msg::TrashSelection => self.reduce_trash_selection(message),
             Msg::TrashFinished { .. } => self.reduce_trash_finished(message),
             Msg::TrashLoaded { .. } => self.reduce_trash_loaded(message),
+            Msg::PrivateTrashMigrated { moved } => {
+                if moved > 0 && self.model.screen == Screen::Trash {
+                    self.dispatch_trash_load()
+                } else {
+                    Task::none()
+                }
+            }
             Msg::SelectTrashEntry { .. } => self.reduce_select_trash_entry(message),
             Msg::RestoreFromTrash(..) => self.reduce_restore_from_trash(message),
             Msg::TrashRestorePlanned { .. } => self.reduce_trash_restore_planned(message),
@@ -310,6 +374,9 @@ impl App {
             Msg::NewFolder => self.reduce_new_folder(message),
             Msg::NewFile => self.reduce_new_file(message),
             Msg::CreationFinished(..) => self.reduce_creation_finished(message),
+            Msg::OpenActivated(path, chosen, token) => {
+                self.open_activated(path, chosen, token.and_then(std::sync::Arc::into_inner))
+            }
             Msg::OpenLaunched { .. } => self.reduce_open_launched(message),
             Msg::SetViewMode(..) => {
                 self.model.settings_menu = None;
@@ -335,6 +402,7 @@ impl App {
             Msg::ToggleHidden => self.view_toggle_hidden(message),
             Msg::ToggleFoldersFirst => self.view_toggle_folders_first(message),
             Msg::ToggleSingleClick => self.view_toggle_single_click(message),
+            Msg::ToggleAutoEmptyTrash => self.view_toggle_auto_empty_trash(message),
             Msg::ToggleColoredFileIcons => self.view_toggle_colored_file_icons(message),
             Msg::ToggleColumn(..) => self.view_toggle_column(message),
             Msg::ToggleGridInfo(..) => self.view_toggle_grid_info(message),
@@ -394,11 +462,17 @@ impl App {
             | Msg::CloseLocationDialog => self.reduce_location(message),
             Msg::UnlockPassphraseChanged(..)
             | Msg::ToggleUnlockRevealed
+            | Msg::RememberUnlock(..)
+            | Msg::UseSavedUnlock
             | Msg::ConfirmUnlock
             | Msg::CloseUnlock => self.reduce_unlock(message),
             Msg::FormatLabelChanged(..)
             | Msg::FormatFileSystemChosen(..)
             | Msg::SetFormatWholeDrive(..)
+            | Msg::FormatEncryption(..)
+            | Msg::FormatSecret(..)
+            | Msg::RevealFormatSecret(..)
+            | Msg::ReviewFormat
             | Msg::ConfirmFormat
             | Msg::CloseFormat
             | Msg::FormatFinished { .. }
@@ -663,7 +737,11 @@ impl App {
             }
             Msg::PickerFallback(event) => self.picker.handle(event),
             Msg::DownloadDestinationFallback(event) => {
-                let (answered, focus) = self.model.shared.downloads.handle_destination_fallback(event);
+                let (answered, focus) = self
+                    .model
+                    .shared
+                    .downloads
+                    .handle_destination_fallback(event);
                 if answered {
                     Task::batch([focus, self.finish_download_destinations()])
                 } else {
@@ -681,6 +759,50 @@ impl App {
             Msg::DownloadPortalTick => self.finish_download_destinations(),
             Msg::PortalOutcome(..) => self.aux_portal_outcome(message),
 
+            Msg::ScanDocument => Task::perform(
+                async {
+                    let bus = zbus::Connection::session().await?;
+                    bus.call_method(
+                        Some("dev.enzim.Scanner1"),
+                        "/dev/enzim/Scanner1",
+                        Some("dev.enzim.Scanner1"),
+                        "Open",
+                        &("",),
+                    )
+                    .await
+                },
+                |result| match result {
+                    Ok(_) => Msg::Noop,
+                    Err(_) => Msg::ScanUnavailable,
+                },
+            ),
+            Msg::ScanUnavailable => {
+                self.note_status("Could not open the scan dialog");
+                Task::none()
+            }
+            Msg::PrintPdf(path) => Task::perform(
+                async move {
+                    use enzui_core::portal::PortalOutcome;
+                    let Ok(request) = crate::shell_work::run(move || pdf_request(&path)).await
+                    else {
+                        return Msg::PrintFinished(false);
+                    };
+                    match request.send().await {
+                        PortalOutcome::Completed(_) => Msg::PrintFinished(true),
+                        PortalOutcome::Cancelled(_) => Msg::Noop,
+                        _ => Msg::PrintFinished(false),
+                    }
+                },
+                std::convert::identity,
+            ),
+            Msg::PrintFinished(success) => {
+                self.note_status(if success {
+                    "Sent to the printer"
+                } else {
+                    "Could not print the PDF"
+                });
+                Task::none()
+            }
             Msg::ShowOpenWith(..) => self.remote_show_open_with(message),
             Msg::ShareFiles(path) => {
                 // the selection when the row is part of it, else the row alone
@@ -772,4 +894,38 @@ impl App {
             None => self.view(),
         }
     }
+}
+
+fn pdf_request(path: &std::path::Path) -> std::io::Result<enzui_core::portal::print::PrintRequest> {
+    use enzui_core::portal::print::{PrintFormat, PrintRequest};
+    use std::os::unix::fs::{FileExt, OpenOptionsExt};
+    let file = std::fs::File::options()
+        .read(true)
+        .custom_flags(
+            rustix::fs::OFlags::NONBLOCK.bits() as i32 | rustix::fs::OFlags::NOFOLLOW.bits() as i32,
+        )
+        .open(path)?;
+    let mut magic = [0; 5];
+    if !file.metadata()?.is_file()
+        || file.read_exact_at(&mut magic, 0).is_err()
+        || &magic != b"%PDF-"
+    {
+        return Err(std::io::ErrorKind::InvalidData.into());
+    }
+    Ok(PrintRequest::with_dialog(file.into(), PrintFormat::Pdf)
+        .title(path.file_name().unwrap_or_default().to_string_lossy()))
+}
+
+#[test]
+fn print_accepts_only_regular_pdfs_and_preserves_the_read_position() {
+    use std::io::{Seek, Write};
+    let mut file = tempfile::NamedTempFile::new().unwrap();
+    file.write_all(b"other").unwrap();
+    assert!(pdf_request(file.path()).is_err());
+    file.rewind().unwrap();
+    file.write_all(b"%PDF-1.7").unwrap();
+    let request = pdf_request(file.path()).unwrap();
+    let mut reader = std::fs::File::from(request.document().try_clone().unwrap());
+    assert_eq!(reader.stream_position().unwrap(), 0);
+    assert!(request.token().is_none());
 }

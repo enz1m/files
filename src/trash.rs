@@ -136,16 +136,99 @@ impl TrashOutcome {
     }
 }
 
+#[allow(unsafe_code, reason = "libc getuid FFI")]
+pub(super) fn current_uid() -> u32 {
+    // SAFETY: getuid takes no pointers and has no memory preconditions.
+    unsafe { libc::getuid() }
+}
+
+// Freedesktop Trash spec §5: `$topdir/.Trash` is usable only when it is a
+// real directory (not a symlink) with the sticky bit set.
+pub(super) fn shared_trash_dir_is_valid(topdir: &Path, expected_dev: Option<u64>) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let shared = topdir.join(".Trash");
+    let Ok(meta) = fs::symlink_metadata(&shared) else {
+        return false;
+    };
+    if !meta.file_type().is_dir() || (meta.mode() & 0o1000) == 0 {
+        return false;
+    }
+    expected_dev.is_none_or(|dev| meta.dev() == dev)
+}
+
+// Admits `$topdir/.Trash/$uid` anchored to retained `$topdir` and `.Trash`
+// descriptors so a replaced `.Trash` ancestor cannot redirect creation or reads.
+pub(super) fn admit_shared_trash_uid(
+    topdir: &Path,
+    uid: u32,
+    expected_dev: Option<u64>,
+    create: bool,
+) -> Option<(PathBuf, crate::private_data::TrashRootAuthority)> {
+    use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, fstat, mkdirat, openat, statat};
+    use rustix::io::Errno;
+
+    let topdir_fd = openat(
+        CWD,
+        topdir,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .ok()?;
+    let shared_fd = openat(
+        &topdir_fd,
+        ".Trash",
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .ok()?;
+    let shared_st = fstat(&shared_fd).ok()?;
+    if FileType::from_raw_mode(shared_st.st_mode) != FileType::Directory
+        || (shared_st.st_mode & 0o1000) == 0
+        || expected_dev.is_some_and(|dev| shared_st.st_dev != dev)
+    {
+        return None;
+    }
+
+    let uid_str = uid.to_string();
+    if create {
+        match mkdirat(&shared_fd, &uid_str, Mode::RUSR | Mode::WUSR | Mode::XUSR) {
+            Ok(()) | Err(Errno::EXIST) => {}
+            Err(_) => return None,
+        }
+    }
+    let uid_st = statat(&shared_fd, &uid_str, AtFlags::SYMLINK_NOFOLLOW).ok()?;
+    if FileType::from_raw_mode(uid_st.st_mode) != FileType::Directory || uid_st.st_uid != uid {
+        return None;
+    }
+    let expected_uid_id = (uid_st.st_dev, uid_st.st_ino);
+
+    let shared_uid = topdir.join(".Trash").join(&uid_str);
+    let authority = if create {
+        try_admit_trash_root(&shared_uid, false).ok()?
+    } else {
+        try_admit_existing_trash_root(&shared_uid, false)?
+    };
+
+    let admitted_ord = authority.handles().trash.ordinary_directory().ok()?;
+    if admitted_ord.identity() != expected_uid_id {
+        return None;
+    }
+    let post_shared = statat(&topdir_fd, ".Trash", AtFlags::SYMLINK_NOFOLLOW).ok()?;
+    if (post_shared.st_dev, post_shared.st_ino) != (shared_st.st_dev, shared_st.st_ino) {
+        return None;
+    }
+    Some((shared_uid, authority))
+}
+
 // The trash directory that should hold `source`, per the spec.
 //
 // Returns `$XDG_DATA_HOME/Trash` when `source` shares `home_data_dir`'s
-// `st_dev`, otherwise `<mount>/.Trash-<uid>` on the source's mount.
-#[allow(unsafe_code, reason = "libc getuid FFI")]
+// `st_dev`, otherwise `<mount>/.Trash/<uid>` (if `<mount>/.Trash` is a sticky
+// non-symlink directory) or `<mount>/.Trash-<uid>` on the source's mount.
+#[cfg(test)]
 pub(crate) fn pick_trash_root(source: &Path, home_data_dir: &Path) -> io::Result<PathBuf> {
     use std::os::unix::fs::MetadataExt;
     let src_meta = fs::symlink_metadata(source)?;
-    // An unavailable home trash must not block a mount-local trash for a
-    // source on another device.
     let home_dev = existing_ancestor(home_data_dir)
         .and_then(|home_ref| fs::metadata(&home_ref).ok())
         .map(|home_meta| home_meta.dev());
@@ -158,13 +241,15 @@ pub(crate) fn pick_trash_root(source: &Path, home_data_dir: &Path) -> io::Result
         return Ok(home_data_dir.join("Trash"));
     }
     let mount = mount_root_of(source, src_meta.dev())?;
-    // SAFETY: getuid takes no pointers and has no memory preconditions.
-    let uid = unsafe { libc::getuid() };
+    let uid = current_uid();
+    if shared_trash_dir_is_valid(&mount, Some(src_meta.dev())) {
+        return Ok(mount.join(".Trash").join(uid.to_string()));
+    }
     Ok(mount.join(format!(".Trash-{uid}")))
 }
 
 // The nearest existing ancestor of `p`.
-fn existing_ancestor(p: &Path) -> Option<PathBuf> {
+pub(super) fn existing_ancestor(p: &Path) -> Option<PathBuf> {
     let mut cur = p;
     loop {
         if cur.exists() {
@@ -227,32 +312,6 @@ fn unescape_mount_field(field: &str) -> PathBuf {
     PathBuf::from(std::ffi::OsString::from_vec(out))
 }
 
-// The other mounts' own trashes (`<mount>/.Trash-$uid`, where items trashed on
-// them go), for the Trash page: a phone's shared folders are bind mounts in the
-// home, each with its trash. Bounded; the home's own mount is left out.
-#[allow(unsafe_code, reason = "libc getuid FFI")]
-pub(crate) fn mount_trash_dirs(home_data_dir: &Path) -> Vec<PathBuf> {
-    const MAX_MOUNT_TRASHES: usize = 32;
-    let Ok(table) = fs::read_to_string("/proc/self/mountinfo") else {
-        return Vec::new();
-    };
-    // SAFETY: getuid takes no pointers and has no memory preconditions.
-    let uid = unsafe { libc::getuid() };
-    let name = format!(".Trash-{uid}");
-    let mut out: Vec<PathBuf> = Vec::new();
-    for mount in table.lines().filter_map(|line| line.split(' ').nth(4)).map(unescape_mount_field) {
-        if out.len() >= MAX_MOUNT_TRASHES {
-            break;
-        }
-        let trash = mount.join(&name);
-        let is_dir = fs::symlink_metadata(&trash).is_ok_and(|m| m.is_dir());
-        if is_dir && !out.contains(&trash) && !same_mount(&mount, home_data_dir) {
-            out.push(trash);
-        }
-    }
-    out
-}
-
 // `a` and `b` are on the same mount (assumed so when the table can't tell)
 fn same_mount(a: &Path, b: &Path) -> bool {
     let b = existing_ancestor(b).unwrap_or_else(|| b.to_path_buf());
@@ -296,28 +355,31 @@ fn mount_root_by_device(source: &Path, source_dev: u64) -> io::Result<PathBuf> {
     }
 }
 
-// Creates `<trash>/files` and `<trash>/info` with mode `0o700`.
+// Creates `<trash>`, `<trash>/files` and `<trash>/info` with mode `0o700`.
 //
 // Returns `TrashError::ReadOnlyMount` on `EROFS`.
 fn ensure_trash_layout(trash: &Path, source_mount: &Path) -> Result<(), TrashError> {
-    use std::os::unix::fs::PermissionsExt;
-    for sub in ["files", "info"] {
-        let p = trash.join(sub);
-        if p.is_dir() {
-            continue;
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    let mut builder = fs::DirBuilder::new();
+    builder.mode(0o700);
+    for dir in [trash.to_path_buf(), trash.join("files"), trash.join("info")] {
+        match fs::symlink_metadata(&dir) {
+            Ok(md) if md.file_type().is_dir() => continue,
+            Ok(_) => {
+                return Err(TrashError::Io(
+                    "the trash path is not a directory".to_owned(),
+                ));
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(TrashError::Io(e.to_string())),
         }
-        if let Err(e) = fs::create_dir_all(&p) {
+        if let Err(e) = builder.recursive(true).create(&dir) {
             return Err(match e.raw_os_error() {
                 Some(libc::EROFS) => TrashError::ReadOnlyMount(source_mount.to_path_buf()),
                 _ => TrashError::Io(e.to_string()),
             });
         }
-    }
-    // Spec: the `.Trash-$uid` should be private.
-    if let Ok(md) = fs::metadata(trash) {
-        let mut perms = md.permissions();
-        perms.set_mode(0o700);
-        let _ = fs::set_permissions(trash, perms);
+        let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(0o700));
     }
     Ok(())
 }
@@ -362,6 +424,57 @@ pub(crate) fn move_to_trash_with(
     source: &Path,
     home_data_dir: &Path,
 ) -> Result<PathBuf, TrashError> {
+    move_to_trash_as(source, source, home_data_dir)
+}
+
+// The home data directory used for items displaced by Replace, set once at
+// startup. Without it a displaced item stays beside its destination.
+static REPLACEMENT_HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+pub(crate) fn set_replacement_home(home_data_dir: PathBuf) {
+    let _ = REPLACEMENT_HOME.set(home_data_dir);
+}
+
+// Tests default to a per-process data directory under the temporary
+// directory; a test can pick its own (`Some`) or have no Trash (`None`).
+#[cfg(test)]
+thread_local! {
+    static TEST_REPLACEMENT_HOME: std::cell::RefCell<Option<Option<PathBuf>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub(crate) fn set_test_replacement_home(home_data_dir: Option<Option<PathBuf>>) {
+    TEST_REPLACEMENT_HOME.with(|home| *home.borrow_mut() = home_data_dir);
+}
+
+pub(crate) fn replacement_home() -> Option<PathBuf> {
+    #[cfg(test)]
+    {
+        TEST_REPLACEMENT_HOME.with(|home| {
+            home.borrow().clone().unwrap_or_else(|| {
+                Some(
+                    std::env::temp_dir()
+                        .join(format!("files-app-test-data-{}", std::process::id())),
+                )
+            })
+        })
+    }
+    #[cfg(not(test))]
+    {
+        REPLACEMENT_HOME.get().cloned()
+    }
+}
+
+// Trashes `source` as if it were `recorded`: the `.trashinfo` names
+// `recorded` as the original location and the Trash entry takes its name.
+// Both must share a parent, so the Trash chosen for `source` is also the one
+// for `recorded`.
+pub(crate) fn move_to_trash_as(
+    source: &Path,
+    recorded: &Path,
+    home_data_dir: &Path,
+) -> Result<PathBuf, TrashError> {
     use std::os::unix::fs::MetadataExt;
 
     let src_meta = fs::symlink_metadata(source).map_err(|e| match e.kind() {
@@ -369,36 +482,91 @@ pub(crate) fn move_to_trash_with(
         _ => TrashError::Io(e.to_string()),
     })?;
 
-    let trash =
-        pick_trash_root(source, home_data_dir).map_err(|e| TrashError::Io(e.to_string()))?;
+    let home_dev = existing_ancestor(home_data_dir)
+        .and_then(|home_ref| fs::metadata(&home_ref).ok())
+        .map(|home_meta| home_meta.dev());
+    // (and the same mount: bind mounts of one filesystem share a device, but a rename between them
+    // fails with EXDEV)
+    let is_home = home_dev.is_some_and(|dev| src_meta.dev() == dev) && same_mount(source, home_data_dir);
     let source_mount = mount_root_of(source, src_meta.dev()).unwrap_or_else(|_| PathBuf::from("/"));
 
-    ensure_trash_layout(&trash, &source_mount)?;
-
-    let base_name = source.file_name().map_or_else(
+    let base_name = recorded.file_name().map_or_else(
         || "trashed".to_owned(),
         |s| s.to_string_lossy().into_owned(),
     );
     // Only the parent is resolved: canonicalizing the entry itself would
     // follow a trashed symlink and record its target as where it came from.
-    let orig_abs = match (source.parent(), source.file_name()) {
+    let orig_abs = match (recorded.parent(), recorded.file_name()) {
         (Some(parent), Some(name)) => fs::canonicalize(parent)
-            .map_or_else(|_| source.to_path_buf(), |parent| parent.join(name)),
-        _ => source.to_path_buf(),
+            .map_or_else(|_| recorded.to_path_buf(), |parent| parent.join(name)),
+        _ => recorded.to_path_buf(),
+    };
+    let encoded_path = if is_home {
+        percent_encode_path(&orig_abs)
+    } else {
+        // Freedesktop Trash spec §5: mount-local `.trashinfo` paths are
+        // relative to `$topdir` without a leading slash.
+        let topdir = fs::canonicalize(&source_mount).unwrap_or_else(|_| source_mount.clone());
+        match orig_abs.strip_prefix(&topdir) {
+            Ok(rel) if !rel.as_os_str().is_empty() => percent_encode_path(rel),
+            _ => percent_encode_path(&orig_abs),
+        }
     };
     let info_body = format!(
-        "[Trash Info]\nPath={}\nDeletionDate={}\n",
-        percent_encode_path(&orig_abs),
+        "[Trash Info]\nPath={encoded_path}\nDeletionDate={}\n",
         format_deletion_date().map_err(|error| TrashError::Io(error.to_string()))?
     );
 
-    // Descriptor-bound admission reserves the info name with `O_EXCL` and
-    // checks the payload through retained fds, so nothing re-resolves a path
-    // between checks. Admission failure (hostile mode, symlink, non-directory)
-    // falls through to pathname publication.
-    // (the trash `pick_trash_root` chose itself: a mount's `.Trash-$uid`, not a `Trash`
-    // folder beside it)
-    if let Some(authority) = admit_trash_dir(&trash) {
+    let uid = current_uid();
+    let trash = if is_home {
+        home_data_dir.join("Trash")
+    } else {
+        // Per Freedesktop Trash spec §5, try `$topdir/.Trash/$uid` first when
+        // `$topdir/.Trash` is a valid sticky non-symlink directory, falling
+        // back to `$topdir/.Trash-$uid` if that cannot be admitted.
+        if let Some((shared_uid, authority)) =
+            admit_shared_trash_uid(&source_mount, uid, Some(src_meta.dev()), true)
+        {
+            return publish_trash_move_descriptor_bound(
+                &authority,
+                &shared_uid,
+                source,
+                &source_mount,
+                &base_name,
+                &info_body,
+            );
+        }
+        source_mount.join(format!(".Trash-{uid}"))
+    };
+
+    // Descriptor-bound admission opens the exact chosen trash directory,
+    // reserves the info name with `O_EXCL`, and checks the payload through
+    // retained fds.
+    match try_admit_trash_root(&trash, is_home) {
+        Ok(authority) => {
+            return publish_trash_move_descriptor_bound(
+                &authority,
+                &trash,
+                source,
+                &source_mount,
+                &base_name,
+                &info_body,
+            );
+        }
+        Err(
+            refusal @ (enzui_security::secure_dir::SecureDirRefusal::NotADirectory
+            | enzui_security::secure_dir::SecureDirRefusal::WrongOwner { .. }
+            | enzui_security::secure_dir::SecureDirRefusal::RootIdentityChanged { .. }),
+        ) => {
+            return Err(TrashError::Io(refusal.to_string()));
+        }
+        Err(_) => {}
+    }
+
+    // Reached only when SecureRoot refuses a non-hostile root (for example
+    // `EROFS` on a read-only mount or a pre-existing wider-mode directory).
+    ensure_trash_layout(&trash, &source_mount)?;
+    if let Ok(authority) = try_admit_trash_root(&trash, is_home) {
         return publish_trash_move_descriptor_bound(
             &authority,
             &trash,
@@ -408,9 +576,6 @@ pub(crate) fn move_to_trash_with(
             &info_body,
         );
     }
-
-    // Reached only when SecureRoot refuses the trash tree.
-    ensure_trash_layout(&trash, &source_mount)?;
     let unique = disambiguate_in_trash(&trash, &base_name);
     let dest_payload = trash.join("files").join(&unique);
     let dest_info = trash.join("info").join(format!("{unique}.trashinfo"));
@@ -600,34 +765,58 @@ fn reserve_payload_and_info_names_descriptor_relative(
     info_root: &enzui_security::secure_dir::SecureRoot,
     base: &str,
 ) -> Result<(String, std::fs::File), String> {
-    for i in 0..=MAX_DISAMBIGUATION_RETRIES {
+    const INFO_SUFFIX: &str = ".trashinfo";
+    let mut base = base;
+    let mut i = 0;
+    while i <= MAX_DISAMBIGUATION_RETRIES {
         let candidate = if i == 0 {
             base.to_owned()
         } else {
             format!("{base}.{i}")
         };
-        let info_name = std::ffi::OsString::from(format!("{candidate}.trashinfo"));
-        // Preflight payload absence through the retained files-root fd.
-        match files_root.entry_identity(std::ffi::OsStr::new(&candidate)) {
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
-            Ok(_) => continue,
+        let info_name = format!("{candidate}{INFO_SUFFIX}");
+        let too_long = match files_root.entry_identity(std::ffi::OsStr::new(&candidate)) {
+            Ok(_) => false,
+            Err(err) if err.raw_os_error() == Some(libc::ENAMETOOLONG) => true,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                match info_root.create_entry_private(std::ffi::OsStr::new(&info_name)) {
+                    Ok(file) => return Ok((candidate, file)),
+                    Err(err) if err.kind() == io::ErrorKind::AlreadyExists => false,
+                    Err(err) if err.raw_os_error() == Some(libc::ENAMETOOLONG) => true,
+                    Err(err) => {
+                        return Err(crate::i18n::format(
+                            "files-trashinfo-reservation-failed-err-e3fad048",
+                            &[("err", err.to_string())],
+                        ));
+                    }
+                }
+            }
             Err(err) => {
                 return Err(crate::i18n::format(
                     "files-trash-files-precheck-failed-err-d5fb5d2b",
-                    &[("err", (err).to_string())],
+                    &[("err", err.to_string())],
                 ));
             }
+        };
+        if !too_long {
+            i += 1;
+            continue;
         }
-        match info_root.create_entry_private(&info_name) {
-            Ok(file) => return Ok((candidate, file)),
-            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(err) => {
-                return Err(crate::i18n::format(
-                    "files-trashinfo-reservation-failed-err-e3fad048",
-                    &[("err", (err).to_string())],
-                ));
-            }
-        }
+        // Keep the extension and preserve the original name in the Path field.
+        let Some((start, _)) = base
+            .char_indices()
+            .find(|(index, _)| *index >= INFO_SUFFIX.len())
+        else {
+            return Err(crate::i18n::format(
+                "files-trashinfo-reservation-failed-err-e3fad048",
+                &[(
+                    "err",
+                    io::Error::from_raw_os_error(libc::ENAMETOOLONG).to_string(),
+                )],
+            ));
+        };
+        base = base.get(start..).unwrap_or_default();
+        i = 0;
     }
     Err(crate::i18n::format(
         "files-trash-disambiguation-exhausted-after-max-disambiguation-d342a6cf",
@@ -882,20 +1071,25 @@ pub(crate) fn permanent_delete_batch_descriptor_bound(
 
 #[path = "trash/listing.rs"]
 mod listing;
+#[path = "trash/migrate.rs"]
+mod migrate;
+pub(crate) use migrate::migrate_private_trash;
 #[path = "trash/restore.rs"]
 mod restore;
 
 #[cfg(test)]
 pub(crate) use listing::scan_fault;
-use listing::admit_trash_dir;
+use listing::try_admit_trash_root;
+#[cfg(test)]
+pub(crate) use listing::{AUTO_EMPTY_DAYS, list_trash, list_trash_roots};
 pub(crate) use listing::{
     DeleteItem, DeleteRequest, MAX_CANDIDATES_SCANNED, MAX_RETAINED_TRASH_ENTRIES, TrashEntry,
-    TrashListing, TrashPayload, delete_trash_entries, list_trash, list_trash_admitted,
-    list_trash_admitted_with_authority, with_mount_trashes,
+    TrashListing, TrashPayload, delete_trash_entries, empty_expired, list_trash_with_mounts,
+    try_admit_existing_trash_root,
 };
 pub(crate) use restore::{PublishError, RestoreError, RetireError, restore_without_replacing};
 pub(crate) use restore::{
-    capture_admitted_metadata_twin, publish_metadata_twin, restore_payload_without_replacing,
+    capture_admitted_metadata_twin, publish_metadata_twin, restore_payload_with_outcome,
     retire_metadata_twin,
 };
 #[cfg(test)]

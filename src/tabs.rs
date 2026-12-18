@@ -8,8 +8,6 @@
 
 use std::path::PathBuf;
 
-use enzui_core::list_selection::ListSelection;
-
 use crate::model::{
     FileEntry, Model, Screen, SearchFilterDate, SearchFilterType, SearchScope, ViewMode,
 };
@@ -23,16 +21,16 @@ pub(crate) struct TabSnapshot {
     screen: Screen,
     back: Vec<PathBuf>,
     forward: Vec<PathBuf>,
-    selection: ListSelection<PathBuf>,
+    selection: crate::model::Selection,
     view_mode: ViewMode,
     list_scroll_y: f32,
     grid_scroll_y: f32,
-    entries: Vec<FileEntry>,
+    entries: std::sync::Arc<Vec<FileEntry>>,
     load_error: Option<String>,
     search_active: bool,
     search_query: String,
     search_scope: SearchScope,
-    search_results: Vec<FileEntry>,
+    search_results: std::sync::Arc<Vec<FileEntry>>,
     search_filter_type: SearchFilterType,
     search_filter_date: SearchFilterDate,
 }
@@ -45,16 +43,16 @@ impl TabSnapshot {
             screen: Screen::Directory,
             back: Vec::new(),
             forward: Vec::new(),
-            selection: ListSelection::default(),
+            selection: Default::default(),
             view_mode,
             list_scroll_y: 0.0,
             grid_scroll_y: 0.0,
-            entries: Vec::new(),
+            entries: Default::default(),
             load_error: None,
             search_active: false,
             search_query: String::new(),
             search_scope: SearchScope::default(),
-            search_results: Vec::new(),
+            search_results: Default::default(),
             search_filter_type: SearchFilterType::Any,
             search_filter_date: SearchFilterDate::Any,
         }
@@ -277,8 +275,8 @@ impl Model {
         let mut tabs = Vec::with_capacity(kept.len());
         let mut next_id = 0;
         for (index, path) in kept.iter().enumerate() {
-            let snapshot =
-                (index != active).then(|| TabSnapshot::at((*path).clone(), self.shared.default_view_mode));
+            let snapshot = (index != active)
+                .then(|| TabSnapshot::at((*path).clone(), self.shared.default_view_mode));
             tabs.push(BrowserTab {
                 id: next_id,
                 snapshot,

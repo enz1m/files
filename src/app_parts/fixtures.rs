@@ -37,13 +37,13 @@ pub(crate) struct PersistenceRoots {
     pub(crate) downloads_settings: downloads::SettingsPersistence,
     // The Trash data root (`$XDG_DATA_HOME`), or a unique `/tmp` sandbox.
     pub(crate) home_data_dir: std::path::PathBuf,
-    // `$XDG_STATE_HOME/files-app/placement.state`, or `None` when disarmed.
+    // `$XDG_STATE_HOME/enzim-files/placement.state`, or `None` when disarmed.
     pub(crate) placement_path: Option<std::path::PathBuf>,
 
-    // `$XDG_CONFIG_HOME/files-app/view-settings`, or `None` when disarmed,
+    // `$XDG_CONFIG_HOME/enzim-files/view-settings`, or `None` when disarmed,
     // which selects an in-memory backend.
     pub(crate) view_settings_path: Option<std::path::PathBuf>,
-    // `$XDG_CONFIG_HOME/files-app/shortcuts`, or `None` when disarmed, which
+    // `$XDG_CONFIG_HOME/enzim-files/shortcuts`, or `None` when disarmed, which
     // selects an in-memory backend.
     pub(crate) shortcuts_path: Option<std::path::PathBuf>,
     // Descriptor-bound home-Trash authority captured at boot.
@@ -131,7 +131,7 @@ impl PersistenceRoots {
                 }
             },
             downloads_settings: {
-                match dirs::config_dir().map(|p| p.join("files-app").join("downloads.conf")) {
+                match dirs::config_dir().map(|p| p.join("enzim-files").join("downloads.conf")) {
                     Some(path) => {
                         let parent_ok = path.parent().is_some_and(|parent| {
                             enzui_core::secure_dir::ensure_private_dir(parent).is_ok()
@@ -163,8 +163,8 @@ impl PersistenceRoots {
             placement_path: enzui_core::window_placement::default_state_path(PLACEMENT_APP)
                 .expect("the static placement XDG application is valid"),
             view_settings_path: dirs::config_dir()
-                .map(|p| p.join("files-app").join("view-settings")),
-            shortcuts_path: dirs::config_dir().map(|p| p.join("files-app").join("shortcuts")),
+                .map(|p| p.join("enzim-files").join("view-settings")),
+            shortcuts_path: dirs::config_dir().map(|p| p.join("enzim-files").join("shortcuts")),
             home_trash,
             thumbnail_cache,
             async_view_settings_boot: true,

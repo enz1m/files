@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { "Acciones en segundo plano de " }{ $arg0 }
 files-background-bcff44e4 = { "Segundo plano" }
 files-backup-aeadfce0 = { "Copia de seguridad" }
 files-backup-started-you-can-keep-working-98a0298c = { "Se inició la copia de seguridad. Puedes seguir trabajando mientras se ejecuta." }
-files-backup-was-removed-but-the-removal-ff915778 = { "se eliminó la copia de seguridad, pero la eliminación aún no es duradera: " }{ $e }
 files-backups-3334fee2 = { "Copias de seguridad" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Las copias de seguridad están ocupadas. Vuelve a intentarlo en un momento." }
 files-bare-repository-a86ef95d = { "Repositorio sin copia de trabajo" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Movidos a la papelera: " }{ $n }{ "; con errores: " }{ $f }
 files-moved-name-to-trash-4d5d36b2 = { "Se movió " }{ $name }{ " a la papelera" }
+files-replace-name = { "Reemplazar " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Moviendo { $count } elemento a la papelera
    *[other] Moviendo { $count } elementos a la papelera
@@ -1126,10 +1126,7 @@ files-no-folder-is-being-shown-4601f19b = { "no se está mostrando ninguna carpe
 files-no-free-output-name-a11a771f = { "no hay ningún nombre de salida libre" }
 files-no-installed-applications-advertise-support-for-8c46555f = { "Ninguna aplicación instalada indica que admite " }{ $arg0 }{ "." }
 files-searching = { "Buscando…" }
-files-only-this-folder-was-searched = { "Solo se buscó en esta carpeta." }
 files-clear-filters = { "Borrar filtros" }
-files-no-matches-in-place = { "Sin coincidencias en «" }{ $place }{ "»" }
-files-no-matches-in-place-or-subfolders = { "Sin coincidencias en «" }{ $place }{ "» ni en sus subcarpetas" }
 files-no-media-inserted-8e2444ac = { "No hay ningún soporte insertado" }
 files-no-media-is-inserted-in-this-07433c01 = { "No hay ningún soporte insertado en esta unidad" }
 files-no-mtp-device-bc9c7526 = { "no hay ningún dispositivo MTP" }
@@ -1704,7 +1701,6 @@ files-trashinfo-write-failed-e-d96f1203 = { "falló la escritura de trashinfo: "
 files-trashing-name-did-not-settle-cleanly-700b340c = { "El envío de " }{ $name }{ " a la papelera no terminó limpiamente; se conservaron los metadatos para la recuperación" }
 files-tresorit-drive-09c81521 = { "Tresorit Drive" }
 files-trust-and-connect-767c7fb6 = { "Confiar y conectar" }
-files-try-a-different-search-456051c2 = { "Prueba con otra búsqueda." }
 files-try-again-df0fe9e0 = { "Volver a intentarlo" }
 files-twin-path-no-longer-denotes-a-46d63ad3 = { "la ruta del gemelo ya no indica un archivo normal" }
 files-twin-substitution-rollback-rename-returned-ok-86e98601 = { "el cambio de nombre de reversión de la sustitución gemela devolvió Ok, pero la identidad esperada no está en la papelera" }
@@ -1855,3 +1851,11 @@ files-image-text-prompt = No se pudo abrir la solicitud de permiso de IA
 files-image-text-failed = No se pudo leer el texto de la imagen
 
 files-not-enough-space = No hay suficiente espacio en el destino.
+files-no-results-for-query = { "No hay resultados para «" }{ $query }{ "»" }
+files-searched-place-and-subfolders = { "Se buscó en «" }{ $place }{ "» y sus subcarpetas." }
+files-searched-only-place = { "Solo se buscó en «" }{ $place }{ "»." }
+files-no-items-match-the-filters = { "Ningún elemento coincide con los filtros" }
+files-print-pdf = { "Imprimir…" }
+files-scan-document = { "Escanear…" }
+files-empty-trash-automatically-faf20f89 = { "Vaciar la papelera automáticamente" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Elimina definitivamente los elementos que llevan más de 30 días en la papelera." }

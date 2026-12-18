@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { "Azioni in background di " }{ $arg0 }
 files-background-bcff44e4 = { "Background" }
 files-backup-aeadfce0 = { "Backup" }
 files-backup-started-you-can-keep-working-98a0298c = { "Backup avviato. Puoi continuare a lavorare mentre è in esecuzione." }
-files-backup-was-removed-but-the-removal-ff915778 = { "il backup è stato rimosso ma la rimozione non è ancora persistente: " }{ $e }
 files-backups-3334fee2 = { "Backup" }
 files-backups-are-busy-try-again-in-5415dcfa = { "I backup sono occupati. Riprova tra un momento." }
 files-bare-repository-a86ef95d = { "Repository bare" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Spostati " }{ $n }{ " nel Cestino, " }{ $f }{ " non riusciti" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " spostato nel Cestino" }
+files-replace-name = { "Sostituisci " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Spostamento di { $count } elemento nel Cestino
    *[other] Spostamento di { $count } elementi nel Cestino
@@ -1126,10 +1126,7 @@ files-no-folder-is-being-shown-4601f19b = { "non viene mostrata alcuna cartella"
 files-no-free-output-name-a11a771f = { "nessun nome di output libero" }
 files-no-installed-applications-advertise-support-for-8c46555f = { "Nessuna applicazione installata dichiara il supporto per " }{ $arg0 }{ "." }
 files-searching = { "Ricerca in corso…" }
-files-only-this-folder-was-searched = { "La ricerca è stata eseguita solo in questa cartella." }
 files-clear-filters = { "Cancella filtri" }
-files-no-matches-in-place = { "Nessun risultato in “" }{ $place }{ "”" }
-files-no-matches-in-place-or-subfolders = { "Nessun risultato in “" }{ $place }{ "” o nelle sue sottocartelle" }
 files-no-media-inserted-8e2444ac = { "Nessun supporto inserito" }
 files-no-media-is-inserted-in-this-07433c01 = { "Nessun supporto inserito in questa unità" }
 files-no-mtp-device-bc9c7526 = { "nessun dispositivo mtp" }
@@ -1704,7 +1701,6 @@ files-trashinfo-write-failed-e-d96f1203 = { "scrittura di trashinfo non riuscita
 files-trashing-name-did-not-settle-cleanly-700b340c = { "Lo spostamento nel cestino di " }{ $name }{ " non si è concluso correttamente; metadati conservati per il recupero" }
 files-tresorit-drive-09c81521 = { "Tresorit Drive" }
 files-trust-and-connect-767c7fb6 = { "Considera attendibile e connetti" }
-files-try-a-different-search-456051c2 = { "Prova una ricerca diversa." }
 files-try-again-df0fe9e0 = { "Riprova" }
 files-twin-path-no-longer-denotes-a-46d63ad3 = { "il percorso gemello non indica più un file normale" }
 files-twin-substitution-rollback-rename-returned-ok-86e98601 = { "la rinomina di ripristino della sostituzione gemella ha restituito Ok ma l’identità prevista non è nel cestino" }
@@ -1855,3 +1851,11 @@ files-image-text-prompt = Impossibile aprire la richiesta di autorizzazione dell
 files-image-text-failed = Impossibile leggere il testo dall’immagine
 
 files-not-enough-space = Non c’è abbastanza spazio nella destinazione.
+files-no-results-for-query = { "Nessun risultato per “" }{ $query }{ "”" }
+files-searched-place-and-subfolders = { "Ricerca eseguita in “" }{ $place }{ "” e nelle sue sottocartelle." }
+files-searched-only-place = { "La ricerca è stata eseguita solo in “" }{ $place }{ "”." }
+files-no-items-match-the-filters = { "Nessun elemento corrisponde ai filtri" }
+files-print-pdf = { "Stampa…" }
+files-scan-document = { "Scansiona…" }
+files-empty-trash-automatically-faf20f89 = { "Svuota il cestino automaticamente" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Elimina definitivamente gli elementi che sono nel cestino da più di 30 giorni." }

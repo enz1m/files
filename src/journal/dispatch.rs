@@ -47,6 +47,206 @@ pub(super) fn dispatch_inverse(op: &InverseOp, hooks: InverseHooks) -> InverseRe
             to,
             expected_from_inode,
         } => move_dispatch(from, to, expected_from_inode, hooks),
+        InverseOp::UndoReplace {
+            src,
+            dst,
+            copied,
+            incoming,
+            displaced,
+        } => undo_replace_dispatch(src, dst, *copied, incoming, displaced, hooks),
+        InverseOp::NotRedoable => {
+            InverseResult::Failed(crate::i18n::tr("Nothing to redo").to_owned())
+        }
+    }
+}
+
+// Where Undo put the incoming item while the displaced one returns.
+enum Parked {
+    // Renamed back to the move's source.
+    Source,
+    // Copied back across filesystems to the move's source and removed from `dst`.
+    SourceCopied,
+    // Renamed to a private sibling of `dst`, trashed after the return.
+    Aside(std::path::PathBuf),
+}
+
+// The incoming item leaves `dst` before the displaced item returns, so both
+// always have a name. A failed return renames the incoming item back.
+fn undo_replace_dispatch(
+    src: &Path,
+    dst: &Path,
+    copied: bool,
+    incoming: &InodeIdent,
+    displaced: &super::Displaced,
+    hooks: InverseHooks,
+) -> InverseResult {
+    use super::Displaced;
+    if let Err(conflict) = verify_identity(dst, incoming) {
+        return InverseResult::Conflict(conflict);
+    }
+    let displaced_check = match displaced {
+        Displaced::Trashed {
+            trashed_path,
+            info_path,
+            trashed_inode,
+            ..
+        } => {
+            if !nofollow_exists(trashed_path) {
+                return InverseResult::Conflict(InverseConflict::TrashItemUnavailable {
+                    trashed_path: trashed_path.clone(),
+                    info_path: info_path.clone(),
+                });
+            }
+            verify_identity(trashed_path, trashed_inode)
+        }
+        Displaced::Kept { at, inode } => verify_identity(at, inode),
+    };
+    if let Err(conflict) = displaced_check {
+        return InverseResult::Conflict(conflict);
+    }
+    if !copied && nofollow_exists(src) {
+        return InverseResult::Conflict(InverseConflict::DestinationOccupied {
+            to: src.to_path_buf(),
+        });
+    }
+    (hooks.after_precheck)(dst);
+    let parked = match park_incoming(src, dst, copied, incoming, hooks) {
+        Ok(parked) => parked,
+        Err(result) => return result,
+    };
+    let restored = match displaced {
+        Displaced::Trashed {
+            trashed_path,
+            info_path,
+            trashed_inode,
+            info_bytes,
+        } => trash_dispatch(
+            trashed_path,
+            info_path,
+            dst,
+            trashed_inode,
+            info_bytes,
+            hooks,
+        ),
+        Displaced::Kept { at, inode } => rename_dispatch(at, dst, inode, hooks),
+    };
+    if restored != InverseResult::Applied {
+        let parked_at = match &parked {
+            Parked::Source | Parked::SourceCopied => src.to_path_buf(),
+            Parked::Aside(aside) => aside.clone(),
+        };
+        if matches!(parked, Parked::SourceCopied) {
+            // Copying back again could fail the same way; both items keep a name.
+            return InverseResult::Conflict(InverseConflict::RollbackUncertain {
+                at: parked_at,
+                detail: describe_result(&restored),
+            });
+        }
+        return match crate::services::rename_reversing(&parked_at, dst) {
+            Ok(()) => restored,
+            Err(detail) => InverseResult::Conflict(InverseConflict::RollbackUncertain {
+                at: parked_at,
+                detail,
+            }),
+        };
+    }
+    match parked {
+        Parked::Aside(aside) => {
+            if let Err(e) = retire_parked_copy(&aside, dst) {
+                return InverseResult::Failed(crate::i18n::format(
+                    "files-cleanup-incomplete-residue-at-could-not-abac9d1d",
+                    &[("arg0", aside.display().to_string()), ("e", e)],
+                ));
+            }
+            if let Err(e) = (hooks.sync_parent_impl)(dst) {
+                return InverseResult::Failed(e.to_string());
+            }
+        }
+        Parked::Source => {
+            if let Err(e) = (hooks.sync_parent_impl)(src) {
+                return InverseResult::Failed(e.to_string());
+            }
+        }
+        Parked::SourceCopied => {}
+    }
+    InverseResult::Applied
+}
+
+// The identity check cannot see edits made in place since the copy, and the
+// source may be gone, so the undone copy goes to the Trash under its
+// destination name. It is removed only where that filesystem has no Trash.
+fn retire_parked_copy(aside: &Path, dst: &Path) -> Result<(), String> {
+    use crate::trash::{PublishCustody, TrashError};
+    let Some(home) = crate::trash::replacement_home() else {
+        return crate::services::remove_copied_stage(aside).map_err(|e| e.to_string());
+    };
+    match crate::trash::move_to_trash_as(aside, dst, &home) {
+        Ok(_) => Ok(()),
+        Err(
+            err @ TrashError::Pending {
+                custody:
+                    PublishCustody::Destination | PublishCustody::Both | PublishCustody::Uncertain,
+                ..
+            },
+        ) => Err(err.status_line(dst)),
+        Err(_) if nofollow_exists(aside) => {
+            crate::services::remove_copied_stage(aside).map_err(|e| e.to_string())
+        }
+        Err(err) => Err(err.status_line(dst)),
+    }
+}
+
+fn park_incoming(
+    src: &Path,
+    dst: &Path,
+    copied: bool,
+    incoming: &InodeIdent,
+    hooks: InverseHooks,
+) -> Result<Parked, InverseResult> {
+    if copied {
+        let aside = crate::services::reserve_unused_sibling(dst, "files-app-undo")
+            .map_err(|e| InverseResult::Failed(e.to_string()))?;
+        return match rename_dispatch(dst, &aside, incoming, hooks) {
+            InverseResult::Applied => Ok(Parked::Aside(aside)),
+            other => Err(other),
+        };
+    }
+    match (hooks.same_fs_rename_impl)(dst, src) {
+        Ok(()) => match InodeIdent::of(src) {
+            Ok(actual) if actual == *incoming => Ok(Parked::Source),
+            actual => Err(rollback_after_mismatch(
+                dst,
+                src,
+                incoming,
+                actual.ok(),
+                hooks,
+            )),
+        },
+        Err(err) if crate::services::is_cross_filesystem_error(&err) => {
+            // The forward move copied across filesystems; copy back without
+            // replacing anything, removing `dst` only once `src` is published.
+            match crate::services::move_without_replacing(dst, src) {
+                Ok(()) => Ok(Parked::SourceCopied),
+                Err(detail) if nofollow_exists(dst) && !nofollow_exists(src) => {
+                    Err(InverseResult::Failed(detail))
+                }
+                Err(detail) => Err(InverseResult::Conflict(
+                    InverseConflict::RollbackUncertain {
+                        at: src.to_path_buf(),
+                        detail,
+                    },
+                )),
+            }
+        }
+        Err(err) => Err(classify_rename_error(&err.to_string(), src)),
+    }
+}
+
+fn describe_result(result: &InverseResult) -> String {
+    match result {
+        InverseResult::Applied => String::new(),
+        InverseResult::Conflict(conflict) => format!("{conflict:?}"),
+        InverseResult::Failed(detail) => detail.clone(),
     }
 }
 
@@ -95,6 +295,10 @@ fn trash_dispatch(
         return InverseResult::Conflict(conflict);
     }
     (hooks.after_precheck)(trashed_path);
+    let retained_root = trashed_path
+        .parent()
+        .and_then(Path::parent)
+        .and_then(|root| crate::trash::try_admit_existing_trash_root(root, false));
     let entry = crate::trash::TrashEntry {
         trashed_path: trashed_path.to_path_buf(),
         info_path: info_path.to_path_buf(),
@@ -104,15 +308,18 @@ fn trash_dispatch(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default(),
         deletion_date: String::new(),
-        retained_root: None,
+        retained_root,
         mime: String::new(),
     };
     use crate::trash::{PublishCustody, RestoreError};
     // The twin at `info_path` survives payload rollback. `Pending { custody: Source }`
     // put no bytes at `origin` and collapses into `Failed`; other custody may have,
     // so it becomes `TrashUndoSettlementUncertain` and the twin is kept.
-    match crate::trash::restore_payload_without_replacing(&entry) {
-        Ok(()) => {}
+    let restored = match crate::trash::restore_payload_with_outcome(
+        &entry,
+        Some((expected_payload.dev, expected_payload.ino)),
+    ) {
+        Ok(outcome) => outcome,
         Err(RestoreError::DestinationOccupied { at }) => {
             return InverseResult::Conflict(InverseConflict::DestinationOccupied { to: at });
         }
@@ -124,6 +331,13 @@ fn trash_dispatch(
                 parent: origin
                     .parent()
                     .map_or_else(|| origin.to_path_buf(), Path::to_path_buf),
+            });
+        }
+        Err(RestoreError::SourceIdentityChanged) => {
+            return InverseResult::Conflict(InverseConflict::IdentityChanged {
+                path: trashed_path.to_path_buf(),
+                expected: *expected_payload,
+                actual: InodeIdent::of(trashed_path).ok(),
             });
         }
         Err(RestoreError::Pending {
@@ -141,22 +355,44 @@ fn trash_dispatch(
             });
         }
         Err(other) => return InverseResult::Failed(other.to_string()),
-    }
+    };
     (hooks.after_inverse)(trashed_path, origin);
     let post_check = InodeIdent::of(origin);
-    match &post_check {
-        Ok(actual) if actual == expected_payload => {}
-        Ok(actual) => {
-            return rollback_after_mismatch(
-                trashed_path,
-                origin,
-                expected_payload,
-                Some(*actual),
-                hooks,
-            );
+    if restored.copied_across_devices {
+        match &post_check {
+            Ok(actual)
+                if (actual.dev, actual.ino) == restored.destination_identity
+                    && actual.kind == expected_payload.kind => {}
+            _ => {
+                return InverseResult::Conflict(InverseConflict::TrashUndoSettlementUncertain {
+                    payload_at: origin.to_path_buf(),
+                    twin_at: info_path.to_path_buf(),
+                    detail: "restored entry identity changed after cross-filesystem copy"
+                        .to_owned(),
+                });
+            }
         }
-        Err(_) => {
-            return rollback_after_mismatch(trashed_path, origin, expected_payload, None, hooks);
+    } else {
+        match &post_check {
+            Ok(actual) if actual == expected_payload => {}
+            Ok(actual) => {
+                return rollback_after_mismatch(
+                    trashed_path,
+                    origin,
+                    expected_payload,
+                    Some(*actual),
+                    hooks,
+                );
+            }
+            Err(_) => {
+                return rollback_after_mismatch(
+                    trashed_path,
+                    origin,
+                    expected_payload,
+                    None,
+                    hooks,
+                );
+            }
         }
     }
     // Identity-bound retire: a mismatched inode is refused untouched; a match
@@ -164,7 +400,14 @@ fn trash_dispatch(
     use crate::trash::RetireError;
     match (hooks.retire_impl)(info_path, expected_info_bytes) {
         Ok(()) | Err(RetireError::Vanished) => {}
-        Err(RetireError::Substituted { detail: _ }) => {
+        Err(RetireError::Substituted { detail }) => {
+            if restored.copied_across_devices {
+                return InverseResult::Conflict(InverseConflict::TrashUndoSettlementUncertain {
+                    payload_at: origin.to_path_buf(),
+                    twin_at: info_path.to_path_buf(),
+                    detail,
+                });
+            }
             return rollback_after_twin_substitution(
                 trashed_path,
                 origin,
@@ -174,6 +417,13 @@ fn trash_dispatch(
             );
         }
         Err(RetireError::RemovalFailed { detail }) => {
+            if restored.copied_across_devices {
+                return InverseResult::Conflict(InverseConflict::TrashUndoSettlementUncertain {
+                    payload_at: origin.to_path_buf(),
+                    twin_at: info_path.to_path_buf(),
+                    detail,
+                });
+            }
             return rollback_after_twin_retire_failure(
                 trashed_path,
                 origin,

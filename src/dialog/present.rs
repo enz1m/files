@@ -226,7 +226,7 @@ pub(crate) const ABOUT_DESCRIPTION: &str =
 
 pub(crate) fn about_page_body<'a>(_theme: &EnzTheme, _window: iced::Size) -> Element<'a, Msg> {
     let mark = iced::widget::svg(iced::widget::svg::Handle::from_memory(
-        include_bytes!("../../assets/io.github.enzui.Files.svg").as_slice(),
+        include_bytes!("../../assets/dev.enzim.Files.svg").as_slice(),
     ))
     .width(64)
     .height(64);
@@ -266,7 +266,8 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
     // A built-in or installed extension's settings open as a subpage in place.
     if model.downloads_settings_open
         && model
-            .shared.features
+            .shared
+            .features
             .enabled(crate::features::FeatureId::Downloads)
     {
         return column![
@@ -287,7 +288,8 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
     }
 
     let sp = &theme.spacing;
-    let features_blocked = model.shared.features_refusal.is_some() || model.shared.features_durability_debt;
+    let features_blocked =
+        model.shared.features_refusal.is_some() || model.shared.features_durability_debt;
     let mut notices = column![].spacing(sp.xs()).width(Length::Fill);
     if let Some(refusal) = &model.shared.features_refusal {
         notices = notices.push(
@@ -407,6 +409,11 @@ pub(crate) const SINGLE_CLICK_LABEL: &str = "Single-click to open";
 
 pub(crate) const SINGLE_CLICK_DESCRIPTION: &str =
     "Open files and folders with a single click instead of double-click.";
+
+pub(crate) const AUTO_EMPTY_TRASH_LABEL: &str = "Empty Trash automatically";
+
+pub(crate) const AUTO_EMPTY_TRASH_DESCRIPTION: &str =
+    "Permanently delete items that have been in the Trash for more than 30 days.";
 
 // No Terminal Application section: there is no terminal setting to configure.
 

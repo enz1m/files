@@ -45,7 +45,8 @@ impl App {
         );
         let now = self.activity_now_ms();
         activity::offer_cancel(&mut self.shared.activity_center, activity, now);
-        self.shared.shell_activity
+        self.shared
+            .shell_activity
             .start_archive(activity, ArchiveVerb::Extract);
         let task = self.archive_work.extract(activity.key, archive, dest_dir);
         Task::perform(task, move |settlement| Msg::ArchiveSettled {
@@ -97,7 +98,8 @@ impl App {
         );
         let now = self.activity_now_ms();
         activity::offer_cancel(&mut self.shared.activity_center, activity, now);
-        self.shared.shell_activity
+        self.shared
+            .shell_activity
             .start_archive(activity, ArchiveVerb::Compress);
         let task =
             self.archive_work
@@ -138,9 +140,12 @@ impl App {
                     generation: row.generation,
                 };
                 let _ = self
-                    .shared.activity_center
+                    .shared
+                    .activity_center
                     .progress(key, activity.generation, progress);
-                self.shared.shell_activity.archive_progress(activity, done, total);
+                self.shared
+                    .shell_activity
+                    .archive_progress(activity, done, total);
                 updated = true;
             }
         }

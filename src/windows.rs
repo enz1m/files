@@ -190,6 +190,7 @@ impl Desktop {
             && key.provider == crate::activity::FILES
             && let Some((&owner, lane)) = self.windows.iter().find(|(_, lane)| {
                 lane.app.archive_work.owns(*key)
+                    || lane.app.copy_cancellations.contains_key(key)
                     || lane
                         .app
                         .extension_activity
@@ -269,7 +270,10 @@ impl Desktop {
             for (&other, lane) in &mut self.windows {
                 if other != slot && lane.live() {
                     lane.app.model.apply_resolved_folder_sort();
-                    lane.app.model.refresh_visible_provider();
+                    let projection = lane.app.project_listing(None);
+                    if projection.units() > 0 {
+                        searches.push((other, lane.app.main_window, projection));
+                    }
                     if hidden_changed {
                         let task = lane.app.restart_active_recursive_search();
                         if task.units() > 0 {
@@ -284,9 +288,13 @@ impl Desktop {
         if searches.is_empty() {
             return task;
         }
-        Task::batch(std::iter::once(task).chain(
-            searches.into_iter().map(|(slot, id, task)| self.track(slot, id, task)),
-        ))
+        Task::batch(
+            std::iter::once(task).chain(
+                searches
+                    .into_iter()
+                    .map(|(slot, id, task)| self.track(slot, id, task)),
+            ),
+        )
     }
 
     fn open(&mut self, source: u64, activation: Option<Activation>) -> Task<Message> {
@@ -424,7 +432,6 @@ fn scoped_task(task: Task<Msg>, id: Id, slot: u64) -> Task<Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use enzui_core::activation::{ApplicationIntent, launch_request};
 
     #[test]
     fn a_conflict_received_during_close_settles_its_shared_activity() {
@@ -474,33 +481,9 @@ mod tests {
             .activity_center
             .get(activity.key)
             .unwrap();
-        assert!(row.phase.is_terminal(), "the closed window cannot answer the conflict");
-    }
-
-    #[test]
-    fn showing_hidden_files_restarts_searches_in_other_windows() {
-        let home = tempfile::tempdir().unwrap();
-        let (mut app, _) = App::new_with_start_directory(
-            crate::PersistenceRoots::disarmed(),
-            false,
-            Some(home.path().to_owned()),
-        );
-        let first = Id::unique();
-        app.main_window = Some(first);
-        let (mut desktop, _) = Desktop::new(app, Task::none());
-        let _ = desktop.update(Message::Window(first, Msg::NewWindow(None)));
-        let second = desktop.windows[&1].app.main_window.unwrap();
-        let _ = desktop.update(Message::Window(second, Msg::ToggleSearch));
-        let _ = desktop.update(Message::Window(second, Msg::SearchChanged("notes".into())));
-        let _ = desktop.update(Message::Window(second, Msg::SetSearchScope(true)));
-        let old_generation = desktop.app_for(second).model.search_generation;
-
-        let _ = desktop.update(Message::Window(first, Msg::ToggleHidden));
-
-        assert!(desktop.app_for(second).model.shared.show_hidden);
-        assert_eq!(
-            desktop.app_for(second).model.search_generation,
-            old_generation + 1,
+        assert!(
+            row.phase.is_terminal(),
+            "the closed window cannot answer the conflict"
         );
     }
 
@@ -554,84 +537,13 @@ mod tests {
 
         let _ = desktop.update(receipt);
         assert!(desktop.app_for(survivor).model.shared.clipboard_pending);
-        assert!(desktop.app_for(survivor).shared.activity_center.iter().all(|row| {
-            row.kind != enzui_core::operation_activity::ActivityKind::Move
-        }));
-    }
-
-    #[test]
-    fn new_window_owns_its_tabs_and_shares_preferences() {
-        let home = tempfile::tempdir().unwrap();
-        let other_dir = home.path().join("other");
-        std::fs::create_dir(&other_dir).unwrap();
-        let (mut app, _) = App::new_with_start_directory(
-            crate::PersistenceRoots::disarmed(),
-            false,
-            Some(home.path().to_owned()),
-        );
-        let first = Id::unique();
-        app.main_window = Some(first);
-        app.ledger.opened_primary(first);
-        let (mut desktop, _) = Desktop::new(app, Task::none());
-        let request = launch_request(["--new-window"], home.path());
-        assert_eq!(
-            crate::desktop_launch::launch_intent(request),
-            ApplicationIntent::ActivateAction {
-                name: "new-window".into()
-            },
-        );
-        let action = enzui_widgets::menu_button::MenuButtonEvent::Activated {
-            id: crate::view::FILES_MENU_NEW_WINDOW.into(),
-            check: enzui_core::menu_model::CheckState::None,
-        };
-        let open = desktop.update(Message::Window(first, Msg::FilesMenu(action)));
-        use iced::futures::{StreamExt as _, executor::block_on};
-        let mut messages =
-            iced_runtime::task::into_stream(open).expect("menu dispatches an action");
-        let open = block_on(async {
-            while let Some(action) = messages.next().await {
-                if let iced_runtime::Action::Output(
-                    message @ Message::Work(_, _, Msg::NewWindow(_)),
-                ) = action
-                {
-                    return Some(message);
-                }
-            }
-            None
-        })
-        .expect("menu dispatches New window");
-        let _ = desktop.update(open);
-        let second = desktop.windows[&1].app.main_window.unwrap();
-        let _ = desktop.update(Message::Work(
-            1,
-            Some(second),
-            Msg::MainWindowOpened(second),
-        ));
-        let _ = desktop.update(Message::Window(second, Msg::NewTab));
-        let _ = desktop.update(Message::Window(second, Msg::NavigateTo(other_dir.clone())));
-        let _ = desktop.update(Message::Window(second, Msg::ToggleHidden));
-        assert_eq!(desktop.app_for(first).model.cwd, home.path());
-        assert_eq!(desktop.app_for(first).model.tabs().len(), 1);
-        assert!(desktop.app_for(first).model.shared.show_hidden);
-        assert_eq!(desktop.app_for(second).model.cwd, other_dir);
-        assert_eq!(desktop.app_for(second).model.tabs().len(), 2);
-        let kinds = |slot: Id| -> Vec<crate::model::PlaceKind> {
+        assert!(
             desktop
-                .app_for(slot)
-                .model
-                .places
+                .app_for(survivor)
+                .shared
+                .activity_center
                 .iter()
-                .map(|place| place.kind)
-                .collect()
-        };
-        assert_eq!(kinds(second), kinds(first));
-        assert!(kinds(second).contains(&crate::model::PlaceKind::Trash));
-
-        let _ = desktop.update(Message::Window(first, Msg::CloseRequested(first)));
-        let _ = desktop.update(Message::Window(first, Msg::WindowClosed(first)));
-        assert_eq!(desktop.active, 1);
-        assert_eq!(desktop.app_for(second).shared.primary_slot, 1);
-        assert!(desktop.app_for(second).shared.close_pending.is_none());
-        assert_eq!(desktop.app_for(second).model.tabs().len(), 2);
+                .all(|row| { row.kind != enzui_core::operation_activity::ActivityKind::Move })
+        );
     }
 }

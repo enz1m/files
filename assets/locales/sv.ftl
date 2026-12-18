@@ -87,7 +87,6 @@ files-background-actions-441af9b7 = { $arg0 }{ " bakgrundsåtgärder" }
 files-background-bcff44e4 = { "Bakgrund" }
 files-backup-aeadfce0 = { "Säkerhetskopiering" }
 files-backup-started-you-can-keep-working-98a0298c = { "Säkerhetskopieringen har startat. Du kan fortsätta arbeta medan den körs." }
-files-backup-was-removed-but-the-removal-ff915778 = { "säkerhetskopian togs bort men borttagningen är inte beständig än: " }{ $e }
 files-backups-3334fee2 = { "Säkerhetskopior" }
 files-backups-are-busy-try-again-in-5415dcfa = { "Säkerhetskopior är upptagna. Försök igen om en stund." }
 files-bare-repository-a86ef95d = { "Bart arkiv" }
@@ -1055,6 +1054,7 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Flyttade " }{ $n }{ " till papperskorgen, " }{ $f }{ " misslyckades" }
 files-moved-name-to-trash-4d5d36b2 = { "Flyttade " }{ $name }{ " till papperskorgen" }
+files-replace-name = { "Ersätt " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Flyttar { $count } objekt till papperskorgen
    *[other] Flyttar { $count } objekt till papperskorgen
@@ -1126,10 +1126,7 @@ files-no-folder-is-being-shown-4601f19b = { "ingen mapp visas" }
 files-no-free-output-name-a11a771f = { "inget ledigt utdatanamn" }
 files-no-installed-applications-advertise-support-for-8c46555f = { "Inga installerade program anger stöd för " }{ $arg0 }{ "." }
 files-searching = { "Söker…" }
-files-only-this-folder-was-searched = { "Endast den här mappen söktes igenom." }
 files-clear-filters = { "Rensa filter" }
-files-no-matches-in-place = { "Inga träffar i ”" }{ $place }{ "”" }
-files-no-matches-in-place-or-subfolders = { "Inga träffar i ”" }{ $place }{ "” eller dess undermappar" }
 files-no-media-inserted-8e2444ac = { "Inget medium isatt" }
 files-no-media-is-inserted-in-this-07433c01 = { "Inget medium är isatt i enheten" }
 files-no-mtp-device-bc9c7526 = { "ingen mtp-enhet" }
@@ -1704,7 +1701,6 @@ files-trashinfo-write-failed-e-d96f1203 = { "skrivning av trashinfo misslyckades
 files-trashing-name-did-not-settle-cleanly-700b340c = { "Flytten av " }{ $name }{ " till papperskorgen avslutades inte rent; metadata bevarades för återställning" }
 files-tresorit-drive-09c81521 = { "Tresorit Drive" }
 files-trust-and-connect-767c7fb6 = { "Lita på och anslut" }
-files-try-a-different-search-456051c2 = { "Prova en annan sökning." }
 files-try-again-df0fe9e0 = { "Försök igen" }
 files-twin-path-no-longer-denotes-a-46d63ad3 = { "tvillingsökvägen anger inte längre en vanlig fil" }
 files-twin-substitution-rollback-rename-returned-ok-86e98601 = { "återställningsnamnbytet vid tvillingersättning returnerade Ok men den förväntade identiteten finns inte i papperskorgen" }
@@ -1855,3 +1851,11 @@ files-image-text-prompt = Det gick inte att öppna AI:s behörighetsfråga
 files-image-text-failed = Det gick inte att läsa texten i bilden
 
 files-not-enough-space = Det finns inte tillräckligt med utrymme på målet.
+files-no-results-for-query = { "Inga resultat för ”" }{ $query }{ "”" }
+files-searched-place-and-subfolders = { "Sökte i ”" }{ $place }{ "” och dess undermappar." }
+files-searched-only-place = { "Endast ”" }{ $place }{ "” söktes igenom." }
+files-no-items-match-the-filters = { "Inga objekt matchar filtren" }
+files-print-pdf = { "Skriv ut…" }
+files-scan-document = { "Skanna…" }
+files-empty-trash-automatically-faf20f89 = { "Töm papperskorgen automatiskt" }
+files-permanently-delete-items-that-have-been-abe371bc = { "Radera objekt som har legat i papperskorgen i mer än 30 dagar permanent." }

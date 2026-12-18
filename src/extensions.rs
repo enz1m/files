@@ -70,7 +70,7 @@ pub(crate) struct Catalog {
 impl Catalog {
     #[cfg(not(test))]
     pub(crate) fn root_path() -> Option<PathBuf> {
-        dirs::data_dir().map(|dir| dir.join("files-app/extensions"))
+        dirs::data_dir().map(|dir| dir.join("enzim-files/extensions"))
     }
     pub(crate) fn actions<'a>(
         &'a self,

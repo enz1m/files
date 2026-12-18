@@ -62,7 +62,7 @@ impl App {
         }
         let query = self.model.search_query.clone();
         if query.is_empty() {
-            self.model.search_results.clear();
+            self.model.search_results = Default::default();
             self.model.search_walking = false;
             return Task::none();
         }
@@ -194,6 +194,7 @@ impl App {
         outcome: TerminalOutcome,
         detail: impl Into<String>,
     ) {
+        self.copy_cancellations.remove(&token.key);
         self.native_drop.finish(
             token,
             completed_items,
@@ -240,7 +241,8 @@ impl App {
     ) {
         self.shared.shell_activity.phase(token, phase);
         let _ = self
-            .shared.activity_center
+            .shared
+            .activity_center
             .set_live_phase(token.key, token.generation, phase);
     }
 
@@ -340,7 +342,12 @@ impl App {
 
     // Promote pending transfers whenever a concurrency slot opens.
     pub(crate) fn start_promoted(&mut self) -> Task<Msg> {
-        if !self.model.shared.features.enabled(features::FeatureId::Downloads) {
+        if !self
+            .model
+            .shared
+            .features
+            .enabled(features::FeatureId::Downloads)
+        {
             return Task::none();
         }
         let jobs = self.model.shared.downloads.promote();
@@ -430,7 +437,9 @@ impl App {
             Some(ActiveGenericDialog::OpenWith)
         } else if self.model.attach.is_some() {
             Some(ActiveGenericDialog::Attach)
-        } else if self.shared.download_dialog_owner == self.slot && self.model.shared.downloads.add.is_some() {
+        } else if self.shared.download_dialog_owner == self.slot
+            && self.model.shared.downloads.add.is_some()
+        {
             Some(ActiveGenericDialog::AddDownload)
         } else if self.model.view_settings_open {
             Some(ActiveGenericDialog::ViewSettings)

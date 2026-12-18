@@ -1,6 +1,9 @@
 // Restore and metadata twins: restore-without-replacing, publish and
 // retire error custody.
 
+#[path = "restore_dir.rs"]
+mod restore_dir;
+
 use super::{PublishCustody, TrashEntry};
 use std::fmt;
 use std::fs;
@@ -24,7 +27,13 @@ pub(crate) enum RestoreError {
     InvalidTrashPath,
     // The original path could not be represented as a C string.
     InvalidOriginalPath,
-    // Any other underlying OS error from `renameat2`.
+    // Cross-device copy fallback refused an unsupported special file (FIFO,
+    // socket, or device); payload and metadata remain untouched in Trash.
+    CrossDeviceUnsupported,
+    // The payload identity changed before a cross-device copy could begin;
+    // neither side was modified.
+    SourceIdentityChanged,
+    // Any other underlying OS error from `move_noreplace`.
     Io(io::Error),
     // The descriptor-bound restore partially completed.
     //
@@ -36,6 +45,13 @@ pub(crate) enum RestoreError {
         // Original I/O message from the framework, for logs.
         diagnostic: String,
     },
+}
+
+// Identity outcome of a settled payload restore.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RestoredPayload {
+    pub(crate) copied_across_devices: bool,
+    pub(crate) destination_identity: (u64, u64),
 }
 
 impl fmt::Display for RestoreError {
@@ -52,6 +68,13 @@ impl fmt::Display for RestoreError {
             }
             Self::InvalidTrashPath => write!(f, "invalid trash path"),
             Self::InvalidOriginalPath => write!(f, "invalid original path"),
+            Self::CrossDeviceUnsupported => write!(
+                f,
+                "this kind of item can't be moved back to a different drive; it is still in Trash"
+            ),
+            Self::SourceIdentityChanged => {
+                write!(f, "the Trash item changed before restore started")
+            }
             Self::Io(e) => write!(f, "{e}"),
             Self::Pending {
                 custody,
@@ -65,7 +88,10 @@ impl fmt::Display for RestoreError {
 }
 
 // Journal restore retains the metadata twin for rollback and refuses missing parents without recreating them.
-pub(crate) fn restore_payload_without_replacing(entry: &TrashEntry) -> Result<(), RestoreError> {
+pub(crate) fn restore_payload_with_outcome(
+    entry: &TrashEntry,
+    expected_source: Option<(u64, u64)>,
+) -> Result<RestoredPayload, RestoreError> {
     if entry.original_path == entry.trashed_path {
         return Err(RestoreError::OriginalLocationUnknown);
     }
@@ -80,30 +106,48 @@ pub(crate) fn restore_payload_without_replacing(entry: &TrashEntry) -> Result<()
         });
     }
 
-    if let Some(authority) = entry.retained_root.as_ref() {
-        return restore_payload_descriptor_bound(entry, authority, parent);
-    }
-    restore_payload_legacy_renameat2(entry)
+    restore_payload_descriptor_bound(entry, parent, expected_source)
 }
 
 fn restore_payload_descriptor_bound(
     entry: &TrashEntry,
-    authority: &crate::private_data::TrashRootAuthority,
     original_parent: &Path,
-) -> Result<(), RestoreError> {
+    expected_source: Option<(u64, u64)>,
+) -> Result<RestoredPayload, RestoreError> {
     use enzui_security::secure_dir::RetainedDir;
+    use std::os::unix::fs::MetadataExt;
 
-    let files_root = authority.files_root();
     let Some(payload_name) = entry.trashed_path.file_name() else {
         return Err(RestoreError::InvalidTrashPath);
     };
     let Some(original_name) = entry.original_path.file_name() else {
         return Err(RestoreError::InvalidOriginalPath);
     };
-    let files_ord = files_root.ordinary_directory().map_err(RestoreError::Io)?;
+    let files_ord = if let Some(authority) = entry.retained_root.as_ref() {
+        authority
+            .files_root()
+            .ordinary_directory()
+            .map_err(RestoreError::Io)?
+    } else if let Some(admitted) = entry
+        .trashed_path
+        .parent()
+        .and_then(Path::parent)
+        .and_then(|root| super::try_admit_existing_trash_root(root, false))
+    {
+        admitted
+            .files_root()
+            .ordinary_directory()
+            .map_err(RestoreError::Io)?
+    } else {
+        let Some(trashed_parent) = entry.trashed_path.parent() else {
+            return Err(RestoreError::InvalidTrashPath);
+        };
+        RetainedDir::open(trashed_parent).map_err(RestoreError::Io)?
+    };
     let source_entry = files_ord
         .retain_entry(payload_name)
         .map_err(RestoreError::Io)?;
+    let source_identity = source_entry.identity();
     let dest_parent = RetainedDir::open(original_parent).map_err(|e| {
         if e.kind() == io::ErrorKind::NotFound {
             RestoreError::ParentUnavailable {
@@ -113,13 +157,36 @@ fn restore_payload_descriptor_bound(
             RestoreError::Io(e)
         }
     })?;
+    // Refuse a swapped source before a cross-device copy can duplicate an impostor.
+    if let Some(expected) = expected_source
+        && source_identity != expected
+        && fs::metadata(original_parent).is_ok_and(|meta| meta.dev() != source_identity.0)
+    {
+        return Err(RestoreError::SourceIdentityChanged);
+    }
     match source_entry.move_noreplace(&dest_parent, original_name) {
-        Ok(_moved) => Ok(()),
+        Ok(moved) => {
+            let destination_identity = moved.identity();
+            Ok(RestoredPayload {
+                copied_across_devices: destination_identity != source_identity,
+                destination_identity,
+            })
+        }
         Err(failure) => {
             use enzui_security::secure_dir::MoveCustody;
             // Source custody: nothing reached the destination, so retiring the twin
             // is safe.
             if matches!(*failure.custody, MoveCustody::Source(_)) {
+                if failure.error.kind() == io::ErrorKind::Unsupported {
+                    return restore_dir::restore_non_regular_cross_device(
+                        &files_ord,
+                        payload_name,
+                        source_identity,
+                        &dest_parent,
+                        original_name,
+                        &entry.original_path,
+                    );
+                }
                 return Err(if failure.error.kind() == io::ErrorKind::AlreadyExists {
                     RestoreError::DestinationOccupied {
                         at: entry.original_path.clone(),
@@ -144,47 +211,12 @@ fn restore_payload_descriptor_bound(
     }
 }
 
-#[allow(
-    unsafe_code,
-    reason = "libc renameat2 FFI (legacy None-authority fallback)."
-)]
-fn restore_payload_legacy_renameat2(entry: &TrashEntry) -> Result<(), RestoreError> {
-    use std::ffi::CString;
-    use std::os::unix::ffi::OsStrExt;
-
-    let src = CString::new(entry.trashed_path.as_os_str().as_bytes())
-        .map_err(|_| RestoreError::InvalidTrashPath)?;
-    let dst = CString::new(entry.original_path.as_os_str().as_bytes())
-        .map_err(|_| RestoreError::InvalidOriginalPath)?;
-    // SAFETY: both NUL-terminated paths outlive the syscall; NOREPLACE protects occupied destinations.
-    let rc = unsafe {
-        libc::renameat2(
-            libc::AT_FDCWD,
-            src.as_ptr(),
-            libc::AT_FDCWD,
-            dst.as_ptr(),
-            libc::RENAME_NOREPLACE,
-        )
-    };
-    if rc != 0 {
-        let error = io::Error::last_os_error();
-        return Err(if error.kind() == io::ErrorKind::AlreadyExists {
-            RestoreError::DestinationOccupied {
-                at: entry.original_path.clone(),
-            }
-        } else {
-            RestoreError::Io(error)
-        });
-    }
-    Ok(())
-}
-
 // Restores the payload and retires the `.trashinfo` twin.
 //
 // A [`RestoreError::Pending`] returns before retirement, so the twin is unlinked
 // only after a settled restore.
 pub(crate) fn restore_without_replacing(entry: &TrashEntry) -> Result<(), RestoreError> {
-    restore_payload_without_replacing(entry)?;
+    restore_payload_with_outcome(entry, None)?;
     // Descriptor-relative unlink, so a substituted `<trash>/info` cannot redirect it.
     if let Some(authority) = entry.retained_root.as_ref() {
         if let Some(info_name) = entry.info_path.file_name() {

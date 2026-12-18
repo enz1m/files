@@ -43,9 +43,7 @@ pub(crate) fn menu_model(
     for row in RowKind::ALL {
         let include = match row {
             RowKind::MountImage => !is_dir && crate::storage::is_disk_image(path),
-            RowKind::RevealParent => {
-                model.search_active && model.search_scope == crate::model::SearchScope::Everywhere
-            }
+            RowKind::RevealParent => crate::model::ProjectionPolicy::from_model(model).recursive(),
             RowKind::OpenPreview => row.enabled(model, path, is_dir),
             // A directory is browsed in place, so the chooser has nothing to offer.
             RowKind::OpenWith => !is_dir,
@@ -59,13 +57,13 @@ pub(crate) fn menu_model(
             // Shown for a regular `.torrent` even without the optional backend;
             // `enabled` disables it.
             RowKind::DownloadTorrent => is_regular_torrent_entry(model, path, is_dir),
-            // Text recognition is the desktop's AI service (org.enzimos.AI1): a phone without it
+            // Text recognition is the desktop's AI service (dev.enzim.AI1): a phone without it
             // doesn't offer a row that can only fail
             RowKind::CopyImageText => {
                 !enzui_widgets::phone::is_phone()
                     || ["/usr/share/dbus-1/services", "/usr/local/share/dbus-1/services"]
                         .iter()
-                        .any(|d| std::path::Path::new(d).join("org.enzimos.AI1.service").exists())
+                        .any(|d| std::path::Path::new(d).join("dev.enzim.AI1.service").exists())
             }
             // Archive files only, so other menus are not padded with greyed rows.
             RowKind::ExtractHere | RowKind::ExtractTo => {
@@ -266,6 +264,7 @@ pub(crate) fn background_menu_model(model: &Model) -> Vec<ContextMenuItem<Comman
                 model.screen == crate::model::Screen::Directory
                     && !crate::services::is_virtual(&model.cwd)
             }
+            BackgroundRowKind::ScanDocument => true,
             BackgroundRowKind::Paste => model.can_paste(),
             BackgroundRowKind::PasteAsLink => {
                 model.can_paste() && !crate::services::is_virtual(&model.cwd)

@@ -59,6 +59,20 @@ pub(crate) enum Msg {
     ListingSlow {
         generation: u64,
     },
+    ProjectionReady {
+        source: std::sync::Arc<Vec<crate::model::FileEntry>>,
+        policy: crate::model::ProjectionPolicy,
+        provider: Box<crate::model::FileEntryProvider>,
+    },
+    SelectionReady {
+        revision: u64,
+        rows: u64,
+        selection: crate::model::Selection,
+    },
+    DirPreview {
+        generation: u64,
+        entries: Vec<crate::model::FileEntry>,
+    },
     DirPrepared {
         path: PathBuf,
         generation: u64,
@@ -79,6 +93,7 @@ pub(crate) enum Msg {
     ListScrolled(f32),
     // Grid viewport moved; used to request only the visible thumbnail window.
     GridScrolled(f32),
+    GridScrollSettled,
     // Downloads list viewport moved; only the visible retained-history rows
     // are projected.
     DownloadsScrolled(f32),
@@ -113,8 +128,17 @@ pub(crate) enum Msg {
     /// history, so Back doesn't walk into the section the user left (Material's bottom bar)
     PhoneSection(PathBuf),
     GoForward,
+    HistoryButton {
+        forward: bool,
+    },
     GoUp,
     OpenEntry(PathBuf, crate::model::EntryKind),
+    // Carry a single-use handoff through the cloneable message queue.
+    OpenActivated(
+        PathBuf,
+        Option<crate::launch::LaunchSpec>,
+        Option<std::sync::Arc<iced::window::ActivationToken>>,
+    ),
     // A bounded desktop command finished.
     //
     // This covers explicit Open With commands and the native GIO fallback
@@ -143,6 +167,10 @@ pub(crate) enum Msg {
     TrashLoaded {
         generation: u64,
         listing: crate::trash::TrashListing,
+    },
+    // Items from the sandbox-private Trash moved into the shared one.
+    PrivateTrashMigrated {
+        moved: usize,
     },
     // Select a Trash row without performing a destructive action. Modifier
     // state is forwarded by the row so Ctrl/Cmd toggles and Shift extends in
@@ -220,6 +248,7 @@ pub(crate) enum Msg {
     ToggleDetails,
     // Toggle whether a plain click opens an entry instead of selecting it.
     ToggleSingleClick,
+    ToggleAutoEmptyTrash,
     // Show or hide one list-view metadata column (Size, Modified, Type).
     ToggleColumn(crate::model::MetaColumn),
     // Toggle one optional metadata field below Grid-view item names.
@@ -357,12 +386,18 @@ pub(crate) enum Msg {
     ToggleUnlockRevealed,
     // Unlock the drive with the typed passphrase.
     ConfirmUnlock,
+    RememberUnlock(bool),
+    UseSavedUnlock,
     CloseUnlock,
     // The Format dialog's volume name, file system and whole-drive choice.
     FormatLabelChanged(String),
     FormatFileSystemChosen(crate::mount_service::FileSystem),
     SetFormatWholeDrive(bool),
     // Format the volume as chosen.
+    FormatEncryption(bool),
+    FormatSecret(bool, enzui_core::form::SecretText),
+    RevealFormatSecret(bool),
+    ReviewFormat,
     ConfirmFormat,
     CloseFormat,
     // Formatting the volume `id` settled; success carries the service id of
@@ -538,9 +573,13 @@ pub(crate) enum Msg {
     // worker.
     ShowOpenWith(PathBuf),
     /// Mobile: the entry, or the selection it is in, to the phone's share sheet
-    /// (org.enzui.Share1), and whether that worked
+    /// (dev.enzim.Share1), and whether that worked
     ShareFiles(PathBuf),
     Shared(Result<(), String>),
+    ScanDocument,
+    ScanUnavailable,
+    PrintPdf(PathBuf),
+    PrintFinished(bool),
     // The two independent MIME queries completed. `mime` guards against a
     // stale reply populating a newer dialog.
     OpenWithQueried {

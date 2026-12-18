@@ -24,6 +24,18 @@ Click a screenshot to enlarge. Screenshots use example files. Sample photographs
 - Tabs, search, bookmarks, file properties and Space previews for images, text, audio, video and PDFs.
 - Copy, move, rename, trash and restore with conflict handling.
 - Archives, downloads, mounted storage and native drag and drop.
+- On enzimOS, right-click empty space in a folder and choose **Scan…** to open the desktop scan dialog.
+
+## Install with Flatpak
+
+Run these commands on an x86-64 Linux desktop with Flatpak.
+
+```sh
+flatpak remote-add --user --if-not-exists enzim https://flatpak.enzim.dev/enzim.flatpakrepo
+flatpak install --user enzim dev.enzim.Files
+```
+
+If the launcher opens an older build, see [Flatpak troubleshooting](https://enzim.dev/docs/apps#install-with-flatpak).
 
 ## Build and run
 

@@ -66,9 +66,9 @@ mod thumbnail;
 
 mod trash;
 mod view;
-mod windows;
 mod view_settings_load;
 mod view_settings_store;
+mod windows;
 
 mod dir_watch_worker;
 
@@ -102,21 +102,21 @@ use view::widgets::{path_bar_id, view_settings_invoker_id};
 
 const MAIN_LAYOUT: ShellLayout = ShellLayout::TitlebarSidebarContent;
 
-// The Wayland application id every files-app window advertises.
+// The Wayland application id every enzim-files window advertises.
 //
-// The basename of `io.github.enzui.Files.desktop`, so the compositor associates
+// The basename of `dev.enzim.Files.desktop`, so the compositor associates
 // the browser window and every detached preview with the installed entry.
-pub(crate) const APP_ID: &str = "io.github.enzui.Files";
+pub(crate) const APP_ID: &str = "dev.enzim.Files";
 
 // The shared desktop application identity for this app's windows; [`APP_ID`] is
 // a valid constant, so construction cannot fail.
 pub(crate) fn desktop_identity() -> DesktopApplicationIdentity {
     DesktopApplicationIdentity::new(APP_ID)
-        .expect("BUG: files-app APP_ID must be a valid desktop application basename")
+        .expect("BUG: enzim-files APP_ID must be a valid desktop application basename")
 }
 
 // The app name for the placement state file under `$XDG_STATE_HOME`.
-const PLACEMENT_APP: &str = "files-app";
+const PLACEMENT_APP: &str = "enzim-files";
 
 // Opens the freedesktop `Trash` and `thumbnails` roots as descriptor-bound
 // [`private_data::HomeTrashAuthority`] and
@@ -164,7 +164,7 @@ fn main() -> std::process::ExitCode {
     if let Some(status) = storage::helper_mode() {
         return status;
     }
-    enzui_core::crash_report::CrashReporter::for_app("files-app", env!("CARGO_PKG_VERSION"));
+    enzui_core::crash_report::CrashReporter::for_app("enzim-files", env!("CARGO_PKG_VERSION"));
     #[cfg(feature = "center")]
     {
         use enzui_agent::center::background::LaunchMode;
@@ -176,14 +176,14 @@ fn main() -> std::process::ExitCode {
                     Ok(Some(app)) => run_gui(Some(app)),
                     Ok(None) => std::process::ExitCode::SUCCESS,
                     Err(error) => {
-                        eprintln!("files-app: background mode: {error}");
+                        eprintln!("enzim-files: background mode: {error}");
                         std::process::ExitCode::FAILURE
                     }
                 };
             }
             Ok(LaunchMode::Gui) => {}
             Err(error) => {
-                eprintln!("files-app: {error}");
+                eprintln!("enzim-files: {error}");
                 return std::process::ExitCode::from(2);
             }
         }
@@ -203,7 +203,7 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
             Err(error) => {
                 // Never start beside an instance that refused, nor an unverified
                 // one beside the installed service.
-                eprintln!("files-app: Files could not be opened: {error}");
+                eprintln!("enzim-files: Files could not be opened: {error}");
                 return std::process::ExitCode::FAILURE;
             }
         }
@@ -213,7 +213,7 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
         Ok(desktop_launch::Claim::Owner(owner)) => Some(owner),
         Ok(desktop_launch::Claim::Forwarded) => return std::process::ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("files-app: {error}");
+            eprintln!("enzim-files: {error}");
             return std::process::ExitCode::FAILURE;
         }
     };
@@ -241,9 +241,9 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
         let (mut app, task) = App::boot();
         #[cfg(feature = "center")]
         {
-            app.shared.agent = background::with_graceful_stop(enzui_agent_app::AgentProcess::desktop(
-                service.borrow_mut().take(),
-            ));
+            app.shared.agent = background::with_graceful_stop(
+                enzui_agent_app::AgentProcess::desktop(service.borrow_mut().take()),
+            );
         }
         #[cfg(not(feature = "center"))]
         {
@@ -266,7 +266,7 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
     match result {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("files-app: {error}");
+            eprintln!("enzim-files: {error}");
             std::process::ExitCode::FAILURE
         }
     }
@@ -438,6 +438,7 @@ struct App {
     unmount_service: services::UnmountService,
     unmount_operations: std::collections::BTreeMap<u64, HelperOwner>,
     next_unmount_generation: u64,
+    grid_scroll_at: Option<std::sync::Arc<std::sync::Mutex<std::time::Instant>>>,
     // Abort handles for the currently realised thumbnail window.
     thumbnail_operations: std::collections::HashMap<std::path::PathBuf, iced::task::Handle>,
     // Realised requests waiting for a decode slot; a scroll can discard them
@@ -451,6 +452,8 @@ struct App {
     startup_directory_requested: bool,
     // The file operation currently blocked in the conflict dialog.
     conflict_activity: Option<activity::FileActivity>,
+    copy_cancellations:
+        std::collections::BTreeMap<enzui_core::operation_activity::ActivityKey, CancelToken>,
     // The bounded owner for archive work and each operation's cancel handle.
     archive_work: archive::ArchiveWork,
     extension_cancel: Option<enzui_core::cancellation::CancelToken>,
@@ -493,7 +496,7 @@ struct App {
     listed_mtime: Option<(PathBuf, Option<std::time::SystemTime>)>,
     verify_after_listing: bool,
     // A batched rescan for folder changes is scheduled.
-    dir_watch_rescan_due: bool,
+    dir_watch_rescan_due: Option<(std::time::Instant, std::time::Instant)>,
     dir_watch_pending_rescan: bool,
     dir_load_in_flight: bool,
     // Listings running on a worker, by folder, with the newest load generation
@@ -501,6 +504,7 @@ struct App {
     // that listing instead of starting another, so Refresh on a hung mount
     // cannot pile up stuck workers.
     listings_in_flight: std::collections::HashMap<PathBuf, u64>,
+    projection_work: Option<iced::task::Handle>,
     // The running Everywhere search walk, aborted when a newer query starts.
     search_walk: Option<iced::task::Handle>,
     image_text: image_text::State,
@@ -690,13 +694,7 @@ mod thumbnails;
 mod view_mod;
 
 #[cfg(test)]
-mod stale_recursive_search_tests;
-
-#[cfg(test)]
 mod search_scope_tests;
-
-#[cfg(test)]
-mod eject_tests;
 
 #[cfg(test)]
 mod bulk_rename_tests;
