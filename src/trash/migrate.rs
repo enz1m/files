@@ -677,8 +677,6 @@ mod tests {
         assert_eq!(names(&private.join("info")), Vec::<String>::new());
     }
 
-    // The fixture's identical twin lands on the name the first item took, so
-    // a match against it would drop the twin.
     #[test]
     fn identical_private_items_each_get_a_shared_item() {
         let scratch = ScratchDir::new("trash-migrate-twins");
@@ -691,7 +689,15 @@ mod tests {
         let moved = migrate_private_trash(&private, &shared, &home_authority(&shared));
 
         assert_eq!(moved, 2);
-        assert_eq!(names(&shared.join("files")), ["a", "a.1", "a.1.1"]);
+        let files = shared.join("files");
+        let items = names(&files);
+        // Directory iteration order determines which twin reserves a.1 first.
+        assert!(items == ["a", "a.1", "a.1.1"] || items == ["a", "a.1", "a.2"]);
+        assert_eq!(fs::read_to_string(files.join("a")).unwrap(), "unrelated");
+        for name in &items[1..] {
+            assert_eq!(fs::read_to_string(files.join(name)).unwrap(), "twin");
+            assert!(shared.join(format!("info/{name}.trashinfo")).is_file());
+        }
     }
 
     #[test]
