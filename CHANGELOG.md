@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.33 — 2026-12-18
+
+- Files clears cached thumbnails older than 180 days at startup. In General settings, you can now choose to remove items from your home Trash after 30 days. This option is off by default.
+
 ## 0.1.32 — 2026-12-16
 
 - Screen readers can now see and read the app.
