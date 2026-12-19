@@ -13,20 +13,7 @@ static STATIC_MESSAGES: LazyLock<Vec<(String, String)>> = LazyLock::new(|| {
 pub(crate) const ENGLISH: &str = include_str!("../assets/locales/en-US.ftl");
 
 /// Bundled catalogs by language tag; English comes first and holds every message.
-const CATALOGS: [(&str, &str); 12] = [
-    ("en-US", ENGLISH),
-    ("en-GB", include_str!("../assets/locales/en-GB.ftl")),
-    ("ar", include_str!("../assets/locales/ar.ftl")),
-    ("de", include_str!("../assets/locales/de.ftl")),
-    ("es", include_str!("../assets/locales/es.ftl")),
-    ("fr", include_str!("../assets/locales/fr.ftl")),
-    ("hu", include_str!("../assets/locales/hu.ftl")),
-    ("it", include_str!("../assets/locales/it.ftl")),
-    ("nl", include_str!("../assets/locales/nl.ftl")),
-    ("pl", include_str!("../assets/locales/pl.ftl")),
-    ("pt-BR", include_str!("../assets/locales/pt-BR.ftl")),
-    ("sv", include_str!("../assets/locales/sv.ftl")),
-];
+include!(concat!(env!("OUT_DIR"), "/embedded_locales.rs"));
 
 /// Label caches: each bundled catalog, then the pseudo-locale.
 const LABEL_TAGS: [&str; CATALOGS.len() + 1] = {
@@ -59,9 +46,11 @@ fn label_tag() -> &'static str {
 static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
     let mut builder = CatalogBuilder::new();
     for (locale, resource) in CATALOGS {
-        builder
-            .add_resource(locale, resource)
-            .expect("embedded Files catalogs must be valid Fluent");
+        if locale == "en-US" {
+            builder.add_resource(locale, resource).expect("valid English catalog");
+        } else if let Err(error) = builder.add_resource(locale, resource) {
+            eprintln!("warning: skipping invalid locale {locale:?}: {error}");
+        }
     }
     builder.build()
 });
