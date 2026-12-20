@@ -10,9 +10,6 @@ static STATIC_MESSAGES: LazyLock<Vec<(String, String)>> = LazyLock::new(|| {
         .expect("embedded source-label index must be valid")
 });
 
-pub(crate) const ENGLISH: &str = include_str!("../assets/locales/en-US.ftl");
-
-/// Bundled catalogs by language tag; English comes first and holds every message.
 include!(concat!(env!("OUT_DIR"), "/embedded_locales.rs"));
 
 /// Label caches: each bundled catalog, then the pseudo-locale.
