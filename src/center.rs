@@ -67,7 +67,11 @@ pub(crate) fn registry() -> AppFunctionRegistry<CenterCall> {
 }
 
 fn localized_registry() -> AppFunctionRegistry<CenterCall> {
-    let once_or_session = vec![ConsentScope::Once, ConsentScope::Session];
+    let scopes = vec![
+        ConsentScope::Once,
+        ConsentScope::Session,
+        ConsentScope::Always,
+    ];
     let current = FunctionSpec::new(
         "current_folder",
         crate::i18n::tr("Current folder"),
@@ -98,7 +102,7 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
             &["folder", "entries", "truncated", "next_offset", "total"],
         ),
         FunctionRisk::SensitiveRead,
-        once_or_session.clone(),
+        scopes.clone(),
     );
     let open = FunctionSpec::new(
         "open_folder",
@@ -110,7 +114,7 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
         ),
         location_result(),
         FunctionRisk::Mutating,
-        once_or_session.clone(),
+        scopes.clone(),
     );
     let up = FunctionSpec::new(
         "go_up",
@@ -119,7 +123,7 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
         enzui_agent::center::object_schema(json!({}), &[]),
         location_result(),
         FunctionRisk::Mutating,
-        once_or_session.clone(),
+        scopes.clone(),
     );
     let home = FunctionSpec::new(
         "go_home",
@@ -128,7 +132,7 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
         enzui_agent::center::object_schema(json!({}), &[]),
         location_result(),
         FunctionRisk::Mutating,
-        once_or_session,
+        scopes,
     );
     AppFunctionRegistry::from_functions(vec![
         AppFunction::typed(current, |args: PageArgs| CenterCall::CurrentFolder {
