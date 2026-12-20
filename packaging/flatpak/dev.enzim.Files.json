@@ -10,6 +10,8 @@
   "command": "enzim-files",
   "finish-args": [
     "--socket=wayland",
+    "--filesystem=xdg-run/enzui:ro",
+    "--filesystem=~/.local/state/enzui/apps/dev.enzim.Files.credential.json:ro",
     "--talk-name=org.a11y.Bus",
     "--talk-name=dev.enzim.Scanner1",
     "--talk-name=dev.enzim.AI1",
@@ -76,8 +78,10 @@
       "name": "files",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-files",
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --features center --bin enzim-files",
         "install -Dm755 target/release/enzim-files /app/bin/enzim-files",
+        "mkdir -p /app/share/enzui/agent-apps",
+        "/app/bin/enzim-files --export-agent-manifest > /app/share/enzui/agent-apps/dev.enzim.Files.json",
         "install -Dm644 assets/dev.enzim.Files.desktop /app/share/applications/dev.enzim.Files.desktop",
         "install -Dm644 packaging/flatpak/dev.enzim.Files.metainfo.xml /app/share/metainfo/dev.enzim.Files.metainfo.xml",
         "install -Dm644 assets/dev.enzim.Files.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Files.svg",
