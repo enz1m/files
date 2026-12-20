@@ -331,8 +331,8 @@ files-count-cleanup-worker-panicked-during-shutdown-a7c56373 = { $count ->
        *[other]{ $count } クリーンアップ作業員がシャットダウン中にパニックになりました
     }
 files-count-for-1488f220 = { $count ->
-        [one]{ $count } は「{ $arg1 }」に一致します
-       *[other]
+        [one]{ $count } 件が「{ $arg1 }」に一致します
+       *[other]{ $count } 件が「{ $arg1 }」に一致します
     }
 files-create-link-bb42d69c = { "Create Link…" }
 files-created-4a73f3b0 = { "Created " }{ $arg0 }
