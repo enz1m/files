@@ -33,7 +33,7 @@ pub(crate) const WAITING_CALLS_MAX: usize = 16;
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum CenterCall {
     CurrentFolder { offset: usize, limit: usize },
-    OpenFolder { name: String },
+    OpenFolder { parent: String, name: String },
     GoUp,
     GoHome,
 }
@@ -54,6 +54,7 @@ fn default_page_limit() -> usize {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NameArgs {
+    parent: String,
     name: String,
 }
 
@@ -109,13 +110,13 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
         crate::i18n::tr("Open a sub-folder"),
         crate::i18n::tr("Opens the sub-folder of the current folder with this exact name."),
         enzui_agent::center::object_schema(
-            json!({"name": {"type": "string", "minLength": 1, "maxLength": 255}}),
-            &["name"],
+            json!({"parent": {"type":"string","description":"Exact folder returned by current_folder","minLength":1,"maxLength":4096},"name": {"type": "string", "minLength": 1, "maxLength": 255}}),
+            &["parent","name"],
         ),
         location_result(),
         FunctionRisk::Mutating,
-        scopes.clone(),
-    );
+        vec![ConsentScope::Once],
+    ).required_capabilities(vec!["consent.exact-target".into()]);
     let up = FunctionSpec::new(
         "go_up",
         crate::i18n::tr("Go up"),
@@ -141,6 +142,7 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
         })
         .expect("current_folder spec"),
         AppFunction::typed(open, |args: NameArgs| CenterCall::OpenFolder {
+            parent: args.parent,
             name: args.name,
         })
         .expect("open_folder spec"),
@@ -172,6 +174,17 @@ pub(crate) fn display_folder(path: &Path, home: &Path) -> String {
 // A plain name of one directory entry: no separator, no `.`/`..`.
 fn is_plain_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\0')
+}
+
+fn matches_parent(cwd: &Path, home: &Path, parent: &str) -> bool {
+    cwd.to_str().is_some() && display_folder(cwd, home) == parent
+}
+
+#[test]
+fn same_name_under_a_different_parent_is_not_authorized() {
+    let home = Path::new("/home/test");
+    assert!(matches_parent(&home.join("Work"), home, "~/Work"));
+    assert!(!matches_parent(&home.join("Other"), home, "~/Work"));
 }
 
 impl App {
@@ -335,7 +348,16 @@ impl App {
                 page["next_offset"] = if truncated { json!(next) } else { Value::Null };
                 (Task::none(), Ok(page))
             }
-            CenterCall::OpenFolder { name } => {
+            CenterCall::OpenFolder { parent, name } => {
+                if !matches_parent(&self.model.cwd, &self.model.home, &parent) {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "folder_changed",
+                            "Check the current folder before opening a sub-folder.",
+                        )),
+                    );
+                }
                 if !is_plain_name(&name) {
                     return (
                         Task::none(),
