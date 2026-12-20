@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.35 — 2026-12-20
+
+- Open About in Settings to see the app version, licence, website and source code.
+
 ## 0.1.34 — 2026-12-20
 
 - This update includes enzUI support for clearing search fields and more even borders around full-width content.
