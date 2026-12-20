@@ -181,7 +181,6 @@ fn centre_region<'a>(
             } else {
                 crate::i18n::tr("Search this folder\u{2026}")
             })
-            .on_clear(Msg::ToggleSearch)
             .palette(palette.clone())
             .focus_on_mount(true)
             .id(search_field_id())
