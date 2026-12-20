@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.36 — 2026-12-20
+
+- Let Assistant inspect the current folder and request access to a specific subfolder.
+
 ## 0.1.35 — 2026-12-20
 
 - Open About in Settings to see the app version, licence, website and source code.
