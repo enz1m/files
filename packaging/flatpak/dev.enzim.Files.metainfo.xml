@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.37" date="2026-12-20">
+      <description><p>Add Assistant tools to search, open, rename, and move files to Trash.</p></description>
+    </release>
     <release version="0.1.36" date="2026-12-20"><description><p>Let Assistant inspect the current folder and request access to a specific subfolder.</p></description></release>
     <release version="0.1.35" date="2026-12-20"><description><p>Open About in Settings to see the app version, licence, website and source code.</p></description></release>
     <release version="0.1.34" date="2026-12-20"><description><p>This update includes enzUI support for clearing search fields and more even borders around full-width content.</p></description></release>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.37 — 2026-12-20
+
+- Add Assistant tools to search, open, rename, and move files to Trash.
+
 ## 0.1.36 — 2026-12-20
 
 - Let Assistant inspect the current folder and request access to a specific subfolder.
