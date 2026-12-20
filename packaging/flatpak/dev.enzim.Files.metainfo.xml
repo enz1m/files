@@ -23,6 +23,7 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.34" date="2026-12-20"><description><p>This update includes enzUI support for clearing search fields and more even borders around full-width content.</p></description></release>
     <release version="0.1.33" date="2026-12-18"><description><p>Files clears cached thumbnails older than 180 days at startup. In General settings, you can now choose to remove items from your home Trash after 30 days. This option is off by default.</p></description></release>
     <release version="0.1.32" date="2026-12-16"><description><p>Screen readers can now see and read the app.</p></description></release>
     <release version="0.1.31" date="2026-12-16"><description><p>The app command is now enzim-files, and integration with the desktop uses the dev.enzim service names.</p></description></release>
