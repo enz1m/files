@@ -2,6 +2,7 @@
 
 #![deny(unconditional_recursion)]
 
+mod about;
 mod activity;
 mod archive;
 mod atomic_publish;

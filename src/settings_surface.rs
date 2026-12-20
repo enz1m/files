@@ -62,7 +62,7 @@ use crate::dialog::{
     AUTO_EMPTY_TRASH_DESCRIPTION, AUTO_EMPTY_TRASH_LABEL, FOLDERS_FIRST_DESCRIPTION,
     SHOW_HIDDEN_DESCRIPTION, SINGLE_CLICK_DESCRIPTION, SINGLE_CLICK_LABEL, SORT_KEY_LABELS,
     SORT_KEYS, SORT_ORDER_LABELS, VIEW_MODE_LABELS, VIEW_MODES, VIEW_SETTINGS_SCOPE,
-    VISIBLE_COLUMNS_LABEL, about_page_body, extensions_page_body, sort_key_index, view_mode_index,
+    VISIBLE_COLUMNS_LABEL, extensions_page_body, sort_key_index, view_mode_index,
 };
 use crate::message::Msg;
 use crate::model::{Model, SettingsSection};
@@ -320,8 +320,6 @@ pub(crate) fn view_settings<'a>(
         .into_element(),
     );
 
-    let about_body = about_page_body(theme, window);
-
     // `into_surface` ignores adaptive presentation; the hosted path consumes it.
     let settings = enz_settings_dialog::<Msg>(settled_key.is_some(), window)
         .title(crate::i18n::tr("Settings"))
@@ -348,7 +346,7 @@ pub(crate) fn view_settings<'a>(
         )
         .page(
             SettingsPage::new(SettingsSection::ABOUT_ID, crate::i18n::tr("About")),
-            about_body,
+            crate::about::INFO.page(Msg::AboutLink),
         )
         .selected(model.settings_page.id())
         .on_select(Msg::SelectSettingsPage)

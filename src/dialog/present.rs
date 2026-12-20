@@ -221,41 +221,6 @@ pub(super) fn present_sized<'a>(
         .into_element()
 }
 
-pub(crate) const ABOUT_DESCRIPTION: &str =
-    "A file manager for browsing, organizing and sharing your files.";
-
-pub(crate) fn about_page_body<'a>(_theme: &EnzTheme, _window: iced::Size) -> Element<'a, Msg> {
-    let mark = iced::widget::svg(iced::widget::svg::Handle::from_memory(
-        include_bytes!("../../assets/dev.enzim.Files.svg").as_slice(),
-    ))
-    .width(64)
-    .height(64);
-    column![
-        mark,
-        enz_text(crate::i18n::tr("Files"))
-            .size(TextSize::Title1)
-            .width(Length::Fill)
-            .align(enzui_widgets::text::TextAlign::Center),
-        enz_text(crate::i18n::format(
-            "files-version-7b947319",
-            &[("arg0", env!("CARGO_PKG_VERSION").to_owned())]
-        ))
-        .size(TextSize::Footnote)
-        .tone(TextTone::Muted)
-        .width(Length::Fill)
-        .align(enzui_widgets::text::TextAlign::Center),
-        enz_text(crate::i18n::tr(ABOUT_DESCRIPTION))
-            .tone(TextTone::Muted)
-            .width(Length::Fill)
-            .align(enzui_widgets::text::TextAlign::Center),
-    ]
-    .spacing(8)
-    .padding(iced::Padding::ZERO.top(24.0))
-    .align_x(iced::Alignment::Center)
-    .width(Length::Fill)
-    .into()
-}
-
 // The Extensions page body.
 //
 // A disabled feature schedules no background work: the gating reducer arms read

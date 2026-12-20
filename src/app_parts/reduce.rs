@@ -399,6 +399,10 @@ impl App {
             Msg::ToggleToolbarOverflow => self.view_toggle_toolbar_overflow(message),
             Msg::CloseToolbarOverflow => self.view_close_toolbar_overflow(message),
             Msg::FilesMenu(event) => self.view_files_menu(&event),
+            Msg::AboutLink(link) => {
+                link.open();
+                Task::none()
+            }
             Msg::SelectSettingsPage(..) => self.view_select_settings_page(message),
             Msg::SettingsStackedBack => {
                 self.model.settings_page_open = false;

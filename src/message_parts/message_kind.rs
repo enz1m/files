@@ -325,6 +325,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
 
             Self::Window(..) => "Window",
             Self::DialogEvent(..) => "DialogEvent",
+            Self::AboutLink(_) => "AboutLink",
             Self::SelectSettingsPage(..) => "SelectSettingsPage",
             Self::SettingsStackedBack => "SettingsStackedBack",
             Self::BeginInstallExtension => "BeginInstallExtension",

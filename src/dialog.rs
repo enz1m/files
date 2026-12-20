@@ -139,6 +139,7 @@ pub(crate) use storage_dialogs::{
 };
 
 pub(crate) use history_dialogs::{BROWSE_TITLE, VERSIONS_TITLE, browse_history, previous_versions};
+pub(crate) use present::extensions_page_body;
 use present::present_sized;
 pub(crate) use present::{
     AUTO_EMPTY_TRASH_DESCRIPTION, AUTO_EMPTY_TRASH_LABEL, Action, FOLDERS_FIRST_DESCRIPTION,
@@ -147,7 +148,6 @@ pub(crate) use present::{
     VIEW_MODES, VISIBLE_COLUMNS_LABEL, delete_confirm, device_confirm, mount_question, present,
     sort_key_index, view_mode_index,
 };
-pub(crate) use present::{about_page_body, extensions_page_body};
 pub(crate) use properties::{BackupInfo, VIEW_SETTINGS_SCOPE, properties};
 pub(crate) use search_dialogs::{FILTER_DATES, FILTER_TYPES};
 pub(crate) use search_dialogs::{bulk_rename, search_filters_surface};

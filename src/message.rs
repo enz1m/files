@@ -16,6 +16,7 @@ mod message_kind;
 
 #[derive(Clone, Debug)]
 pub(crate) enum Msg {
+    AboutLink(enzui_widgets::about_dialog::AboutLink),
     // Shared XDG theme-file, watcher, and desktop appearance event.
     Theme(Box<enzui_core::theme_file::integration::ThemeEvent>),
 
