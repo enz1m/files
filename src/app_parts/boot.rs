@@ -603,6 +603,8 @@ impl App {
             model,
             #[cfg(feature = "center")]
             waiting_center_calls: Vec::new(),
+            #[cfg(feature = "center")]
+            pending_trash_center: Vec::new(),
             window_width: 0.0,
             window_height: 0.0,
             dialogs: enzui_widgets::modal_host::DialogStack::new(),

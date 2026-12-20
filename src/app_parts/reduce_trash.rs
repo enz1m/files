@@ -62,6 +62,12 @@ impl App {
         } else {
             TerminalOutcome::Failed
         };
+        #[cfg(feature = "center")]
+        self.answer_pending_trash_center(
+            activity,
+            outcome.failed.is_empty() && !outcome.trashed.is_empty(),
+            &summary,
+        );
         self.finish_file_activity(activity, outcome.trashed.len(), terminal, summary.clone());
         let now_ms = journal::now_ms();
         let mut tally = JournalAdmissionTally::default();

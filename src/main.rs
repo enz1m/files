@@ -344,6 +344,8 @@ struct App {
     // Listing calls admitted while a folder was still loading.
     #[cfg(feature = "center")]
     waiting_center_calls: Vec<(enzui_agent::center::CenterCall, crate::center::CenterCall)>,
+    #[cfg(feature = "center")]
+    pending_trash_center: Vec<(activity::FileActivity, enzui_agent::center::CenterCall, String, String)>,
     // Native size feeds dialog limits and asynchronous thumbnail scheduling.
     window_width: f32,
     // The live window height from `Resized`, for the settings dialog geometry.
