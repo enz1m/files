@@ -559,6 +559,8 @@ fn directory_body<'a>(
     };
     // Ctrl+wheel over the file view zooms it instead of scrolling it.
     let body = enz_zoom_wheel(body, Msg::Zoom).into_element();
+    // Paired enzimOS Server share protection header above the list.
+    let server_header = super::server_strip::header_strip(model, theme, content_width);
     // The folder's repository, in a status strip below the list. A column
     // whose optional child comes after the list, so the list keeps its place
     // in the tree when the strip appears.
@@ -575,6 +577,7 @@ fn directory_body<'a>(
     });
     iced::widget::Column::with_children(
         [
+            server_header.unwrap_or_else(|| iced::widget::Space::new().into()),
             pending.unwrap_or_else(|| iced::widget::Space::new().into()),
             body,
         ]

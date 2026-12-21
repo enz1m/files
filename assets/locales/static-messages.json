@@ -40,12 +40,20 @@
     "files-acceptance-cc7ee4cb"
   ],
   [
+    "Access",
+    "files-server-field-access"
+  ],
+  [
     "Accessed",
     "files-accessed-5a700e09"
   ],
   [
     "Account",
     "files-share-account"
+  ],
+  [
+    "Account access changed",
+    "files-server-reason-access-changed"
   ],
   [
     "Add Cloud Drive",
@@ -120,6 +128,10 @@
     "files-archive-3054c383"
   ],
   [
+    "Array: not protected",
+    "files-server-array-unprotected"
+  ],
+  [
     "Ask each time",
     "files-label-3be0feca7417"
   ],
@@ -166,6 +178,10 @@
   [
     "Backup",
     "files-backup-aeadfce0"
+  ],
+  [
+    "Backup scheduled",
+    "files-server-backup-scheduled"
   ],
   [
     "Backup started. You can keep working while it runs.",
@@ -872,6 +888,10 @@
     "files-earlier-versions-could-not-be-listed-e16a27bc"
   ],
   [
+    "Editable",
+    "files-server-editable"
+  ],
+  [
     "Eject",
     "files-eject-08b43599"
   ],
@@ -890,6 +910,10 @@
   [
     "Encrypted",
     "files-encrypted-f45aef6e"
+  ],
+  [
+    "Encryption",
+    "files-server-field-encryption"
   ],
   [
     "Enter a server and share",
@@ -990,6 +1014,18 @@
   [
     "FFmpeg is not installed. Merged video and audio formats are unavailable; single-stream formats still work.",
     "files-ffmpeg-is-not-installed-merged-video-dbbc78aa"
+  ],
+  [
+    "Fast mirror",
+    "files-server-fast-mirror"
+  ],
+  [
+    "Fast mirror: survives 1 disk failure",
+    "files-server-fast-mirror-1"
+  ],
+  [
+    "Fast: not protected",
+    "files-server-fast-unprotected"
   ],
   [
     "Feature settings saved but durability is uncertain",
@@ -1156,6 +1192,10 @@
     "files-forward-49cd8f62"
   ],
   [
+    "Free space",
+    "files-server-field-free-space"
+  ],
+  [
     "Galaxy S23",
     "files-galaxy-s23-9d7d5c8a"
   ],
@@ -1204,6 +1244,10 @@
     "files-share-guest"
   ],
   [
+    "Healthy",
+    "files-server-healthy"
+  ],
+  [
     "Home",
     "files-home-687f27fa"
   ],
@@ -1234,6 +1278,10 @@
   [
     "Images",
     "files-label-be7e2f201293"
+  ],
+  [
+    "Imported storage",
+    "files-server-imported"
   ],
   [
     "Include every folder below the current location.",
@@ -1466,6 +1514,10 @@
   [
     "Merge",
     "files-label-8851aaa7d08c"
+  ],
+  [
+    "Mirrored: survives 1 disk failure",
+    "files-server-mirrored-1"
   ],
   [
     "Missing extension manifest",
@@ -1704,8 +1756,20 @@
     "files-not-an-iso-disk-image-32318561"
   ],
   [
+    "Not backed up",
+    "files-server-not-backed-up"
+  ],
+  [
     "Not connected",
     "files-not-connected-0303e182"
+  ],
+  [
+    "Not encrypted",
+    "files-server-not-encrypted"
+  ],
+  [
+    "Not exposed",
+    "files-server-not-exposed"
   ],
   [
     "Not mounted",
@@ -1778,6 +1842,10 @@
   [
     "Numbering",
     "files-label-7b3ffc4c2065"
+  ],
+  [
+    "Offline (cached)",
+    "files-server-offline-cached-short"
   ],
   [
     "Older",
@@ -2020,6 +2088,34 @@
     "files-places-83bedc47"
   ],
   [
+    "Pool",
+    "files-server-field-pool"
+  ],
+  [
+    "Pool degraded",
+    "files-server-pool-degraded"
+  ],
+  [
+    "Pool experienced a disk incident",
+    "files-server-reason-member-loss"
+  ],
+  [
+    "Pool membership changed",
+    "files-server-reason-pool-changed"
+  ],
+  [
+    "Pool offline",
+    "files-server-pool-offline"
+  ],
+  [
+    "Pool status",
+    "files-server-field-pool-status"
+  ],
+  [
+    "Pool was quarantined after a fault",
+    "files-server-reason-quarantine"
+  ],
+  [
     "Preview",
     "files-preview-18b58a10"
   ],
@@ -2044,6 +2140,14 @@
     "files-previous-tab-9c8dd05c"
   ],
   [
+    "Previous versions",
+    "files-server-previous-versions"
+  ],
+  [
+    "Previous versions available",
+    "files-server-previous-versions-available"
+  ],
+  [
     "Print…",
     "files-print-pdf"
   ],
@@ -2064,8 +2168,40 @@
     "files-properties-82beb8ee"
   ],
   [
+    "Protected",
+    "files-server-protected"
+  ],
+  [
+    "Protected: SnapRAID parity",
+    "files-server-snapraid"
+  ],
+  [
+    "Protected: survives 1 disk failure",
+    "files-server-protected-1"
+  ],
+  [
+    "Protection",
+    "files-server-field-protection"
+  ],
+  [
+    "Protection unknown",
+    "files-server-protection-unknown"
+  ],
+  [
     "Protocol",
     "files-protocol-482be421"
+  ],
+  [
+    "RAIDZ1: survives 1 disk failure",
+    "files-server-raidz1"
+  ],
+  [
+    "RAIDZ2: survives 2 disk failures",
+    "files-server-raidz2"
+  ],
+  [
+    "RAIDZ3: survives 3 disk failures",
+    "files-server-raidz3"
   ],
   [
     "Read",
@@ -2076,8 +2212,20 @@
     "files-read-only-72bb9089"
   ],
   [
+    "Read-only until the owner renews access",
+    "files-server-readonly-renewal"
+  ],
+  [
     "Ready",
     "files-ready-33175658"
+  ],
+  [
+    "Reason",
+    "files-server-field-reason"
+  ],
+  [
+    "Rebuilding pool",
+    "files-server-rebuilding-pool"
   ],
   [
     "Recent",
@@ -2222,6 +2370,10 @@
   [
     "Renaming 1 item",
     "files-renaming-1-item-1054b27d"
+  ],
+  [
+    "Renew access",
+    "files-server-renew-access-short"
   ],
   [
     "Reorder saved — durability uncertain",
@@ -2400,6 +2552,18 @@
     "files-server-address-8be89710"
   ],
   [
+    "Server offline (cached status)",
+    "files-server-offline-cached"
+  ],
+  [
+    "Server protection",
+    "files-server-section-title"
+  ],
+  [
+    "Server restarted while editing was active",
+    "files-server-reason-unclean-restart"
+  ],
+  [
     "Servers",
     "files-servers-68d7beb6"
   ],
@@ -2458,6 +2622,10 @@
   [
     "Sign in with an account",
     "files-share-sign-in"
+  ],
+  [
+    "Single disk: not protected",
+    "files-server-single-disk-unprotected"
   ],
   [
     "Single-click to open",
@@ -2534,6 +2702,18 @@
   [
     "Stop Calculating",
     "files-stop-calculating-585fb120"
+  ],
+  [
+    "Super safe",
+    "files-server-super-safe"
+  ],
+  [
+    "Super safe: survives 1 disk failure",
+    "files-server-super-safe-1"
+  ],
+  [
+    "Super safe: survives 2 disk failures",
+    "files-server-super-safe-2"
   ],
   [
     "System",
@@ -3602,6 +3782,10 @@
   [
     "its files have no folder path here because the GVfs file bridge is not running",
     "files-its-files-have-no-folder-path-79e6da40"
+  ],
+  [
+    "just now",
+    "files-server-just-now"
   ],
   [
     "main window is not ready",

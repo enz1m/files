@@ -10840,5 +10840,353 @@
     "kind": "text",
     "id": "files-servers-68d7beb6",
     "pattern": "{ \"Servers\" }"
+  },
+  {
+    "source": "Super safe: survives 2 disk failures",
+    "kind": "text",
+    "id": "files-server-super-safe-2",
+    "pattern": "{ \"Super safe: survives 2 disk failures\" }"
+  },
+  {
+    "source": "Protected: survives 1 disk failure",
+    "kind": "text",
+    "id": "files-server-protected-1",
+    "pattern": "{ \"Protected: survives 1 disk failure\" }"
+  },
+  {
+    "source": "Protected: survives { $count } disk failures",
+    "kind": "text",
+    "id": "files-server-protected-survives-n",
+    "pattern": "Protected: survives { $count } disk failures"
+  },
+  {
+    "source": "Protected",
+    "kind": "text",
+    "id": "files-server-protected",
+    "pattern": "{ \"Protected\" }"
+  },
+  {
+    "source": "Fast mirror: survives 1 disk failure",
+    "kind": "text",
+    "id": "files-server-fast-mirror-1",
+    "pattern": "{ \"Fast mirror: survives 1 disk failure\" }"
+  },
+  {
+    "source": "Fast: not protected",
+    "kind": "text",
+    "id": "files-server-fast-unprotected",
+    "pattern": "{ \"Fast: not protected\" }"
+  },
+  {
+    "source": "Single disk: not protected",
+    "kind": "text",
+    "id": "files-server-single-disk-unprotected",
+    "pattern": "{ \"Single disk: not protected\" }"
+  },
+  {
+    "source": "Mirrored: survives 1 disk failure",
+    "kind": "text",
+    "id": "files-server-mirrored-1",
+    "pattern": "{ \"Mirrored: survives 1 disk failure\" }"
+  },
+  {
+    "source": "Mirrored: survives { $count } disk failures",
+    "kind": "text",
+    "id": "files-server-mirrored-survives-n",
+    "pattern": "Mirrored: survives { $count } disk failures"
+  },
+  {
+    "source": "RAIDZ1: survives 1 disk failure",
+    "kind": "text",
+    "id": "files-server-raidz1",
+    "pattern": "{ \"RAIDZ1: survives 1 disk failure\" }"
+  },
+  {
+    "source": "RAIDZ2: survives 2 disk failures",
+    "kind": "text",
+    "id": "files-server-raidz2",
+    "pattern": "{ \"RAIDZ2: survives 2 disk failures\" }"
+  },
+  {
+    "source": "RAIDZ3: survives 3 disk failures",
+    "kind": "text",
+    "id": "files-server-raidz3",
+    "pattern": "{ \"RAIDZ3: survives 3 disk failures\" }"
+  },
+  {
+    "source": "Protected: SnapRAID parity",
+    "kind": "text",
+    "id": "files-server-snapraid",
+    "pattern": "{ \"Protected: SnapRAID parity\" }"
+  },
+  {
+    "source": "Array: not protected",
+    "kind": "text",
+    "id": "files-server-array-unprotected",
+    "pattern": "{ \"Array: not protected\" }"
+  },
+  {
+    "source": "Imported storage",
+    "kind": "text",
+    "id": "files-server-imported",
+    "pattern": "{ \"Imported storage\" }"
+  },
+  {
+    "source": "Protection unknown",
+    "kind": "text",
+    "id": "files-server-protection-unknown",
+    "pattern": "{ \"Protection unknown\" }"
+  },
+  {
+    "source": "Pool degraded",
+    "kind": "text",
+    "id": "files-server-pool-degraded",
+    "pattern": "{ \"Pool degraded\" }"
+  },
+  {
+    "source": "Rebuilding pool",
+    "kind": "text",
+    "id": "files-server-rebuilding-pool",
+    "pattern": "{ \"Rebuilding pool\" }"
+  },
+  {
+    "source": "Rebuilding ({ $progress })",
+    "kind": "text",
+    "id": "files-server-rebuilding-progress",
+    "pattern": "Rebuilding ({ $progress })"
+  },
+  {
+    "source": "Pool offline",
+    "kind": "text",
+    "id": "files-server-pool-offline",
+    "pattern": "{ \"Pool offline\" }"
+  },
+  {
+    "source": "Healthy",
+    "kind": "text",
+    "id": "files-server-healthy",
+    "pattern": "{ \"Healthy\" }"
+  },
+  {
+    "source": "Editable",
+    "kind": "text",
+    "id": "files-server-editable",
+    "pattern": "{ \"Editable\" }"
+  },
+  {
+    "source": "Read-only until the owner renews access",
+    "kind": "text",
+    "id": "files-server-readonly-renewal",
+    "pattern": "{ \"Read-only until the owner renews access\" }"
+  },
+  {
+    "source": "Pool experienced a disk incident",
+    "kind": "text",
+    "id": "files-server-reason-member-loss",
+    "pattern": "{ \"Pool experienced a disk incident\" }"
+  },
+  {
+    "source": "Server restarted while editing was active",
+    "kind": "text",
+    "id": "files-server-reason-unclean-restart",
+    "pattern": "{ \"Server restarted while editing was active\" }"
+  },
+  {
+    "source": "Pool was quarantined after a fault",
+    "kind": "text",
+    "id": "files-server-reason-quarantine",
+    "pattern": "{ \"Pool was quarantined after a fault\" }"
+  },
+  {
+    "source": "Account access changed",
+    "kind": "text",
+    "id": "files-server-reason-access-changed",
+    "pattern": "{ \"Account access changed\" }"
+  },
+  {
+    "source": "Pool membership changed",
+    "kind": "text",
+    "id": "files-server-reason-pool-changed",
+    "pattern": "{ \"Pool membership changed\" }"
+  },
+  {
+    "source": "Not exposed",
+    "kind": "text",
+    "id": "files-server-not-exposed",
+    "pattern": "{ \"Not exposed\" }"
+  },
+  {
+    "source": "Previous versions available",
+    "kind": "text",
+    "id": "files-server-previous-versions-available",
+    "pattern": "{ \"Previous versions available\" }"
+  },
+  {
+    "source": "Previous versions",
+    "kind": "text",
+    "id": "files-server-previous-versions",
+    "pattern": "{ \"Previous versions\" }"
+  },
+  {
+    "source": "Previous versions ({ $count })",
+    "kind": "text",
+    "id": "files-server-previous-versions-count",
+    "pattern": "Previous versions ({ $count })"
+  },
+  {
+    "source": "Backed up { $time }",
+    "kind": "text",
+    "id": "files-server-backed-up-at",
+    "pattern": "Backed up { $time }"
+  },
+  {
+    "source": "Backup scheduled",
+    "kind": "text",
+    "id": "files-server-backup-scheduled",
+    "pattern": "{ \"Backup scheduled\" }"
+  },
+  {
+    "source": "Not backed up",
+    "kind": "text",
+    "id": "files-server-not-backed-up",
+    "pattern": "{ \"Not backed up\" }"
+  },
+  {
+    "source": "just now",
+    "kind": "text",
+    "id": "files-server-just-now",
+    "pattern": "{ \"just now\" }"
+  },
+  {
+    "source": "{ $count } min ago",
+    "kind": "text",
+    "id": "files-server-minutes-ago",
+    "pattern": "{ $count } min ago"
+  },
+  {
+    "source": "{ $count } h ago",
+    "kind": "text",
+    "id": "files-server-hours-ago",
+    "pattern": "{ $count } h ago"
+  },
+  {
+    "source": "{ $count } d ago",
+    "kind": "text",
+    "id": "files-server-days-ago",
+    "pattern": "{ $count } d ago"
+  },
+  {
+    "source": "{ $free } free",
+    "kind": "text",
+    "id": "files-server-free-space",
+    "pattern": "{ $free } free"
+  },
+  {
+    "source": "{ $free } free of { $total }",
+    "kind": "text",
+    "id": "files-server-free-of-total",
+    "pattern": "{ $free } free of { $total }"
+  },
+  {
+    "source": "Not encrypted",
+    "kind": "text",
+    "id": "files-server-not-encrypted",
+    "pattern": "{ \"Not encrypted\" }"
+  },
+  {
+    "source": "Server offline (cached status)",
+    "kind": "text",
+    "id": "files-server-offline-cached",
+    "pattern": "{ \"Server offline (cached status)\" }"
+  },
+  {
+    "source": "Server protection",
+    "kind": "text",
+    "id": "files-server-section-title",
+    "pattern": "{ \"Server protection\" }"
+  },
+  {
+    "source": "Protection",
+    "kind": "text",
+    "id": "files-server-field-protection",
+    "pattern": "{ \"Protection\" }"
+  },
+  {
+    "source": "Pool status",
+    "kind": "text",
+    "id": "files-server-field-pool-status",
+    "pattern": "{ \"Pool status\" }"
+  },
+  {
+    "source": "Access",
+    "kind": "text",
+    "id": "files-server-field-access",
+    "pattern": "{ \"Access\" }"
+  },
+  {
+    "source": "Reason",
+    "kind": "text",
+    "id": "files-server-field-reason",
+    "pattern": "{ \"Reason\" }"
+  },
+  {
+    "source": "Free space",
+    "kind": "text",
+    "id": "files-server-field-free-space",
+    "pattern": "{ \"Free space\" }"
+  },
+  {
+    "source": "Encryption",
+    "kind": "text",
+    "id": "files-server-field-encryption",
+    "pattern": "{ \"Encryption\" }"
+  },
+  {
+    "source": "Pool",
+    "kind": "text",
+    "id": "files-server-field-pool",
+    "pattern": "{ \"Pool\" }"
+  },
+  {
+    "source": "Offline (cached)",
+    "kind": "text",
+    "id": "files-server-offline-cached-short",
+    "pattern": "{ \"Offline (cached)\" }"
+  },
+  {
+    "source": "Renew access",
+    "kind": "text",
+    "id": "files-server-renew-access-short",
+    "pattern": "{ \"Renew access\" }"
+  },
+  {
+    "source": "Super safe",
+    "kind": "text",
+    "id": "files-server-super-safe",
+    "pattern": "{ \"Super safe\" }"
+  },
+  {
+    "source": "Super safe: survives 1 disk failure",
+    "kind": "text",
+    "id": "files-server-super-safe-1",
+    "pattern": "{ \"Super safe: survives 1 disk failure\" }"
+  },
+  {
+    "source": "Super safe: survives { $count } disk failures",
+    "kind": "text",
+    "id": "files-server-super-safe-survives-n",
+    "pattern": "Super safe: survives { $count } disk failures"
+  },
+  {
+    "source": "Fast mirror",
+    "kind": "text",
+    "id": "files-server-fast-mirror",
+    "pattern": "{ \"Fast mirror\" }"
+  },
+  {
+    "source": "Fast mirror: survives { $count } disk failures",
+    "kind": "text",
+    "id": "files-server-fast-mirror-survives-n",
+    "pattern": "Fast mirror: survives { $count } disk failures"
   }
 ]

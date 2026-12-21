@@ -255,12 +255,16 @@ fn backups_group<'a>(backup: BackupInfo) -> Element<'a, Msg> {
 }
 
 pub(crate) fn properties<'a>(
-    theme: &EnzTheme,
+    theme: &'a EnzTheme,
     info: &PropertiesInfo,
     art: Option<enzui_widgets::icon::IconSource>,
     perms_expanded: bool,
     dirty: bool,
     backup: Option<BackupInfo>,
+    server_protection: Option<(
+        &'a crate::server_link::ServerSnapshot,
+        &'a crate::server_link::ShareProtection,
+    )>,
     window: iced::Size,
 ) -> Element<'a, Msg> {
     let sp = &theme.spacing;
@@ -466,6 +470,10 @@ pub(crate) fn properties<'a>(
         None => title,
     };
     let body: Element<'a, Msg> = column![title, meta_group, permissions,]
+        .extend(
+            server_protection
+                .map(|(server, share)| crate::view::server_strip::properties_group(server, share, theme)),
+        )
         .extend(backup.map(backups_group))
         .spacing(sp.lg())
         .width(Length::Fill)

@@ -558,6 +558,8 @@ pub(crate) struct Model {
     pub(crate) cloud: Option<crate::mount_service::CloudState>,
     // The cloud services the mount service can add; empty without it.
     pub(crate) cloud_providers: Vec<crate::mount_service::CloudProvider>,
+    // Cached paired-server share protection metadata from `dev.enzim.ServerLink1`.
+    pub(crate) server_shares: Vec<crate::server_link::ServerSnapshot>,
 
     // The entry to select and focus once the next directory load
     // lands, such as the name an inline rename just published.
