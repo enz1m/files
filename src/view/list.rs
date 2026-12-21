@@ -563,7 +563,8 @@ fn entry_row<'a>(
 
     // Decorative: the row surface already announces the name. The reserved icon
     // slot keeps every name at one x-origin, and long names elide.
-    let primary: Element<'a, Msg> = row![
+    let location = super::search_result_location(model, entry);
+    let mut primary_row = row![
         crate::icon::entry_element(
             model,
             entry,
@@ -576,13 +577,23 @@ fn entry_row<'a>(
             .size(TextSize::Body)
             .text_color(palette.text)
             .a11y(IconLabelA11y::Decorative)
-            .fill(true),
+            .fill(location.is_none()),
     ]
     .mirrored(crate::i18n::rtl())
     .spacing(icon_text_gap(theme))
     .align_y(Alignment::Center)
-    .width(Length::Fill)
-    .into();
+    .width(Length::Fill);
+    if let Some(location) = location {
+        primary_row = primary_row.push(
+            enz_icon_label("", location)
+                .display(IconLabelDisplay::TitleOnly)
+                .size(TextSize::Caption)
+                .text_color(palette.text_muted)
+                .a11y(IconLabelA11y::Decorative)
+                .fill(true),
+        );
+    }
+    let primary: Element<'a, Msg> = primary_row.into();
     let meta = |s: String| -> Element<'a, Msg> {
         enz_table_text_cell(s)
             .align(if crate::i18n::rtl() {

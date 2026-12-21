@@ -187,3 +187,19 @@ pub(crate) fn shell_geometry(
 }
 
 mod native_transfer;
+
+// Relative subfolder path for an entry shown in recursive search results.
+pub(crate) fn search_result_location(model: &Model, entry: &crate::model::FileEntry) -> Option<String> {
+    if !model.search_active
+        || model.search_scope != crate::model::SearchScope::Everywhere
+        || model.search_query.is_empty()
+    {
+        return None;
+    }
+    let parent = entry.path.parent()?;
+    let rel = parent.strip_prefix(&model.cwd).ok()?;
+    if rel.as_os_str().is_empty() {
+        return None;
+    }
+    Some(rel.to_string_lossy().into_owned())
+}

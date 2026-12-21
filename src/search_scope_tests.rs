@@ -93,3 +93,49 @@ fn escape_closes_search_and_clears_query() {
     assert!(app.model.search_query.is_empty());
     assert!(app.model.search_results.is_empty());
 }
+
+#[test]
+fn recursive_search_results_report_relative_subfolder_location() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut app, _) = crate::App::new();
+    app.model.cwd = dir.path().to_path_buf();
+
+    let direct = FileEntry {
+        path: dir.path().join("alpha.txt"),
+        name: "alpha.txt".into(),
+        kind: crate::model::EntryKind::File,
+        size: 1,
+        modified: None,
+        mime: "text/plain".into(),
+        is_hidden: false,
+    };
+    let nested = FileEntry {
+        path: dir.path().join("subA/nested.txt"),
+        name: "nested.txt".into(),
+        ..direct.clone()
+    };
+    let deeper = FileEntry {
+        path: dir.path().join("subA/deep/nested.txt"),
+        name: "nested.txt".into(),
+        ..direct.clone()
+    };
+
+    assert_eq!(crate::view::search_result_location(&app.model, &nested), None);
+
+    app.model.search_active = true;
+    app.model.search_scope = crate::model::SearchScope::Everywhere;
+    app.model.search_query = "nested".into();
+
+    assert_eq!(crate::view::search_result_location(&app.model, &direct), None);
+    assert_eq!(
+        crate::view::search_result_location(&app.model, &nested).as_deref(),
+        Some("subA")
+    );
+    assert_eq!(
+        crate::view::search_result_location(&app.model, &deeper).as_deref(),
+        Some("subA/deep")
+    );
+
+    app.model.search_scope = crate::model::SearchScope::Folder;
+    assert_eq!(crate::view::search_result_location(&app.model, &nested), None);
+}
