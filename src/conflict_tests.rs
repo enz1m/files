@@ -341,9 +341,6 @@ fn cancelling_a_conflict_queue_leaves_the_remaining_items_alone() {
             enzui_core::modal::DismissCause::Escape,
         ),
     ));
-    assert!(app.model.conflicts.is_some());
-
-    let _ = app.update(Msg::CancelConflicts);
     assert!(app.model.conflicts.is_none(), "Cancel closes the dialog");
     assert_eq!(
         app.model
@@ -637,4 +634,53 @@ fn pasting_a_folder_into_its_own_subfolder_is_refused() {
         ));
     }
     assert_eq!(fs::read_dir(folder.join("sub")).unwrap().count(), 0);
+}
+
+
+#[test]
+fn keep_both_saves_renamed_sibling_for_copy_and_cut() {
+    let fx = Fixture::new("keep-both");
+    let src_copy = fx.write_src("report.txt", "NEW-COPY");
+    fx.write_dst("report.txt", "OLD-COPY");
+
+    let mut app = fx.app();
+    fx.paste(&mut app, std::slice::from_ref(&src_copy), true);
+    assert!(app.model.conflicts.is_some());
+    fx.resolve(&mut app, ConflictChoice::KeepBoth);
+    assert!(app.model.conflicts.is_none());
+    assert_eq!(fs::read_to_string(fx.dst.join("report.txt")).unwrap(), "OLD-COPY");
+    assert_eq!(fs::read_to_string(fx.dst.join("report (2).txt")).unwrap(), "NEW-COPY");
+    assert!(src_copy.exists());
+
+    let src_cut = fx.write_src("notes.txt", "NEW-CUT");
+    fx.write_dst("notes.txt", "OLD-CUT");
+    fx.paste(&mut app, std::slice::from_ref(&src_cut), false);
+    assert!(app.model.conflicts.is_some());
+    fx.resolve(&mut app, ConflictChoice::KeepBoth);
+    assert!(app.model.conflicts.is_none());
+    assert_eq!(fs::read_to_string(fx.dst.join("notes.txt")).unwrap(), "OLD-CUT");
+    assert_eq!(fs::read_to_string(fx.dst.join("notes (2).txt")).unwrap(), "NEW-CUT");
+    assert!(!src_cut.exists());
+}
+
+#[test]
+fn keep_both_with_apply_to_all_keeps_every_remaining_conflict() {
+    let fx = Fixture::new("keep-both-all");
+    let sources: Vec<PathBuf> = ["a.txt", "b.txt"]
+        .iter()
+        .map(|n| fx.write_src(n, &format!("SRC-{n}")))
+        .collect();
+    for n in ["a.txt", "b.txt"] {
+        fx.write_dst(n, &format!("DST-{n}"));
+    }
+
+    let mut app = fx.app();
+    fx.paste(&mut app, &sources, true);
+    let _ = app.update(Msg::SetApplyToAllConflicts(true));
+    fx.resolve(&mut app, ConflictChoice::KeepBoth);
+    assert!(app.model.conflicts.is_none());
+    assert_eq!(fs::read_to_string(fx.dst.join("a.txt")).unwrap(), "DST-a.txt");
+    assert_eq!(fs::read_to_string(fx.dst.join("a (2).txt")).unwrap(), "SRC-a.txt");
+    assert_eq!(fs::read_to_string(fx.dst.join("b.txt")).unwrap(), "DST-b.txt");
+    assert_eq!(fs::read_to_string(fx.dst.join("b (2).txt")).unwrap(), "SRC-b.txt");
 }

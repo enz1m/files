@@ -1859,3 +1859,4 @@ files-print-pdf = { "Stampa…" }
 files-scan-document = { "Scansiona…" }
 files-empty-trash-automatically-faf20f89 = { "Svuota il cestino automaticamente" }
 files-permanently-delete-items-that-have-been-abe371bc = { "Elimina definitivamente gli elementi che sono nel cestino da più di 30 giorni." }
+files-keep-both = { "Mantieni entrambi" }

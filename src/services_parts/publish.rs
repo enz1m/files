@@ -1213,6 +1213,26 @@ pub(crate) fn perform_conflict_choice_with_progress(
     let mut published_children = false;
     let outcome = match (mode, choice) {
         (_, ConflictChoice::Skip) => ItemOutcome::Skipped,
+        (ClipMode::Cut, ConflictChoice::KeepBoth) => {
+            let unique = crate::conflict::unique_sibling_path(
+                src,
+                dst.parent().unwrap_or_else(|| Path::new(".")),
+            );
+            match super::stage::move_replacing_with(src, &unique, MoveSeams::PLACE) {
+                Ok(()) => ItemOutcome::Moved,
+                Err(e) => ItemOutcome::Failed(e),
+            }
+        }
+        (ClipMode::Copy, ConflictChoice::KeepBoth) => {
+            let unique = crate::conflict::unique_sibling_path(
+                src,
+                dst.parent().unwrap_or_else(|| Path::new(".")),
+            );
+            match copy_replacing_with_progress(src, &unique, MoveSeams::PLACE, progress) {
+                Ok(_) => ItemOutcome::Copied,
+                Err(e) => ItemOutcome::Failed(e),
+            }
+        }
         (_, ConflictChoice::Merge) if !(is_real_dir(src) && is_real_dir(dst)) => {
             ItemOutcome::Failed(crate::i18n::format(
                 "files-cannot-merge-it-is-no-longer-a-folder-8c2e41d7",

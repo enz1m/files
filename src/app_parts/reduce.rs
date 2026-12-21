@@ -71,8 +71,7 @@ impl App {
                 Task::batch([focus, cleanup])
             }
             Msg::DialogEvent(ModalHostEvent::Dismissed(_))
-                if self.model.conflicts.is_some()
-                    || (self.model.bulk_rename.is_some() && self.model.bulk_rename_busy) =>
+                if self.model.bulk_rename.is_some() && self.model.bulk_rename_busy =>
             {
                 Task::none()
             }
@@ -132,7 +131,7 @@ impl App {
             _ => Task::none(),
         };
         if let Some(key) = stacked {
-            let busy = key == ActiveGenericDialog::Conflict
+            let busy = (key == ActiveGenericDialog::Conflict && self.model.conflicts_busy)
                 || (key == ActiveGenericDialog::BulkRename && self.model.bulk_rename_busy);
             let policy = if busy {
                 enzui_widgets::modal_host::alert_dismiss_policy()

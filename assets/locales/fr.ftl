@@ -1859,3 +1859,4 @@ files-print-pdf = { "Imprimer…" }
 files-scan-document = { "Numériser…" }
 files-empty-trash-automatically-faf20f89 = { "Vider la corbeille automatiquement" }
 files-permanently-delete-items-that-have-been-abe371bc = { "Supprimer définitivement les éléments présents dans la corbeille depuis plus de 30 jours." }
+files-keep-both = { "Conserver les deux" }

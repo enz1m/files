@@ -1861,3 +1861,4 @@ files-print-pdf = { "प्रिंट करें..." }
 files-scan-document = { "स्कैन करें..." }
 files-empty-trash-automatically-faf20f89 = { "ट्रैश स्वचालित रूप से खाली करें" }
 files-permanently-delete-items-that-have-been-abe371bc = { "30 दिनों से अधिक समय से कूड़ेदान में मौजूद वस्तुओं को स्थायी रूप से हटा दें।" }
+files-keep-both = { "दोनों रखें" }

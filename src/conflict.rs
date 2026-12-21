@@ -34,6 +34,7 @@ impl ConflictKind {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ConflictChoice {
     Skip,
+    KeepBoth,
     Replace,
     Merge,
     // Write to a destination planned as free, never replacing what is there.
@@ -373,11 +374,11 @@ impl ConflictQueue {
             self.sticky.record(conflict.kind, choice);
             self.apply_to_all = false;
         }
-        let outcome = self.perform_one(&conflict, choice, perform);
+        let (dst, outcome) = self.perform_one(&conflict, choice, perform);
         self.resolved.push(ResolvedItem {
-            moved_identity: moved_identity(&outcome, &conflict.dst),
+            moved_identity: moved_identity(&outcome, &dst),
             src: conflict.src,
-            dst: conflict.dst,
+            dst,
             outcome,
             nested: conflict.nested,
         });
@@ -392,11 +393,11 @@ impl ConflictQueue {
             match self.sticky.resolve(next.kind) {
                 Some(choice) => {
                     self.remaining.remove(0);
-                    let outcome = self.perform_one(&next, choice, perform);
+                    let (dst, outcome) = self.perform_one(&next, choice, perform);
                     self.resolved.push(ResolvedItem {
-                        moved_identity: moved_identity(&outcome, &next.dst),
+                        moved_identity: moved_identity(&outcome, &dst),
                         src: next.src,
-                        dst: next.dst,
+                        dst,
                         outcome,
                         nested: next.nested,
                     });
@@ -419,11 +420,20 @@ impl ConflictQueue {
         conflict: &Conflict,
         choice: ConflictChoice,
         perform: &mut impl FnMut(&Path, &Path, ConflictChoice, ClipMode) -> ItemOutcome,
-    ) -> ItemOutcome {
+    ) -> (PathBuf, ItemOutcome) {
         if choice == ConflictChoice::Skip {
-            return ItemOutcome::Skipped;
+            return (conflict.dst.clone(), ItemOutcome::Skipped);
         }
-        match perform(&conflict.src, &conflict.dst, choice, self.clip_mode) {
+        let (target_dst, effective_choice) = if choice == ConflictChoice::KeepBoth {
+            let parent = conflict.dst.parent().unwrap_or(&self.dest_dir);
+            (
+                unique_sibling_path(&conflict.src, parent),
+                ConflictChoice::Place,
+            )
+        } else {
+            (conflict.dst.clone(), choice)
+        };
+        let outcome = match perform(&conflict.src, &target_dst, effective_choice, self.clip_mode) {
             cancelled @ ItemOutcome::Cancelled { .. } => {
                 self.cancel();
                 cancelled
@@ -434,7 +444,8 @@ impl ConflictQueue {
                 ItemOutcome::Merged
             }
             outcome => outcome,
-        }
+        };
+        (target_dst, outcome)
     }
 
     // Counts top-level items whose destination was actually changed.
@@ -557,6 +568,37 @@ pub(crate) fn classify(src: &Path, dst: &Path) -> ConflictKind {
 pub(crate) fn is_real_dir(path: &Path) -> bool {
     path.symlink_metadata()
         .is_ok_and(|metadata| metadata.is_dir())
+}
+
+// First free numbered sibling in `dest_dir` for keeping both entries.
+pub(crate) fn unique_sibling_path(src: &Path, dest_dir: &Path) -> PathBuf {
+    let name = src.file_name().map_or_else(
+        || "Copy".to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    );
+    let is_dir = is_real_dir(src);
+    let stem = if is_dir {
+        name.as_str().into()
+    } else {
+        src.file_stem()
+            .map_or_else(|| name.as_str().into(), |stem| stem.to_string_lossy())
+    };
+    let extension = (!is_dir)
+        .then(|| src.extension().map(|extension| extension.to_string_lossy()))
+        .flatten();
+
+    (2..)
+        .map(|index| {
+            let candidate = match extension.as_deref() {
+                Some(extension) if !extension.is_empty() => {
+                    format!("{stem} ({index}).{extension}")
+                }
+                _ => format!("{stem} ({index})"),
+            };
+            dest_dir.join(candidate)
+        })
+        .find(|candidate| candidate.symlink_metadata().is_err())
+        .expect("an unbounded numeric suffix must eventually be free")
 }
 
 #[cfg(test)]

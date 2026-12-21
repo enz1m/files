@@ -110,6 +110,11 @@ pub(crate) fn conflicts<'a>(
             Msg::ResolveConflict(ConflictChoice::Skip),
         ));
         actions.push(Action::new(
+            crate::i18n::tr("Keep Both"),
+            ButtonKind::Quiet,
+            Msg::ResolveConflict(ConflictChoice::KeepBoth),
+        ));
+        actions.push(Action::new(
             // Through the queue, so the label and choice read the same kind.
             queue.primary_label(),
             ButtonKind::Accent,

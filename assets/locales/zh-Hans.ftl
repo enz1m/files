@@ -1861,3 +1861,4 @@ files-print-pdf = { "打印…" }
 files-scan-document = { "扫描…" }
 files-empty-trash-automatically-faf20f89 = { "自动清空垃圾箱" }
 files-permanently-delete-items-that-have-been-abe371bc = { "永久删除已在“垃圾箱”中超过 30 天的项目。" }
+files-keep-both = { "保留两者" }

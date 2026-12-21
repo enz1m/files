@@ -1917,3 +1917,4 @@ files-print-pdf = { "Drukuj…" }
 files-scan-document = { "Skanuj…" }
 files-empty-trash-automatically-faf20f89 = { "Automatycznie opróżniaj kosz" }
 files-permanently-delete-items-that-have-been-abe371bc = { "Trwale usuwaj elementy, które są w koszu dłużej niż 30 dni." }
+files-keep-both = { "Zachowaj oba" }

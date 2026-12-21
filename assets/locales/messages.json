@@ -10834,5 +10834,11 @@
     "kind": "text",
     "id": "files-permanently-delete-items-that-have-been-abe371bc",
     "pattern": "{ \"Permanently delete items that have been in the Trash for more than 30 days.\" }"
+  },
+  {
+    "source": "Keep Both",
+    "kind": "text",
+    "id": "files-keep-both",
+    "pattern": "{ \"Keep Both\" }"
   }
 ]

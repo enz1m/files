@@ -1864,3 +1864,4 @@ files-print-pdf = { "Drucken…" }
 files-scan-document = { "Scannen…" }
 files-empty-trash-automatically-faf20f89 = { "Papierkorb automatisch leeren" }
 files-permanently-delete-items-that-have-been-abe371bc = { "Objekte, die seit mehr als 30 Tagen im Papierkorb liegen, endgültig löschen." }
+files-keep-both = { "Beide behalten" }

@@ -7,10 +7,12 @@ impl App {
         let Msg::DialogEvent(ModalHostEvent::Dismissed(_)) = message else {
             unreachable!("misrouted message in tail_dialog_event");
         };
-        // Dismiss exactly the emitting presentation. Conflict resolution consumes
-        // Escape and backdrop presses; only its Cancel abandons the operation.
+        // Dismiss exactly the emitting presentation.
         match self.active_generic_dialog() {
-            Some(ActiveGenericDialog::Conflict) | None => {}
+            None => {}
+            Some(ActiveGenericDialog::Conflict) => {
+                return self.reduce_cancel_conflicts(Msg::CancelConflicts);
+            }
             Some(ActiveGenericDialog::BulkRename) => {
                 if !self.model.bulk_rename_busy {
                     self.model.bulk_rename = None;
