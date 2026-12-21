@@ -40,6 +40,7 @@ impl App {
                 | Msg::ToggleHidden
                 | Msg::ToggleFoldersFirst
                 | Msg::ToggleSearch
+                | Msg::CloseSearch
                 | Msg::BeginPathEdit
                 | Msg::SearchChanged(_)
                 | Msg::SetSearchScope(_)
@@ -555,6 +556,7 @@ impl App {
             Msg::ConflictBatchFinished { .. } => self.reduce_conflict_batch_finished(message),
 
             Msg::ToggleSearch => self.reduce_toggle_search(message),
+            Msg::CloseSearch => self.reduce_close_search(message),
             Msg::SearchChanged(..) => self.reduce_search_changed(message),
             Msg::SetSearchScope(..) => self.reduce_set_search_scope(message),
             Msg::SearchResultsReady { .. } => self.reduce_search_results_ready(message),

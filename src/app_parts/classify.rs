@@ -68,6 +68,19 @@ pub(crate) fn classify_event_with_status(
             })
         }
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
+            modifiers,
+            repeat: false,
+            ..
+        }) if status == iced::event::Status::Ignored
+            && !modifiers.control()
+            && !modifiers.alt()
+            && !modifiers.logo()
+            && !modifiers.shift() =>
+        {
+            Some(Msg::CloseSearch)
+        }
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::F1),
             ..
         }) => Some(Msg::OpenShortcuts),

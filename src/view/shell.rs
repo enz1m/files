@@ -171,6 +171,7 @@ fn centre_region<'a>(
         // Search shares the breadcrumb's field size and residual, so switching modes
         // keeps height, radius, inset and width.
         let search = enz_search_field(&model.search_query, Msg::SearchChanged)
+            .on_clear(Msg::CloseSearch)
             .size(enzui_widgets::breadcrumb::EDIT_FIELD_SIZE)
             // The breadcrumb's corners, not the theme's pill search shape.
             .radius(enzui_widgets::breadcrumb::EDIT_FIELD_SIZE.tokens().radius)

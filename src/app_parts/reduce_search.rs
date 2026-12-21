@@ -30,6 +30,17 @@ impl App {
         }
     }
 
+    pub(crate) fn reduce_close_search(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::CloseSearch = message else {
+            unreachable!("misrouted message in reduce_close_search");
+        };
+        if self.model.search_active && !self.modal_owns_keyboard() {
+            self.reduce_toggle_search(Msg::ToggleSearch)
+        } else {
+            Task::none()
+        }
+    }
+
     pub(crate) fn reduce_search_changed(&mut self, message: Msg) -> Task<Msg> {
         let Msg::SearchChanged(q) = message else {
             unreachable!("misrouted message in reduce_search_changed");

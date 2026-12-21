@@ -236,6 +236,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::MountDiscovered(..) => "MountDiscovered",
             Self::CancelNetworkOperation => "CancelNetworkOperation",
             Self::ToggleSearch => "ToggleSearch",
+            Self::CloseSearch => "CloseSearch",
             Self::SearchChanged(..) => "SearchChanged",
             Self::SetSearchScope(..) => "SetSearchScope",
             Self::SearchResultsReady { .. } => "SearchResultsReady",

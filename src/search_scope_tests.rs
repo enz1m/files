@@ -58,3 +58,38 @@ fn the_walk_does_not_follow_symlink_loops_and_stops_at_its_cap() {
     });
     assert_eq!(calls, 1);
 }
+
+
+#[test]
+fn escape_closes_search_and_clears_query() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut app, _) = crate::App::new();
+    app.model.cwd = dir.path().to_path_buf();
+    let _ = app.update(crate::Msg::ToggleSearch);
+    assert!(app.model.search_active);
+    let _ = app.update(crate::Msg::SearchChanged("nested".into()));
+    assert_eq!(app.model.search_query, "nested");
+
+    let esc = iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+        key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
+        modified_key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
+        physical_key: iced::keyboard::key::Physical::Code(iced::keyboard::key::Code::Escape),
+        location: iced::keyboard::Location::Standard,
+        modifiers: iced::keyboard::Modifiers::empty(),
+        text: None,
+        repeat: false,
+    });
+    let window = iced::window::Id::unique();
+    assert!(matches!(
+        crate::classify_event_with_status(&esc, iced::event::Status::Ignored, window),
+        Some(crate::Msg::CloseSearch)
+    ));
+    assert!(
+        crate::classify_event_with_status(&esc, iced::event::Status::Captured, window).is_none()
+    );
+
+    let _ = app.update(crate::Msg::CloseSearch);
+    assert!(!app.model.search_active);
+    assert!(app.model.search_query.is_empty());
+    assert!(app.model.search_results.is_empty());
+}

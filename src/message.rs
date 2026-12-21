@@ -632,6 +632,7 @@ pub(crate) enum Msg {
     CancelNetworkOperation,
 
     ToggleSearch,
+    CloseSearch,
     SearchChanged(String),
     // Search subfolders too (`true`, starting the background walk) or only
     // the loaded folder.
