@@ -1867,3 +1867,5 @@ files-file-or-folder-not-found = { "File or folder not found" }
 files-already-exists = { "Already exists" }
 files-filesystem-read-only = { "The filesystem is read-only" }
 files-not-enough-disk-space = { "Not enough disk space" }
+files-drives = { "Drives" }
+files-compress = { "Compress" }

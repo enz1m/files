@@ -10870,5 +10870,17 @@
     "kind": "text",
     "id": "files-not-enough-disk-space",
     "pattern": "{ \"Not enough disk space\" }"
+  },
+  {
+    "source": "Drives",
+    "kind": "text",
+    "id": "files-drives",
+    "pattern": "{ \"Drives\" }"
+  },
+  {
+    "source": "Compress",
+    "kind": "text",
+    "id": "files-compress",
+    "pattern": "{ \"Compress\" }"
   }
 ]

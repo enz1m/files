@@ -1867,3 +1867,5 @@ files-file-or-folder-not-found = { "找不到文件或文件夹" }
 files-already-exists = { "已存在" }
 files-filesystem-read-only = { "文件系统为只读" }
 files-not-enough-disk-space = { "磁盘空间不足" }
+files-drives = { "驱动器" }
+files-compress = { "压缩" }

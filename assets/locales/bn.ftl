@@ -1867,3 +1867,5 @@ files-file-or-folder-not-found = { "ফাইল বা ফোল্ডার �
 files-already-exists = { "ইতিমধ্যেই বিদ্যমান" }
 files-filesystem-read-only = { "ফাইল সিস্টেমটি শুধুমাত্র পঠনযোগ্য" }
 files-not-enough-disk-space = { "পর্যাপ্ত ডিস্ক স্পেস নেই" }
+files-drives = { "ড্রাইভ" }
+files-compress = { "সংকুচিত করুন" }

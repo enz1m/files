@@ -1867,3 +1867,5 @@ files-file-or-folder-not-found = { "फ़ाइल या फ़ोल्डर
 files-already-exists = { "पहले से मौजूद है" }
 files-filesystem-read-only = { "फ़ाइल सिस्टम केवल-पढ़ने के लिए है" }
 files-not-enough-disk-space = { "पर्याप्त डिस्क स्थान नहीं है" }
+files-drives = { "ड्राइव" }
+files-compress = { "संपीड़ित करें" }

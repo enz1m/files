@@ -1979,3 +1979,5 @@ files-file-or-folder-not-found = { "لم يتم العثور على الملف �
 files-already-exists = { "موجود بالفعل" }
 files-filesystem-read-only = { "نظام الملفات للقراءة فقط" }
 files-not-enough-disk-space = { "مساحة القرص غير كافية" }
+files-drives = { "محركات الأقراص" }
+files-compress = { "ضغط" }

@@ -1870,3 +1870,5 @@ files-file-or-folder-not-found = { "Datei oder Ordner nicht gefunden" }
 files-already-exists = { "Existiert bereits" }
 files-filesystem-read-only = { "Das Dateisystem ist schreibgeschützt" }
 files-not-enough-disk-space = { "Nicht genügend Speicherplatz" }
+files-drives = { "Laufwerke" }
+files-compress = { "Komprimieren" }

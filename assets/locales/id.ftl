@@ -1867,3 +1867,5 @@ files-file-or-folder-not-found = { "File atau folder tidak ditemukan" }
 files-already-exists = { "Sudah ada" }
 files-filesystem-read-only = { "Sistem file hanya-baca" }
 files-not-enough-disk-space = { "Ruang disk tidak cukup" }
+files-drives = { "Drive" }
+files-compress = { "Kompres" }

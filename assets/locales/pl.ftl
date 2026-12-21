@@ -1923,3 +1923,5 @@ files-file-or-folder-not-found = { "Nie znaleziono pliku lub folderu" }
 files-already-exists = { "Już istnieje" }
 files-filesystem-read-only = { "System plików jest tylko do odczytu" }
 files-not-enough-disk-space = { "Za mało miejsca na dysku" }
+files-drives = { "Dyski" }
+files-compress = { "Kompresuj" }

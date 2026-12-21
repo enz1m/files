@@ -1865,3 +1865,5 @@ files-file-or-folder-not-found = { "Bestand of map niet gevonden" }
 files-already-exists = { "Bestaat al" }
 files-filesystem-read-only = { "Het bestandssysteem is alleen-lezen" }
 files-not-enough-disk-space = { "Onvoldoende schijfruimte" }
+files-drives = { "Schijven" }
+files-compress = { "Comprimeren" }

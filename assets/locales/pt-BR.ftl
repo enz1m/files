@@ -1865,3 +1865,5 @@ files-file-or-folder-not-found = { "Arquivo ou pasta não encontrado" }
 files-already-exists = { "Já existe" }
 files-filesystem-read-only = { "O sistema de arquivos é somente leitura" }
 files-not-enough-disk-space = { "Espaço em disco insuficiente" }
+files-drives = { "Unidades" }
+files-compress = { "Compactar" }

@@ -1867,3 +1867,5 @@ files-file-or-folder-not-found = { "Файл или папка не найден
 files-already-exists = { "Уже существует" }
 files-filesystem-read-only = { "Файловая система доступна только для чтения" }
 files-not-enough-disk-space = { "Недостаточно места на диске" }
+files-drives = { "Диски" }
+files-compress = { "Сжать" }

@@ -180,3 +180,17 @@ pub(crate) fn unisolated(text: &str) -> String {
         .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
         .collect()
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn german_catalog_translates_drives_and_compress() {
+        for_locale("de".parse().expect("de locale")).scope(|| {
+            assert_eq!(tr("Drives"), "Laufwerke");
+            assert_eq!(tr("Compress"), "Komprimieren");
+        });
+    }
+}

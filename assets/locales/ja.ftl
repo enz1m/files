@@ -1867,3 +1867,5 @@ files-file-or-folder-not-found = { "ファイルまたはフォルダーが見�
 files-already-exists = { "すでに存在します" }
 files-filesystem-read-only = { "ファイルシステムは読み取り専用です" }
 files-not-enough-disk-space = { "ディスクの空き容量が不足しています" }
+files-drives = { "ドライブ" }
+files-compress = { "圧縮" }

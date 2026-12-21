@@ -448,6 +448,10 @@
     "files-complete-de627d5e"
   ],
   [
+    "Compress",
+    "files-compress"
+  ],
+  [
     "Compress to TAR.GZ",
     "files-compress-to-tar-gz-041c3571"
   ],
@@ -842,6 +846,10 @@
   [
     "Downloads",
     "files-downloads-67e22691"
+  ],
+  [
+    "Drives",
+    "files-drives"
   ],
   [
     "Drives and devices",

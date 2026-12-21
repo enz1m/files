@@ -1865,3 +1865,5 @@ files-file-or-folder-not-found = { "A fájl vagy mappa nem található" }
 files-already-exists = { "Már létezik" }
 files-filesystem-read-only = { "A fájlrendszer csak olvasható" }
 files-not-enough-disk-space = { "Nincs elég lemezterület" }
+files-drives = { "Meghajtók" }
+files-compress = { "Tömörítés" }

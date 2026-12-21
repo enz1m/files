@@ -1865,3 +1865,5 @@ files-file-or-folder-not-found = { "Fil eller mapp hittades inte" }
 files-already-exists = { "Finns redan" }
 files-filesystem-read-only = { "Filsystemet är skrivskyddat" }
 files-not-enough-disk-space = { "Otillräckligt diskutrymme" }
+files-drives = { "Enheter" }
+files-compress = { "Komprimera" }
