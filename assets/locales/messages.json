@@ -10840,5 +10840,35 @@
     "kind": "text",
     "id": "files-keep-both",
     "pattern": "{ \"Keep Both\" }"
+  },
+  {
+    "source": "Permission denied",
+    "kind": "text",
+    "id": "files-permission-denied",
+    "pattern": "{ \"Permission denied\" }"
+  },
+  {
+    "source": "File or folder not found",
+    "kind": "text",
+    "id": "files-file-or-folder-not-found",
+    "pattern": "{ \"File or folder not found\" }"
+  },
+  {
+    "source": "Already exists",
+    "kind": "text",
+    "id": "files-already-exists",
+    "pattern": "{ \"Already exists\" }"
+  },
+  {
+    "source": "The filesystem is read-only",
+    "kind": "text",
+    "id": "files-filesystem-read-only",
+    "pattern": "{ \"The filesystem is read-only\" }"
+  },
+  {
+    "source": "Not enough disk space",
+    "kind": "text",
+    "id": "files-not-enough-disk-space",
+    "pattern": "{ \"Not enough disk space\" }"
   }
 ]

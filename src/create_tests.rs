@@ -70,3 +70,33 @@ fn links_land_in_the_chosen_folder_without_changing_the_source() {
     assert_eq!(fs::read_dir(&source).unwrap().count(), 1);
     fs::remove_dir_all(dir).unwrap();
 }
+
+
+#[test]
+fn create_folder_in_readonly_dir_reports_friendly_error_and_auto_dismisses() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let ro = dir.path().join("readonly");
+    fs::create_dir(&ro).unwrap();
+    fs::set_permissions(&ro, fs::Permissions::from_mode(0o555)).unwrap();
+
+    let err = crate::services::create_folder(&ro).unwrap_err();
+    fs::set_permissions(&ro, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let plain = crate::i18n::unisolated(&err);
+    assert!(plain.contains("Permission denied"), "unexpected error: {plain}");
+    assert!(!plain.contains("os error"), "raw errno leaked: {plain}");
+
+    let raw_err = std::io::Error::from_raw_os_error(libc::EIO);
+    assert!(!crate::services::first_line(&raw_err).contains("os error"));
+
+    let mut app = app_at(dir.path());
+    app.post_status(err, crate::ToastTone::Error);
+    app.toasts
+        .sync_expiry(&mut app.toast_expiry, std::time::Instant::now());
+    assert!(
+        app.toast_expiry.armed().is_some(),
+        "transient error toasts must schedule auto-dismissal"
+    );
+}

@@ -450,10 +450,7 @@ pub(crate) fn create_folder(dir: &Path) -> Result<PathBuf, String> {
             "files-could-not-create-fb74556c",
             &[
                 ("arg0", (name)),
-                (
-                    "arg1",
-                    (e.to_string().lines().next().unwrap_or("")).to_owned(),
-                ),
+                ("arg1", first_line(&e)),
             ],
         )),
     }
@@ -471,10 +468,7 @@ pub(crate) fn create_file(dir: &Path) -> Result<PathBuf, String> {
             "files-could-not-create-fb74556c",
             &[
                 ("arg0", (name)),
-                (
-                    "arg1",
-                    (e.to_string().lines().next().unwrap_or("")).to_owned(),
-                ),
+                ("arg1", first_line(&e)),
             ],
         )),
     }
@@ -628,8 +622,31 @@ fn sync_dir(dir: &Path) {
     let _ = std::fs::File::open(dir).and_then(|dir| dir.sync_all());
 }
 
-fn first_line(error: &std::io::Error) -> String {
-    error.to_string().lines().next().unwrap_or("").to_owned()
+pub(crate) fn first_line(error: &std::io::Error) -> String {
+    match error.kind() {
+        std::io::ErrorKind::PermissionDenied => crate::i18n::tr("Permission denied").to_owned(),
+        std::io::ErrorKind::NotFound => crate::i18n::tr("File or folder not found").to_owned(),
+        std::io::ErrorKind::AlreadyExists => crate::i18n::tr("Already exists").to_owned(),
+        std::io::ErrorKind::ReadOnlyFilesystem => {
+            crate::i18n::tr("The filesystem is read-only").to_owned()
+        }
+        std::io::ErrorKind::StorageFull => crate::i18n::tr("Not enough disk space").to_owned(),
+        _ => {
+            let raw = error.to_string();
+            let line = raw.lines().next().unwrap_or("");
+            strip_os_error_suffix(line).to_owned()
+        }
+    }
+}
+
+fn strip_os_error_suffix(line: &str) -> &str {
+    if let Some((prefix, rest)) = line.rsplit_once(" (os error ")
+        && rest.strip_suffix(')').is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+    {
+        prefix
+    } else {
+        line
+    }
 }
 
 // The outcome of one applied bulk rename.

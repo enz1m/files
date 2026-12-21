@@ -72,6 +72,10 @@
     "files-all-items-in-trash-will-be-4ed310ce"
   ],
   [
+    "Already exists",
+    "files-already-exists"
+  ],
+  [
     "Already measuring several folders; wait for one to finish",
     "files-already-measuring-several-folders-wait-for-9286099b"
   ],
@@ -1016,6 +1020,10 @@
     "files-file-manager-64decc14"
   ],
   [
+    "File or folder not found",
+    "files-file-or-folder-not-found"
+  ],
+  [
     "File previews",
     "files-label-52d0b354e81f"
   ],
@@ -1712,6 +1720,10 @@
     "files-not-connected-0303e182"
   ],
   [
+    "Not enough disk space",
+    "files-not-enough-disk-space"
+  ],
+  [
     "Not mounted",
     "files-not-mounted-474c48d6"
   ],
@@ -1982,6 +1994,10 @@
   [
     "Permanently delete items that have been in the Trash for more than 30 days.",
     "files-permanently-delete-items-that-have-been-abe371bc"
+  ],
+  [
+    "Permission denied",
+    "files-permission-denied"
   ],
   [
     "Permissions",
@@ -2742,6 +2758,10 @@
   [
     "The file chooser was refused permission to open.",
     "files-the-file-chooser-was-refused-permission-c0f79aec"
+  ],
+  [
+    "The filesystem is read-only",
+    "files-filesystem-read-only"
   ],
   [
     "The folder was empty then.",
