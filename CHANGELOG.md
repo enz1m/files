@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.39 — 2026-12-21
+
+- Enforce single-writer D-Bus ownership when Files runs independently with the center feature enabled.
+
 ## 0.1.38 — 2026-12-21
 
 - Discover and launch Terminal from Open in Terminal in both native and Flatpak Files.
