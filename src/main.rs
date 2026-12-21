@@ -207,18 +207,24 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
             }
         }
     }
+    #[cfg(feature = "center")]
+    let ordinary = presented.is_none() && service.is_none();
     #[cfg(not(feature = "center"))]
-    let desktop_service = match desktop_launch::claim() {
-        Ok(desktop_launch::Claim::Owner(owner)) => Some(owner),
-        Ok(desktop_launch::Claim::Forwarded) => return std::process::ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("enzim-files: {error}");
-            return std::process::ExitCode::FAILURE;
+    let ordinary = true;
+    let desktop_service = if ordinary {
+        match desktop_launch::claim() {
+            Ok(desktop_launch::Claim::Owner(owner)) => Some(owner),
+            Ok(desktop_launch::Claim::Forwarded) => return std::process::ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("enzim-files: {error}");
+                return std::process::ExitCode::FAILURE;
+            }
         }
+    } else {
+        None
     };
     // Demo stand-ins for the enzimOS services (`FILES_APP_DEMO_SERVICES=1`).
     service_demo::start();
-    #[cfg(not(feature = "center"))]
     let desktop_service = std::cell::RefCell::new(desktop_service);
     // A windowless worker hands over its state once; other boots are fresh.
     #[cfg(feature = "center")]
@@ -233,10 +239,6 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
             let task = app.present_task();
             return windows::Desktop::new(app, task);
         }
-        #[cfg_attr(
-            not(feature = "center"),
-            allow(unused_mut, reason = "center feature restores pending window state")
-        )]
         let (mut app, task) = App::boot();
         #[cfg(feature = "center")]
         {
@@ -244,10 +246,7 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
                 enzui_agent_app::AgentProcess::desktop(service.borrow_mut().take()),
             );
         }
-        #[cfg(not(feature = "center"))]
-        {
-            app.shared.desktop_launch = desktop_service.borrow_mut().take();
-        }
+        app.shared.desktop_launch = desktop_service.borrow_mut().take();
         windows::Desktop::new(app, task)
     };
     let services = enzui_widgets::app_setup::AppServices::default()

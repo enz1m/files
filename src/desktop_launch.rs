@@ -29,22 +29,41 @@ pub(crate) fn launch_intent(request: enzui_core::activation::LaunchRequest) -> A
     request.intent
 }
 
-#[cfg(not(feature = "center"))]
 pub(crate) enum Claim {
     Owner(DesktopLaunch),
     Forwarded,
 }
 
-#[cfg(not(feature = "center"))]
 pub(crate) fn claim() -> Result<Claim, String> {
-    use enzui_widgets::single_instance::InstanceStart;
     let intent = launch_intent(enzui_core::activation::launch_request_from_env());
-    match SingleInstance::start_with_intent(crate::APP_ID, &intent) {
-        InstanceStart::Forwarded => Ok(Claim::Forwarded),
-        InstanceStart::Owner(instance, _) if instance.is_shared() => Ok(Claim::Owner(instance)),
-        InstanceStart::Owner(_, _) => {
+    claim_with_result(SingleInstance::try_start_with_intent(
+        crate::APP_ID,
+        &intent,
+    ))
+}
+
+#[cfg(test)]
+fn claim_on(address: &str, intent: &ApplicationIntent) -> Result<Claim, String> {
+    claim_with_result(SingleInstance::try_start_on(crate::APP_ID, address, intent))
+}
+
+fn claim_with_result(
+    started: Result<
+        enzui_widgets::single_instance::InstanceStart,
+        enzui_core::activation::dbus::ApplicationServiceError,
+    >,
+) -> Result<Claim, String> {
+    use enzui_widgets::single_instance::InstanceStart;
+    match started {
+        Ok(InstanceStart::Forwarded) => Ok(Claim::Forwarded),
+        Ok(InstanceStart::Owner(instance, _)) if instance.is_shared() => Ok(Claim::Owner(instance)),
+        Ok(InstanceStart::Owner(_, _)) => {
             Err(crate::i18n::tr("Files could not establish single-instance ownership.").to_owned())
         }
+        Err(error) => Err(format!(
+            "{} ({error})",
+            crate::i18n::tr("Files could not establish single-instance ownership.")
+        )),
     }
 }
 
@@ -161,5 +180,23 @@ mod tests {
         crate::file_clipboard_tests::drive(&mut app, task);
         assert_eq!(app.model.cwd, before);
         assert!(app.shared.pending_launches.is_empty());
+    }
+
+    #[test]
+    fn claim_on_unreachable_bus_refuses_second_writer() {
+        let result = claim_on(
+            "unix:path=/nonexistent/enzim-files-single-writer-test.sock",
+            &ApplicationIntent::Activate,
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn claim_with_result_rejects_unshared_owner() {
+        let result = claim_with_result(Ok(enzui_widgets::single_instance::InstanceStart::Owner(
+            SingleInstance::standalone(),
+            ApplicationIntent::Activate,
+        )));
+        assert!(result.is_err());
     }
 }
