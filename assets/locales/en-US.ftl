@@ -1869,3 +1869,4 @@ files-filesystem-read-only = { "The filesystem is read-only" }
 files-not-enough-disk-space = { "Not enough disk space" }
 files-drives = { "Drives" }
 files-compress = { "Compress" }
+files-last-folder-is-gone-showing-home = { "“" }{ $folder }{ "” no longer exists. Showing Home instead." }

@@ -274,6 +274,7 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
 pub(crate) enum WatchInstallOutcome {
     Armed(enzui_core::file_tree_watch::WatchId),
     Refused(enzui_core::file_tree_watch::WatchRefusal),
+    Missing,
     NotOnDirectoryScreen,
 }
 
@@ -450,6 +451,8 @@ struct App {
     // Running folder-size measurements: their generations and cancel flags.
     folder_measurements: folder_size::Measurements,
     startup_directory_requested: bool,
+    // The folder of the last session's active tab until its listing settles.
+    restored_folder: Option<PathBuf>,
     // The file operation currently blocked in the conflict dialog.
     conflict_activity: Option<activity::FileActivity>,
     copy_cancellations:

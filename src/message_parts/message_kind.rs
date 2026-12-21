@@ -323,6 +323,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::WindowClosed(..) => "WindowClosed",
             Self::OpenPreview(..) => "OpenPreview",
             Self::PreviewSelection(..) => "PreviewSelection",
+            Self::OpenSelection(..) => "OpenSelection",
 
             Self::Window(..) => "Window",
             Self::DialogEvent(..) => "DialogEvent",

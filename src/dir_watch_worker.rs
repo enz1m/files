@@ -251,12 +251,18 @@ fn run(
         }
         let outcome = match request.target {
             None => WatchInstallOutcome::NotOnDirectoryScreen,
-            Some(path) => match busy(&busy_since, || service.watch(path)) {
+            Some(path) => match busy(&busy_since, || service.watch(path.clone())) {
                 Ok(id) => {
                     current_installed = Some(id);
                     WatchInstallOutcome::Armed(id)
                 }
-                Err(refusal) => WatchInstallOutcome::Refused(refusal),
+                Err(refusal) => {
+                    if matches!(busy(&busy_since, || path.try_exists()), Ok(false)) {
+                        WatchInstallOutcome::Missing
+                    } else {
+                        WatchInstallOutcome::Refused(refusal)
+                    }
+                }
             },
         };
         // Replaced while the call hung: this thread's install is nobody's.

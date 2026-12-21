@@ -215,11 +215,12 @@ impl App {
             });
             let complete = Task::perform(
                 load_prepared_dir(path.clone(), policy.clone(), preview),
-                move |(mtime, result)| Msg::DirPrepared {
+                move |(mtime, missing, result)| Msg::DirPrepared {
                     path: path.clone(),
                     generation,
                     policy,
                     mtime,
+                    missing,
                     result,
                 },
             );
@@ -425,7 +426,10 @@ impl App {
                 );
                 Task::none()
             }
-            WatchInstallOutcome::NotOnDirectoryScreen => Task::none(),
+            // The listing reports a missing folder itself.
+            WatchInstallOutcome::Missing | WatchInstallOutcome::NotOnDirectoryScreen => {
+                Task::none()
+            }
         }
     }
 

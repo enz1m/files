@@ -36,6 +36,7 @@ impl App {
             generation,
             policy,
             mtime,
+            missing,
             result,
         } = message
         else {
@@ -68,6 +69,7 @@ impl App {
                         generation,
                         policy: current,
                         mtime,
+                        missing,
                         result,
                     }
                 }),
@@ -103,11 +105,34 @@ impl App {
         // Keep the accepted listing's modification time, and run the check
         // its watch asked for.
         if accepted_now {
+            let restored = self.restored_folder.take();
+            if missing && restored.as_ref() == Some(&listed_path) {
+                return Task::batch([task, self.leave_missing_folder(&listed_path)]);
+            }
             self.listed_mtime = Some((listed_path, mtime));
             if std::mem::take(&mut self.verify_after_listing) {
                 return Task::batch([task, self.verify_listing()]);
             }
         }
+        task
+    }
+
+    fn leave_missing_folder(&mut self, folder: &Path) -> Task<Msg> {
+        let home = self.model.home.clone();
+        if home == folder {
+            return Task::none();
+        }
+        let name = folder.file_name().unwrap_or(folder.as_os_str());
+        self.post_status(
+            crate::i18n::format(
+                "files-last-folder-is-gone-showing-home",
+                &[("folder", name.to_string_lossy().into_owned())],
+            ),
+            ToastTone::Info,
+        );
+        let task = self.nav_navigate_to(Msg::NavigateTo(home));
+        // Back would only return to the missing folder.
+        self.model.back.clear();
         task
     }
 

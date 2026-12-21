@@ -560,6 +560,9 @@ impl App {
             app.toasts
                 .sync_expiry(&mut app.toast_expiry, std::time::Instant::now());
         }
+        if app.model.cwd != start {
+            app.restored_folder = Some(app.model.cwd.clone());
+        }
         let load = app.reload();
         let mut tasks = vec![load, theme_boot.map(|event| Msg::Theme(Box::new(event)))];
         if let Some(mime) = startup_open_with_mime {
@@ -647,6 +650,7 @@ impl App {
             preview_cache: enzui_resources::HandleCache::new(thumbnail::PREVIEW_CACHE_BYTES),
             folder_measurements: folder_size::Measurements::default(),
             startup_directory_requested,
+            restored_folder: None,
             conflict_activity: None,
             copy_cancellations: Default::default(),
             archive_work: archive::ArchiveWork::new(),

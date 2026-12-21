@@ -430,6 +430,7 @@ impl App {
                 }
                 // Superseded by user edits, not refused, so no toast.
                 if moved {
+                    self.restored_folder = Some(self.model.cwd.clone());
                     let screen = self.model.screen.clone();
                     return self.after_screen_change(screen);
                 }

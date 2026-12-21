@@ -68,6 +68,14 @@ pub(crate) fn classify_event_with_status(
             })
         }
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Enter),
+            modifiers,
+            repeat: false,
+            ..
+        }) if status == iced::event::Status::Ignored && modifiers.is_empty() => {
+            Some(Msg::OpenSelection(window))
+        }
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
             modifiers,
             repeat: false,
@@ -200,9 +208,16 @@ pub(crate) async fn load_prepared_dir(
     mut preview: Option<iced::futures::channel::oneshot::Sender<Vec<model::FileEntry>>>,
 ) -> (
     Option<std::time::SystemTime>,
+    bool,
     Result<(Vec<model::FileEntry>, model::FileEntryProvider), String>,
 ) {
     let mut retry_delays = [200, 500, 1000, 2000].into_iter();
+    // Mounts outside the home folder can return after startup.
+    let mut missing_retries = if path.starts_with(services::home_dir()) {
+        1
+    } else {
+        usize::MAX
+    };
     loop {
         let path = path.clone();
         let policy = policy.clone();
@@ -228,12 +243,26 @@ pub(crate) async fn load_prepared_dir(
                 (mtime, result)
             })
             .await;
+        let missing = result
+            .as_ref()
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
         if result.as_ref().is_err_and(retryable_listing_error)
+            && (!missing || missing_retries > 0)
             && let Some(milliseconds) = retry_delays.next()
         {
+            if missing {
+                missing_retries -= 1;
+            }
             crate::shell_work::delay(std::time::Duration::from_millis(milliseconds)).await;
         } else {
-            return (mtime, result.map_err(|error| error.to_string()));
+            let result = result.map_err(|error| {
+                if missing {
+                    crate::i18n::tr("This folder no longer exists.").to_owned()
+                } else {
+                    services::first_line(&error)
+                }
+            });
+            return (mtime, missing, result);
         }
     }
 }

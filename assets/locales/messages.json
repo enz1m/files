@@ -10882,5 +10882,12 @@
     "kind": "text",
     "id": "files-compress",
     "pattern": "{ \"Compress\" }"
+  },
+  {
+    "source": "“{folder}” no longer exists. Showing Home instead.",
+    "kind": "format",
+    "id": "files-last-folder-is-gone-showing-home",
+    "pattern": "{ \"“\" }{ $folder }{ \"” no longer exists. Showing Home instead.\" }",
+    "numeric": []
   }
 ]

@@ -159,6 +159,38 @@ impl App {
         }
     }
 
+    pub(crate) fn reduce_open_selection(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::OpenSelection(window) = message else {
+            unreachable!("misrouted message in reduce_open_selection");
+        };
+        if self.main_window != Some(window)
+            || self.model.screen != Screen::Directory
+            || self.modal_owns_keyboard()
+        {
+            return Task::none();
+        }
+        let Some(path) = self.selected_path() else {
+            return Task::none();
+        };
+        let kind = self
+            .model
+            .projected_entries()
+            .into_iter()
+            .find(|entry| entry.path == path)
+            .map(|entry| entry.kind);
+        kind.map_or_else(Task::none, |kind| self.update(Msg::OpenEntry(path, kind)))
+    }
+
+    // The row keyboard commands act on: the active one, or a lone selection.
+    fn selected_path(&self) -> Option<PathBuf> {
+        let selection = &self.model.selection;
+        selection.active().cloned().or_else(|| {
+            (selection.len() == 1)
+                .then(|| selection.iter().next().cloned())
+                .flatten()
+        })
+    }
+
     pub(crate) fn reduce_space_on_row(&mut self, message: Msg) -> Task<Msg> {
         let Msg::SpaceOnRow(path) = message else {
             unreachable!("misrouted message in reduce_space_on_row");
@@ -177,13 +209,7 @@ impl App {
         if self.previews.contains_key(&window) {
             return SpacePreview::Close;
         }
-        let selection = &self.model.selection;
-        let path = selection.active().cloned().or_else(|| {
-            (selection.len() == 1)
-                .then(|| selection.iter().next().cloned())
-                .flatten()
-        });
-        let Some(path) = path else {
+        let Some(path) = self.selected_path() else {
             return SpacePreview::Nothing;
         };
         let is_dir = self

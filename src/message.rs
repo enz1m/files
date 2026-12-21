@@ -80,6 +80,8 @@ pub(crate) enum Msg {
         policy: crate::model::ProjectionPolicy,
         // The folder's modification time just before the read.
         mtime: Option<std::time::SystemTime>,
+        // The read failed because the folder does not exist.
+        missing: bool,
         result: Result<
             (
                 Vec<crate::model::FileEntry>,
@@ -849,6 +851,8 @@ pub(crate) enum Msg {
     // Space in a window: preview the selected file, or close the preview
     // window it was pressed in.
     PreviewSelection(iced::window::Id),
+    // Enter in a window with no focused control: open the selected entry.
+    OpenSelection(iced::window::Id),
 
     // A titlebar gesture (close, move, maximize, minimize, system menu), run
     // through `WindowCommand::into_task`.

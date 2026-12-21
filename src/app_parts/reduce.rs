@@ -644,6 +644,7 @@ impl App {
             }
             Msg::OpenPreview(..) => self.reduce_open_preview(message),
             Msg::PreviewSelection(..) => self.reduce_preview_selection(message),
+            Msg::OpenSelection(..) => self.reduce_open_selection(message),
             Msg::PreviewPrepared(..) => self.reduce_preview_prepared(message),
             Msg::PreviewMediaWake(..)
             | Msg::PreviewMediaFrame(..)
