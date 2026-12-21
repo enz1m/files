@@ -270,7 +270,7 @@ pub(crate) fn properties<'a>(
 
     // Related fields pair up and stack at narrow widths; long singletons such as
     // a link path keep a full-width row.
-    let mut meta = column![].spacing(sp.sm()).width(Length::Fill);
+    let mut meta = column![].spacing(sp.xs()).width(Length::Fill);
 
     let type_cell = meta_row(crate::i18n::tr("Type"), info.kind_label.clone());
     if info.mime_type.is_empty() {
@@ -439,7 +439,7 @@ pub(crate) fn properties<'a>(
     .into_element();
 
     let perm_body: Element<'a, Msg> = column![grid, caption]
-        .spacing(sp.sm())
+        .spacing(sp.xs())
         .width(Length::Fill)
         .into();
 
@@ -467,7 +467,7 @@ pub(crate) fn properties<'a>(
     };
     let body: Element<'a, Msg> = column![title, meta_group, permissions,]
         .extend(backup.map(backups_group))
-        .spacing(sp.lg())
+        .spacing(sp.md())
         .width(Length::Fill)
         .into();
 

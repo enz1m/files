@@ -190,7 +190,10 @@ pub(super) fn present_sized<'a>(
     .height(enzui_widgets::modal_surface::CLOSE_CONTROL_SIZE)
     .align_y(Alignment::Center)
     .into();
-    let scrolling_body: Element<'a, Msg> = enz_scroll_view(body).height(Length::Fill).into();
+    let scrolling_body: Element<'a, Msg> = enz_scroll_view(body)
+        .height(Length::Fill)
+        .always_show_scrollbar(true)
+        .into();
     let content = enz_capped_dialog_body(
         vec![heading],
         scrolling_body,
