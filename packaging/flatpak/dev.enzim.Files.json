@@ -24,6 +24,7 @@
     "--filesystem=xdg-run/gvfsd",
     "--system-talk-name=org.freedesktop.UDisks2",
     "--talk-name=dev.enzim.Mount1",
+    "--talk-name=org.freedesktop.Flatpak",
     "--system-talk-name=dev.enzim.History1"
   ],
   "build-options": {
