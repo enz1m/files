@@ -181,7 +181,11 @@ impl App {
         // Modal state is unavailable to the stateless event classifier.
         let scope = enzui_core::action::KeyRouteScope::new(false, self.modal_owns_keyboard());
         if enzui_core::action::KeyRouteScope::is_global(&scope) {
-            self.update(*inner)
+            if matches!(*inner, Msg::NewWindow(_)) {
+                Task::done(*inner)
+            } else {
+                self.update(*inner)
+            }
         } else {
             Task::none()
         }

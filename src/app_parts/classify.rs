@@ -108,6 +108,7 @@ pub(crate) fn classify_event_with_status(
                         keybindings::FilesAction::GoForward => Msg::GoForward,
                         keybindings::FilesAction::GoUp => Msg::GoUp,
                         keybindings::FilesAction::NewFolder => Msg::NewFolder,
+                        keybindings::FilesAction::NewWindow => Msg::NewWindow(None),
                         keybindings::FilesAction::NewFile => Msg::NewFile,
                         keybindings::FilesAction::MoveToTrash => Msg::TrashSelection,
                         keybindings::FilesAction::AskPermanentDelete => Msg::AskPermanentDelete,

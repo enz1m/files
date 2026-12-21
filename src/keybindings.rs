@@ -61,6 +61,7 @@ pub(crate) enum FilesAction {
     // Create a new folder in the current directory (`Ctrl+Shift+N`).
     NewFolder,
     // Create a new empty file in the current directory (`Ctrl+N`).
+    NewWindow,
     NewFile,
     // Move the current selection to the Trash (`Delete`).
     MoveToTrash,
@@ -212,10 +213,16 @@ pub(crate) static ALL_BINDINGS: LazyLock<Vec<FilesBinding>> = LazyLock::new(|| {
             Shortcut::new(Modifier::CTRL | Modifier::SHIFT, 'n'),
         ),
         command(
+            "files.new-window",
+            FilesAction::NewWindow,
+            "New window",
+            Shortcut::new(Modifier::CTRL, 'n'),
+        ),
+        command(
             "files.new-file",
             FilesAction::NewFile,
             "New file",
-            Shortcut::new(Modifier::CTRL, 'n'),
+            Shortcut::new(Modifier::CTRL | Modifier::ALT, 'n'),
         ),
         command(
             "files.move-to-trash",
@@ -439,4 +446,56 @@ pub(crate) fn shortcut_dialog_entries() -> Vec<ShortcutEntry> {
 #[must_use]
 pub(crate) fn dispatch(event: &keyboard::Event) -> Option<FilesAction> {
     dispatch_shortcut_command(bindings().iter(), event, &())
+}
+
+
+#[cfg(test)]
+mod new_window_shortcut_tests {
+    use super::*;
+
+    #[test]
+    fn ctrl_n_maps_to_new_window_and_new_file_keeps_its_own_shortcut() {
+        let cat = catalog(ShortcutOverrides::default());
+        install(&cat);
+        let bindings = bindings();
+        let ctrl_n = keyboard::Event::KeyPressed {
+            key: keyboard::Key::Character("n".into()),
+            modified_key: keyboard::Key::Character("n".into()),
+            physical_key: keyboard::key::Physical::Code(keyboard::key::Code::KeyN),
+            location: keyboard::Location::Standard,
+            modifiers: keyboard::Modifiers::CTRL,
+            text: None,
+            repeat: false,
+        };
+        let ctrl_alt_n = keyboard::Event::KeyPressed {
+            key: keyboard::Key::Character("n".into()),
+            modified_key: keyboard::Key::Character("n".into()),
+            physical_key: keyboard::key::Physical::Code(keyboard::key::Code::KeyN),
+            location: keyboard::Location::Standard,
+            modifiers: keyboard::Modifiers::CTRL | keyboard::Modifiers::ALT,
+            text: None,
+            repeat: false,
+        };
+        let ctrl_shift_n = keyboard::Event::KeyPressed {
+            key: keyboard::Key::Character("n".into()),
+            modified_key: keyboard::Key::Character("n".into()),
+            physical_key: keyboard::key::Physical::Code(keyboard::key::Code::KeyN),
+            location: keyboard::Location::Standard,
+            modifiers: keyboard::Modifiers::CTRL | keyboard::Modifiers::SHIFT,
+            text: None,
+            repeat: false,
+        };
+        assert_eq!(
+            dispatch_shortcut_command(bindings.iter(), &ctrl_n, &()),
+            Some(FilesAction::NewWindow)
+        );
+        assert_eq!(
+            dispatch_shortcut_command(bindings.iter(), &ctrl_alt_n, &()),
+            Some(FilesAction::NewFile)
+        );
+        assert_eq!(
+            dispatch_shortcut_command(bindings.iter(), &ctrl_shift_n, &()),
+            Some(FilesAction::NewFolder)
+        );
+    }
 }
