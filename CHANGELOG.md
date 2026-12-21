@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.38 — 2026-12-21
+
+- Discover and launch Terminal from Open in Terminal in both native and Flatpak Files.
+
 ## 0.1.37 — 2026-12-20
 
 - Add Assistant tools to search, open, rename, and move files to Trash.

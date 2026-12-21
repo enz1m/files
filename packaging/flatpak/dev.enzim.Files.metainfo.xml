@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.38" date="2026-12-21">
+      <description><p>Discover and launch Terminal from Open in Terminal in both native and Flatpak Files.</p></description>
+    </release>
     <release version="0.1.37" date="2026-12-20">
       <description><p>Add Assistant tools to search, open, rename, and move files to Trash.</p></description>
     </release>
