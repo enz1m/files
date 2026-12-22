@@ -448,7 +448,6 @@ pub(crate) fn dispatch(event: &keyboard::Event) -> Option<FilesAction> {
     dispatch_shortcut_command(bindings().iter(), event, &())
 }
 
-
 #[cfg(test)]
 mod new_window_shortcut_tests {
     use super::*;

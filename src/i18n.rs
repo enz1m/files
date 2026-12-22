@@ -181,7 +181,6 @@ pub(crate) fn unisolated(text: &str) -> String {
         .collect()
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

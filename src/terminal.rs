@@ -332,8 +332,7 @@ fn needs_working_directory_flag(plan: &TerminalPlan) -> bool {
     }
     use std::os::unix::ffi::OsStrExt;
     !plan.args.iter().any(|arg| {
-        arg == "--working-directory"
-            || arg.as_bytes().starts_with(b"--working-directory=")
+        arg == "--working-directory" || arg.as_bytes().starts_with(b"--working-directory=")
     })
 }
 
@@ -454,10 +453,7 @@ mod tests {
         let plan = plan_with(&search, "enzim-terminal --working-directory=/custom")
             .expect("should resolve configured enzim-terminal");
         let req = launch_request(&plan, Path::new("/tmp/other"));
-        assert_eq!(
-            req.argv(),
-            &[OsString::from("--working-directory=/custom")]
-        );
+        assert_eq!(req.argv(), &[OsString::from("--working-directory=/custom")]);
     }
 
     #[test]
@@ -502,10 +498,7 @@ mod tests {
         let host_dirs = vec![PathBuf::from("/usr/bin")];
         let plan = plan_flatpak_host(&host_root, &host_dirs, None, "")
             .expect("should fall back to installed desktop terminal path");
-        assert_eq!(
-            plan.executable,
-            PathBuf::from(INSTALLED_ENZIM_TERMINAL)
-        );
+        assert_eq!(plan.executable, PathBuf::from(INSTALLED_ENZIM_TERMINAL));
         assert_eq!(plan.mode, LaunchMode::FlatpakHost);
     }
 
@@ -608,9 +601,8 @@ mod tests {
         let raw_folder = PathBuf::from(OsString::from_vec(
             b"/run/host/tmp/-weird folder \xff".to_vec(),
         ));
-        let translated_folder = PathBuf::from(OsString::from_vec(
-            b"/tmp/-weird folder \xff".to_vec(),
-        ));
+        let translated_folder =
+            PathBuf::from(OsString::from_vec(b"/tmp/-weird folder \xff".to_vec()));
 
         let direct_plan = TerminalPlan {
             name: "enzim-terminal".into(),

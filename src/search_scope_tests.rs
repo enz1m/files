@@ -59,7 +59,6 @@ fn the_walk_does_not_follow_symlink_loops_and_stops_at_its_cap() {
     assert_eq!(calls, 1);
 }
 
-
 #[test]
 fn escape_closes_search_and_clears_query() {
     let dir = tempfile::tempdir().unwrap();
@@ -120,13 +119,19 @@ fn recursive_search_results_report_relative_subfolder_location() {
         ..direct.clone()
     };
 
-    assert_eq!(crate::view::search_result_location(&app.model, &nested), None);
+    assert_eq!(
+        crate::view::search_result_location(&app.model, &nested),
+        None
+    );
 
     app.model.search_active = true;
     app.model.search_scope = crate::model::SearchScope::Everywhere;
     app.model.search_query = "nested".into();
 
-    assert_eq!(crate::view::search_result_location(&app.model, &direct), None);
+    assert_eq!(
+        crate::view::search_result_location(&app.model, &direct),
+        None
+    );
     assert_eq!(
         crate::view::search_result_location(&app.model, &nested).as_deref(),
         Some("subA")
@@ -137,5 +142,8 @@ fn recursive_search_results_report_relative_subfolder_location() {
     );
 
     app.model.search_scope = crate::model::SearchScope::Folder;
-    assert_eq!(crate::view::search_result_location(&app.model, &nested), None);
+    assert_eq!(
+        crate::view::search_result_location(&app.model, &nested),
+        None
+    );
 }
