@@ -230,6 +230,16 @@ impl App {
             .map(|(path, info)| (path.clone(), info.mime.clone(), info.size, info.modified))
             .into();
         }
+        if let Some(entry) = (self.model.open_with.as_ref())
+            .and_then(|state| self.model.entry_for_path(state.files.last()?))
+        {
+            return vec![(
+                entry.path.clone(),
+                entry.mime.clone(),
+                entry.size,
+                entry.modified,
+            )];
+        }
         self.model
             .properties
             .as_ref()

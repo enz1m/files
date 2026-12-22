@@ -735,7 +735,12 @@ pub(crate) struct SharedModel {
     // Off by default so the compact icon view stays compact until requested.
     pub(crate) grid_info: [bool; 3],
 
-    // Per-MIME application chosen with the Open With dialog's "Always this app".
+    // What the last look at the installed apps found, per MIME type, so the
+    // Open With menu and dialog are filled at once.
+    pub(crate) open_with_apps:
+        std::collections::HashMap<String, crate::mime_query::MimeQueryOutcome>,
+
+    // Per-MIME application the Open With dialog made the default.
     //
     // Values are structured launches whose argv is fixed when chosen. This is the
     // in-session cache; the durable write goes through `MimeQuery::set_default_application`.

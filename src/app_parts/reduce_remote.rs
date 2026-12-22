@@ -7,26 +7,45 @@ impl App {
         let Msg::ShowOpenWith(path) = message else {
             unreachable!("misrouted message in remote_show_open_with");
         };
-        // An entry outside the listing gets an empty MIME; the query then reports
-        // an empty or unavailable state.
-        let (name, mime) = self
+        // A path outside the listing has no known type, so every app is listed.
+        let mime = self
             .model
-            .entries
-            .iter()
-            .find(|e| e.path == path)
-            .map_or_else(
-                || {
-                    let name = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    (name, String::new())
-                },
-                |e| (e.name.clone(), e.mime.clone()),
+            .entry_for_path(&path)
+            .map_or_else(String::new, |entry| entry.mime.clone());
+        let query = self.query_open_with(&path);
+        let mut state = open_with::OpenWithState::new(self.open_with_files(path), mime);
+        if let Some(outcome) = self.model.shared.open_with_apps.get(&state.mime) {
+            state.apply_query(outcome);
+        }
+        self.model.open_with = Some(state);
+        query
+    }
+
+    // The files Open With is for: all selected ones if `path` is among them.
+    // `path` comes last.
+    fn open_with_files(&self, path: PathBuf) -> Vec<PathBuf> {
+        let mut files = Vec::new();
+        if self.model.is_selected(&path) {
+            files.extend(
+                (self.model.projected_entries().into_iter())
+                    .filter(|entry| {
+                        entry.path != path
+                            && !matches!(entry.kind, model::EntryKind::Dir)
+                            && self.model.is_selected(&entry.path)
+                    })
+                    .map(|entry| entry.path.clone()),
             );
-        let mut ow = open_with::OpenWithState::for_target(name, mime.clone());
-        ow.target_path = Some(path);
-        self.model.open_with = Some(ow);
+        }
+        files.push(path);
+        files
+    }
+
+    // Looks up the apps for the file at `path`, for its menu or dialog.
+    pub(crate) fn query_open_with(&mut self, path: &Path) -> Task<Msg> {
+        let mime = self
+            .model
+            .entry_for_path(path)
+            .map_or_else(String::new, |entry| entry.mime.clone());
         let (generation, process_cancel, scan_cancel) = self.begin_mime_query();
         let task = query_mime_applications(
             std::sync::Arc::clone(&self.mime_query),
@@ -54,9 +73,25 @@ impl App {
         if let Some(ow) = &mut self.model.open_with
             && ow.mime == mime
         {
-            ow.apply_query(outcome);
+            ow.apply_query(&outcome);
+        }
+        if outcome.applications.is_ok()
+            && self.model.shared.open_with_apps.get(&mime) != Some(&outcome)
+        {
+            self.model.shared.open_with_apps.insert(mime, outcome);
+            self.refresh_entry_menu();
         }
         Task::none()
+    }
+
+    // Gives the open file menu the apps that were just found.
+    fn refresh_entry_menu(&mut self) {
+        let items = (self.model.context_menu.as_ref())
+            .filter(|open| open.origin == context_menu::ContextMenuOrigin::Entry)
+            .and_then(|open| context_menu::items_for_target(&self.model, &open.path, open.origin));
+        if let (Some(items), Some(open)) = (items, self.model.context_menu.as_mut()) {
+            let _ = open.menu.reconcile(items);
+        }
     }
 
     pub(crate) fn remote_close_open_with(&mut self, message: Msg) -> Task<Msg> {
@@ -68,126 +103,154 @@ impl App {
         Task::none()
     }
 
-    pub(crate) fn remote_select_open_candidate(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::SelectOpenCandidate(i) = message else {
-            unreachable!("misrouted message in remote_select_open_candidate");
+    pub(crate) fn remote_open_with_chooser(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::OpenWithChooser(event) = message else {
+            unreachable!("misrouted message in remote_open_with_chooser");
         };
-        if let Some(ow) = &mut self.model.open_with
-            && i < ow.candidates.len()
-        {
-            ow.selected = Some(i);
+        let Some(ow) = &mut self.model.open_with else {
+            return Task::none();
+        };
+        let (open, scroll) = ow.apps.update(event, open_with::CHOOSER_ID);
+        if open.is_some() {
+            return self.update(Msg::ConfirmOpenWith);
+        }
+        scroll
+    }
+
+    pub(crate) fn remote_open_with_edited(&mut self, message: Msg) -> Task<Msg> {
+        let Some(ow) = &mut self.model.open_with else {
+            return Task::none();
+        };
+        match message {
+            Msg::SetOpenWithAlways(always) => ow.always = always,
+            Msg::SetOpenWithCommand(command) => {
+                let appears = ow.command.is_none();
+                ow.command = command;
+                if appears {
+                    return iced::widget::operation::focus(open_with::COMMAND_ID);
+                }
+            }
+            _ => unreachable!("misrouted message in remote_open_with_edited"),
         }
         Task::none()
     }
 
-    pub(crate) fn remote_set_open_behavior(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::SetOpenBehavior(behavior) = message else {
-            unreachable!("misrouted message in remote_set_open_behavior");
+    pub(crate) fn remote_open_with_app(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::OpenWithApp(path, app) = message else {
+            unreachable!("misrouted message in remote_open_with_app");
         };
-        if let Some(ow) = &mut self.model.open_with {
-            ow.behavior = behavior;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn remote_open_with_command_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::OpenWithCommandChanged(text) = message else {
-            unreachable!("misrouted message in remote_open_with_command_changed");
+        let Some(mime) = (self.model.entry_for_path(&path)).map(|entry| entry.mime.clone()) else {
+            return Task::none();
         };
-        if let Some(ow) = &mut self.model.open_with {
-            ow.custom_command = text;
-        }
-        Task::none()
+        let files = self.open_with_files(path);
+        self.open_with_installed(files, mime, &app, false)
     }
 
     pub(crate) fn remote_confirm_open_with(&mut self, message: Msg) -> Task<Msg> {
         let Msg::ConfirmOpenWith = message else {
             unreachable!("misrouted message in remote_confirm_open_with");
         };
-        // Launched off-thread through the injected launcher; the outcome arrives as
-        // `OpenWithLaunched`.
-        let launch = self.model.open_with.as_ref().and_then(|ow| {
-            match (ow.effective_command(), ow.target_path.clone()) {
-                (Some(cmd), Some(path)) => Some((cmd, path)),
-                _ => None,
-            }
-        });
-        // "Always this app" caches the command per MIME for `Msg::OpenEntry` and,
-        // for an installed handler, writes the freedesktop association off-thread.
-        // A typed command has no desktop-file ID and is cached for the session only.
-        let persist = self.model.open_with.as_ref().and_then(|ow| {
-            if ow.behavior != open_with::OpenBehavior::Always || ow.mime.is_empty() {
-                return None;
-            }
-            let spec = ow.effective_command()?;
-            let desktop_id = if ow.custom_command.trim().is_empty() {
-                ow.selected
-                    .and_then(|i| ow.candidates.get(i))
-                    .map(|c| c.desktop_id.clone())
-            } else {
-                None
-            };
-            Some((ow.mime.clone(), spec, desktop_id))
-        });
-        let open_in_files = self.model.open_with.as_ref().is_some_and(|ow| {
-            ow.custom_command.trim().is_empty()
-                && ow
-                    .selected
-                    .and_then(|index| ow.candidates.get(index))
-                    .is_some_and(|app| app.desktop_id == format!("{}.desktop", crate::APP_ID))
-        });
+        let Some(ow) = self.model.open_with.take_if(|ow| ow.can_open()) else {
+            return Task::none();
+        };
         // Closing cancels only the chooser query; the durable write is owned
         // separately so a later dialog cannot revoke it.
         self.cancel_mime_query();
-        self.model.open_with = None;
-        let mut tasks: Vec<Task<Msg>> = Vec::new();
-        if let Some((mime, spec, desktop_id)) = persist {
-            self.model.shared.mime_defaults.insert(mime.clone(), spec);
-            if let Some(desktop_id) = desktop_id {
-                let query = std::sync::Arc::clone(&self.mime_query);
-                let (generation, cancel) = self.begin_mime_write();
-                let write = Task::perform(
-                    crate::shell_work::run(move || {
-                        query.set_default_application_cancellable(&mime, &desktop_id, &cancel)
-                    }),
-                    move |result| Msg::MimeDefaultPersisted { generation, result },
-                );
-                tasks.push(self.own_mime_write(generation, write));
-            }
+        if let Some(command) = &ow.command {
+            return match launch::LaunchSpec::parse_custom(command) {
+                Some(command) => self.launch_with(command, ow.files),
+                None => Task::none(),
+            };
         }
-        match launch {
-            Some((_, path))
-                if open_in_files && crate::archive::ArchiveFormat::detect(&path).is_some() =>
-            {
-                tasks.push(self.reduce_extract_archive(Msg::ExtractArchive {
-                    archive: path,
-                    dest_dir: None,
-                }));
-            }
-            Some((cmd, path)) => {
-                // The opening app is the feedback; only a failure gets a toast.
-                let launcher = std::sync::Arc::clone(&self.launcher);
-                let (generation, cancel) = self.begin_launch();
-                let launch = Task::perform(
-                    crate::shell_work::run(move || {
-                        let result = launcher.run_command_cancellable(&cmd, &path, &cancel);
-                        if result.is_ok() {
-                            crate::recent_files::remember(&path);
-                        }
-                        result
-                    }),
-                    move |result| Msg::OpenWithLaunched { generation, result },
-                );
-                tasks.push(self.own_launch(generation, launch));
-            }
-            None => {
-                self.post_status(
-                    crate::i18n::tr("No application selected"),
-                    ToastTone::Warning,
-                );
-            }
+        match ow.apps.selected().map(|app| app.id.clone()) {
+            Some(app) => self.open_with_installed(ow.files, ow.mime, &app, ow.always),
+            None => Task::none(),
+        }
+    }
+
+    // Opens `files` with the installed app `id` and remembers it for their
+    // type, as the default if `always`.
+    fn open_with_installed(
+        &mut self,
+        mut files: Vec<PathBuf>,
+        mime: String,
+        id: &str,
+        always: bool,
+    ) -> Task<Msg> {
+        let shared = &mut self.model.shared;
+        let Some(outcome) = shared.open_with_apps.get_mut(&mime) else {
+            return Task::none();
+        };
+        let Some(spec) = (outcome.applications.iter().flatten())
+            .find(|app| app.desktop_id == id)
+            .map(mime_query::DesktopApplication::launch_spec)
+        else {
+            return Task::none();
+        };
+        mime_query::note_use(&mut outcome.recent, id);
+        let mut tasks = Vec::new();
+        let query = std::sync::Arc::clone(&self.mime_query);
+        let (used_mime, used_id) = (mime.clone(), id.to_owned());
+        tasks.push(
+            Task::future(crate::shell_work::run(move || {
+                query.remember(&used_mime, &used_id);
+            }))
+            .discard(),
+        );
+        if always && !mime.is_empty() {
+            outcome.default = Ok(Some(id.to_owned()));
+            shared.mime_defaults.insert(mime.clone(), spec.clone());
+            let query = std::sync::Arc::clone(&self.mime_query);
+            let id = id.to_owned();
+            let (generation, cancel) = self.begin_mime_write();
+            let write = Task::perform(
+                crate::shell_work::run(move || {
+                    query.set_default_application_cancellable(&mime, &id, &cancel)
+                }),
+                move |result| Msg::MimeDefaultPersisted { generation, result },
+            );
+            tasks.push(self.own_mime_write(generation, write));
+        }
+        if id == format!("{}.desktop", crate::APP_ID) {
+            // Files opens an archive by extracting it.
+            files.retain(|path| {
+                let archive = crate::archive::ArchiveFormat::detect(path).is_some();
+                if archive {
+                    tasks.push(self.reduce_extract_archive(Msg::ExtractArchive {
+                        archive: path.clone(),
+                        dest_dir: None,
+                    }));
+                }
+                !archive
+            });
+        }
+        if !files.is_empty() {
+            tasks.push(self.launch_with(spec, files));
         }
         Task::batch(tasks)
+    }
+
+    // The opening app is the feedback; only a failure gets a toast.
+    fn launch_with(&mut self, spec: launch::LaunchSpec, mut files: Vec<PathBuf>) -> Task<Msg> {
+        let Some(path) = files.pop() else {
+            return Task::none();
+        };
+        let spec = spec.with_files(files.clone());
+        let launcher = std::sync::Arc::clone(&self.launcher);
+        let (generation, cancel) = self.begin_launch();
+        let launch = Task::perform(
+            crate::shell_work::run(move || {
+                let result = launcher.run_command_cancellable(&spec, &path, &cancel);
+                if result.is_ok() {
+                    for path in files.iter().chain([&path]) {
+                        crate::recent_files::remember(path);
+                    }
+                }
+                result
+            }),
+            move |result| Msg::OpenWithLaunched { generation, result },
+        );
+        self.own_launch(generation, launch)
     }
 
     pub(crate) fn remote_open_with_launched(&mut self, message: Msg) -> Task<Msg> {

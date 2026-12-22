@@ -200,7 +200,7 @@ impl App {
                 window,
             )
         } else if let Some(ow) = &self.model.open_with {
-            dialog::open_with(self.shared.themes.theme(), ow, window)
+            dialog::open_with(&self.model, ow, window)
         } else if let Some(attach) = &self.model.attach {
             dialog::attach(self.shared.themes.theme(), attach, window)
         } else if self.shared.download_dialog_owner == self.slot

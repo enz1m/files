@@ -135,7 +135,11 @@ impl App {
                 matches!(entry.kind, model::EntryKind::Dir),
             )
         });
+        let mut apps = Task::none();
         self.model.context_menu = if let Some((target_path, is_dir)) = target {
+            if !is_dir {
+                apps = self.query_open_with(&target_path);
+            }
             // A press inside a multi-selection keeps it; a press on an outsider
             // selects just that row, as `effective_selection_count` assumes.
             if !self.model.is_selected(&target_path) {
@@ -160,9 +164,10 @@ impl App {
         } else {
             None
         };
-        Task::perform(crate::history::refresh(), |r| {
+        let history = Task::perform(crate::history::refresh(), |r| {
             Msg::History(crate::history::HistoryMsg::Refreshed(r))
-        })
+        });
+        Task::batch([apps, history])
     }
 
     pub(crate) fn reduce_open_sidebar_context_menu(&mut self, message: Msg) -> Task<Msg> {
@@ -246,6 +251,7 @@ impl App {
             Command::Location(action) => path
                 .to_str()
                 .map(|id| Msg::LocationAction(id.to_owned(), action)),
+            Command::OpenWith(app) => Some(Msg::OpenWithApp(path, app)),
             Command::Row(_) if origin == ContextMenuOrigin::Sidebar => {
                 Some(Msg::UnpinFromSidebar(path))
             }

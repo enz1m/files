@@ -574,14 +574,15 @@ pub(crate) enum Msg {
         outcome: crate::mime_query::MimeQueryOutcome,
     },
     CloseOpenWith,
-    // Select the application at this index in the chooser.
-    SelectOpenCandidate(usize),
-    SetOpenBehavior(crate::open_with::OpenBehavior),
-    // The "Or type a command" field changed.
-    OpenWithCommandChanged(String),
-    // Launch the chosen command on a worker and close the dialog; the result
-    // arrives as `OpenWithLaunched`. With "Always this app" the choice also
-    // becomes the type's default, for the session and on disk.
+    // Open the path, and the other selected files, with this app.
+    OpenWithApp(PathBuf, String),
+    OpenWithChooser(enzui_widgets::app_chooser::AppChooserEvent),
+    SetOpenWithAlways(bool),
+    // The typed command, or `None` to go back to the apps.
+    SetOpenWithCommand(Option<String>),
+    // Launch the choice on a worker and close the dialog; the result arrives as
+    // `OpenWithLaunched`. With "Always use this app" the choice also becomes the
+    // type's default, for the session and on disk.
     ConfirmOpenWith,
     // Saving the default application finished. A failure is shown; the
     // session keeps the choice regardless.

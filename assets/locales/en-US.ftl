@@ -1921,3 +1921,11 @@ files-rename-items = { $count ->
    *[other] Rename { $count } items
 }
 files-rename-some-change = { $count } of { $total } names change.
+files-open-with-title = Open { $name } with
+files-open-with-files = { $count } files
+files-open-with-looking = Looking for apps that open { $kind }.
+files-open-with-none = No app says it opens { $kind }. You can try any of these.
+files-open-with-one = One app opens { $kind }. Search to find others.
+files-open-with-many = { $count } apps open { $kind }. Search to find others.
+files-open-with-always = Always use this app for { $kind }
+files-open-with-used = Used { $days } days ago

@@ -527,7 +527,7 @@ impl App {
                 .model
                 .open_with
                 .as_ref()
-                .and_then(|state| state.target_path.as_deref())
+                .and_then(|state| state.files.last())
                 .map(|path| match self.model.view_mode {
                     model::ViewMode::List => context_menu::list_row_id(path),
                     model::ViewMode::Grid => context_menu::grid_tile_id(path),

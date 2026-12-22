@@ -257,8 +257,8 @@ impl App {
             "*.png".clone_into(&mut model.select_matching_draft);
         } else if open == "open-with" {
             let mime = "text/plain".to_owned();
-            model.open_with = Some(open_with::OpenWithState::for_target(
-                "notes.txt",
+            model.open_with = Some(open_with::OpenWithState::new(
+                vec![start.join("notes.txt")],
                 mime.clone(),
             ));
             startup_open_with_mime = Some(mime);

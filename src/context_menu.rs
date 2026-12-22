@@ -132,6 +132,8 @@ pub(crate) enum BackupAction {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Command {
     Row(RowKind),
+    // Open with this app.
+    OpenWith(String),
     Backup(BackupAction),
     Background(BackgroundRowKind),
     Template(PathBuf),

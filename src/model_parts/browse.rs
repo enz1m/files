@@ -24,6 +24,7 @@ impl Model {
             folder_colors: enzui_core::persist::Tracked::new(Default::default()),
             visible_columns: [true, true, true],
             grid_info: [false, false, false],
+            open_with_apps: std::collections::HashMap::new(),
             mime_defaults: std::collections::HashMap::new(),
             shortcuts_notice: None,
             journal: crate::journal::OpJournal::new(),

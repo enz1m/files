@@ -113,6 +113,10 @@ pub(crate) fn menu_model(
             );
             continue;
         }
+        if row == RowKind::OpenWith {
+            entries.push(open_with_item(model, path));
+            continue;
+        }
         let mut entry = ContextMenuItem::command(Command::Row(row), row.label())
             .icon(row.icon())
             .enabled(enabled);
@@ -133,6 +137,51 @@ pub(crate) fn menu_model(
     // A menu without an Inspect group still lists them, at the end.
     entries.append(&mut extras);
     entries
+}
+
+// Open With: the default app, a few others and the way to all of them. A type
+// that no app opens goes straight to the dialog.
+fn open_with_item(model: &Model, path: &Path) -> ContextMenuItem<Command> {
+    let row = RowKind::OpenWith;
+    let known =
+        (model.entry_for_path(path)).and_then(|entry| model.shared.open_with_apps.get(&entry.mime));
+    let offers = known.map(crate::open_with::menu_offers).unwrap_or_default();
+    if known.is_some() && offers.is_empty() {
+        return ContextMenuItem::command(Command::Row(row), row.label())
+            .icon(row.icon())
+            .key("open-with");
+    }
+    let mut items: Vec<_> = offers
+        .iter()
+        .map(|offer| {
+            let app = offer.app;
+            let item = ContextMenuItem::command(
+                Command::OpenWith(app.desktop_id.clone()),
+                app.name.clone(),
+            )
+            .key(app.desktop_id.clone());
+            let item = match &app.icon {
+                Some(icon) => item.icon_file(icon),
+                None => item.icon("app-window"),
+            };
+            if offer.is_default {
+                item.shortcut(crate::i18n::tr("Default"))
+            } else {
+                item
+            }
+        })
+        .collect();
+    if !items.is_empty() {
+        items.push(ContextMenuItem::separator());
+    }
+    items.push(
+        ContextMenuItem::command(Command::Row(row), crate::i18n::tr("Other app…"))
+            .icon("layout-grid")
+            .key("other-app"),
+    );
+    ContextMenuItem::submenu(crate::i18n::tr("Open With"), items)
+        .icon(row.icon())
+        .key("open-with")
 }
 
 // The Backup submenu for a file or folder in the person's home, when the

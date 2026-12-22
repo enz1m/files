@@ -816,9 +816,11 @@ impl App {
             Msg::ShowOpenWith(..) => self.remote_show_open_with(message),
             Msg::OpenWithQueried { .. } => self.remote_open_with_queried(message),
             Msg::CloseOpenWith => self.remote_close_open_with(message),
-            Msg::SelectOpenCandidate(..) => self.remote_select_open_candidate(message),
-            Msg::SetOpenBehavior(..) => self.remote_set_open_behavior(message),
-            Msg::OpenWithCommandChanged(..) => self.remote_open_with_command_changed(message),
+            Msg::OpenWithApp(..) => self.remote_open_with_app(message),
+            Msg::OpenWithChooser(..) => self.remote_open_with_chooser(message),
+            Msg::SetOpenWithAlways(..) | Msg::SetOpenWithCommand(..) => {
+                self.remote_open_with_edited(message)
+            }
             Msg::ConfirmOpenWith => self.remote_confirm_open_with(message),
             Msg::OpenWithLaunched { .. } => self.remote_open_with_launched(message),
             Msg::MimeDefaultPersisted { .. } => self.remote_mime_default_persisted(message),

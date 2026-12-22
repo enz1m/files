@@ -146,10 +146,6 @@ pub(crate) fn radio_labels(group: &'static str) -> &'static [&'static str] {
                             .to_vec(),
                     );
                     labels.insert(
-                        (tag, "behavior"),
-                        crate::open_with::OPEN_BEHAVIOR_LABELS.map(tr).to_vec(),
-                    );
-                    labels.insert(
                         (tag, "type"),
                         crate::dialog::FILTER_TYPES
                             .map(super::model::SearchFilterType::label)

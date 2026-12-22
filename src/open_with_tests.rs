@@ -1,6 +1,5 @@
 use super::*;
-use crate::mime_query::{DesktopApplication, RecordingMimeQuery};
-use crate::open_with::OpenBehavior;
+use crate::mime_query::{DesktopApplication, MimeQuery, RecordingMimeQuery};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -82,7 +81,6 @@ fn installed_handler_argv(desktop_file: PathBuf, target: PathBuf) -> Vec<OsStrin
     for message in query_messages {
         let _ = app.update(message);
     }
-    let _ = app.update(Msg::SelectOpenCandidate(0));
     for message in drive(app.update(Msg::ConfirmOpenWith)) {
         let _ = app.update(message);
     }
@@ -140,14 +138,7 @@ fn always_this_app_persists_and_the_next_open_uses_it() {
     ]);
 
     open_and_finish(&mut app);
-    assert_eq!(app.model.open_with.as_ref().unwrap().selected, Some(0));
-    let expected_cmd = app
-        .model
-        .open_with
-        .as_ref()
-        .unwrap()
-        .effective_command()
-        .unwrap();
+    let expected_cmd = query.applications_for("text/plain").unwrap()[1].launch_spec();
     assert_eq!(
         expected_cmd.args(),
         &[
@@ -157,7 +148,7 @@ fn always_this_app_persists_and_the_next_open_uses_it() {
         "the chosen launch is Beta's"
     );
 
-    let _ = app.update(Msg::SetOpenBehavior(OpenBehavior::Always));
+    let _ = app.update(Msg::SetOpenWithAlways(true));
     for m in drive(app.update(Msg::ConfirmOpenWith)) {
         let _ = app.update(m);
     }

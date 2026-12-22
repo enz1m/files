@@ -44,6 +44,14 @@ impl LaunchSpec {
         }
     }
 
+    // Opens `files` too, before the one the launcher appends.
+    #[must_use]
+    pub(crate) fn with_files(mut self, files: impl IntoIterator<Item = PathBuf>) -> Self {
+        self.args
+            .extend(files.into_iter().map(PathBuf::into_os_string));
+        self
+    }
+
     // A user-typed command split on whitespace (`"code -w"` is `code` with `-w`);
     // `None` when the text has no token.
     pub(crate) fn parse_custom(text: &str) -> Option<Self> {
