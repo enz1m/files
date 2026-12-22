@@ -525,63 +525,87 @@ impl JournalAdmissionTally {
     }
 }
 
-// Names paths but never file bytes.
-pub(crate) fn describe_conflict(conflict: &journal::InverseConflict) -> String {
-    match conflict {
-        journal::InverseConflict::IdentityChanged { path, .. } => crate::i18n::format(
-            "files-the-file-at-was-replaced-or-319c2104",
-            &[("arg0", (path.display()).to_string())],
-        ),
-        journal::InverseConflict::DestinationOccupied { to } => crate::i18n::format(
-            "files-is-now-occupied-bd2d43f1",
-            &[("arg0", (to.display()).to_string())],
-        ),
-        journal::InverseConflict::RollbackUncertain { .. } => {
-            crate::i18n::tr("an unexpected entry was moved and the rollback custody is uncertain")
-                .to_owned()
+fn shown_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}
+
+// What the blocked Undo or Redo of `op` could not do.
+pub(crate) fn describe_blocked(op: &journal::OpRecord, undo: bool) -> String {
+    let (id, name, to) = match (op, undo) {
+        (journal::OpRecord::Rename { src, dst, .. }, true) => {
+            ("files-blocked-rename-back", dst, Some(src))
         }
-        journal::InverseConflict::TrashMetadataRetireFailed { .. } => crate::i18n::tr(
-            "the payload was returned to the trash because its metadata could not be retired; \
-             retry after clearing the fault",
-        )
-        .to_owned(),
-        journal::InverseConflict::TrashMetadataTwinChanged { .. } => crate::i18n::tr(
-            "the payload was returned to the trash because the trash metadata is now a foreign \
-             entry; the foreign bytes were left in place",
-        )
-        .to_owned(),
-        journal::InverseConflict::TrashUndoSettlementUncertain { .. } => crate::i18n::tr(
-            "the payload was returned to its original location and the trash metadata state is \
-             uncertain; retry after clearing the fault",
-        )
-        .to_owned(),
-        journal::InverseConflict::TrashMetadataPublishOccupied { .. } => crate::i18n::tr(
-            "the payload was returned to its original location because the trash metadata slot \
-             is occupied by a foreign entry; clear the conflict and retry",
-        )
-        .to_owned(),
-        journal::InverseConflict::TrashMetadataPublishFailed { .. } => crate::i18n::tr(
-            "the payload was returned to its original location because the trash metadata could \
-             not be published; retry after clearing the fault",
-        )
-        .to_owned(),
-        journal::InverseConflict::TrashPublishSettlementUncertain { .. } => crate::i18n::tr(
-            "the payload is in the trash and the trash metadata state is uncertain; \
-             retry after clearing the fault",
-        )
-        .to_owned(),
-        journal::InverseConflict::CrossFilesystemInverseUncertain { at } => crate::i18n::format(
-            "files-a-cross-filesystem-inverse-to-cannot-64b9717a",
-            &[("arg0", (at.display()).to_string())],
-        ),
+        (journal::OpRecord::Rename { src, dst, .. }, false) => {
+            ("files-blocked-rename-again", src, Some(dst))
+        }
+        (journal::OpRecord::Trash { origin, .. }, true) => {
+            ("files-blocked-bring-back", origin, None)
+        }
+        (journal::OpRecord::Trash { origin, .. }, false) => {
+            ("files-blocked-trash-again", origin, None)
+        }
+        (journal::OpRecord::Move { dst, .. }, true) => ("files-blocked-move-back", dst, None),
+        (journal::OpRecord::Move { src, .. }, false) => ("files-blocked-move-again", src, None),
+        (journal::OpRecord::Replace { dst, .. }, true) => ("files-blocked-unreplace", dst, None),
+        (journal::OpRecord::Replace { dst, .. }, false) => {
+            ("files-blocked-replace-again", dst, None)
+        }
+    };
+    let mut values = vec![("name", shown_name(name))];
+    values.extend(to.map(|to| ("to", shown_name(to))));
+    crate::i18n::format(id, &values)
+}
+
+// Names files and folders but never file bytes.
+pub(crate) fn describe_conflict(conflict: &journal::InverseConflict) -> String {
+    let in_folder = |id, path: &Path| {
+        let folder = path.parent().map(shown_name).unwrap_or_default();
+        crate::i18n::format(id, &[("name", shown_name(path)), ("folder", folder)])
+    };
+    match conflict {
+        journal::InverseConflict::IdentityChanged {
+            path, actual: None, ..
+        } => in_folder("files-conflict-gone", path),
+        journal::InverseConflict::IdentityChanged { path, .. } => {
+            in_folder("files-conflict-other-file", path)
+        }
+        journal::InverseConflict::DestinationOccupied { to } => {
+            in_folder("files-conflict-name-taken", to)
+        }
+        journal::InverseConflict::RollbackUncertain { at, .. } => {
+            in_folder("files-conflict-changed-meanwhile", at)
+        }
+        journal::InverseConflict::TrashMetadataRetireFailed { .. } => {
+            crate::i18n::format("files-conflict-trash-record-stuck", &[])
+        }
+        journal::InverseConflict::TrashMetadataTwinChanged { .. } => {
+            crate::i18n::format("files-conflict-trash-record-changed", &[])
+        }
+        journal::InverseConflict::TrashUndoSettlementUncertain { .. } => {
+            crate::i18n::format("files-conflict-trash-still-listed", &[])
+        }
+        journal::InverseConflict::TrashMetadataPublishOccupied { .. } => {
+            crate::i18n::format("files-conflict-trash-record-taken", &[])
+        }
+        journal::InverseConflict::TrashMetadataPublishFailed { .. } => {
+            crate::i18n::format("files-conflict-trash-not-writable", &[])
+        }
+        journal::InverseConflict::TrashPublishSettlementUncertain { .. } => {
+            crate::i18n::format("files-conflict-trash-not-listed", &[])
+        }
+        journal::InverseConflict::CrossFilesystemInverseUncertain { .. } => {
+            crate::i18n::format("files-conflict-other-drive", &[])
+        }
         journal::InverseConflict::ParentUnavailable { parent } => crate::i18n::format(
-            "files-the-original-folder-is-no-longer-17ce2cfd",
-            &[("arg0", (parent.display()).to_string())],
+            "files-conflict-folder-gone",
+            &[("folder", shown_name(parent))],
         ),
-        journal::InverseConflict::TrashItemUnavailable { trashed_path, .. } => crate::i18n::format(
-            "files-the-trash-entry-at-is-no-a68f9a27",
-            &[("arg0", (trashed_path.display()).to_string())],
-        ),
+        journal::InverseConflict::TrashItemUnavailable { .. } => {
+            crate::i18n::format("files-conflict-not-in-trash", &[])
+        }
     }
 }
 

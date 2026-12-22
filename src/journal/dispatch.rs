@@ -612,6 +612,12 @@ fn classify_rename_error(err: &str, to: &Path) -> InverseResult {
         InverseResult::Conflict(InverseConflict::DestinationOccupied {
             to: to.to_path_buf(),
         })
+    } else if let Some(parent) = to.parent()
+        && !parent.is_dir()
+    {
+        InverseResult::Conflict(InverseConflict::ParentUnavailable {
+            parent: parent.to_path_buf(),
+        })
     } else {
         InverseResult::Failed(err.to_owned())
     }

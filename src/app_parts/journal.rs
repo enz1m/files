@@ -64,9 +64,13 @@ impl App {
         result: journal::InverseResult,
     ) -> Task<Msg> {
         let undo = direction == JournalDirection::Undo;
-        let blocked = entries
-            .get(applied)
-            .map(|entry| (entry.id, entry.generation, journal::describe(entry)));
+        let blocked = entries.get(applied).map(|entry| {
+            (
+                entry.id,
+                entry.generation,
+                describe_blocked(&entry.op, undo),
+            )
+        });
         let spent: Vec<_> = entries[..applied]
             .iter()
             .filter(|entry| undo && !journal::is_redoable(&entry.op))
@@ -103,16 +107,11 @@ impl App {
             journal::InverseResult::Failed(message) => message,
         };
         self.finish_file_activity(activity, applied, TerminalOutcome::Failed, detail.clone());
-        if let Some((entry_id, entry_generation, describe)) = blocked {
-            let id = if undo {
-                "files-undo-blocked-describe-fe4bba2b"
-            } else {
-                "files-redo-blocked-describe-15d23bbf"
-            };
+        if let Some((entry_id, entry_generation, headline)) = blocked {
             self.publish_journal_prompt(journal::JournalPrompt {
                 entry_id,
                 entry_generation,
-                headline: crate::i18n::format(id, &[("describe", describe)]),
+                headline,
                 detail,
                 is_undo: undo,
             });
