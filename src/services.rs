@@ -731,13 +731,14 @@ pub(crate) use publish::{
     remove_stage_residue_fallible, reserve_unused_sibling, source_kept,
 };
 #[cfg(test)]
-pub(crate) use stage::{MoveSeams, move_replacing_recorded, move_replacing_with};
+pub(crate) use stage::{
+    MoveSeams, move_replacing_recorded, move_replacing_with, move_replacing_with_progress,
+};
 pub(crate) use stage::{
     copy_new_for_move, copy_new_keeping_special_files, rename_paths_no_replace,
 };
 pub(crate) use stage::{
-    is_cross_filesystem_error, move_replacing, move_without_replacing, rename_reversing,
-    same_fs_no_replace_rename,
+    is_cross_filesystem_error, move_without_replacing, rename_reversing, same_fs_no_replace_rename,
 };
 
 // Explicit resource policy for the short unmount helpers.

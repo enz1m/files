@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use super::stage::{
     MoveSeams, PublishOutcome, STAGE_RESERVE_RETRIES, describe_special_type,
-    stage_source_and_flush_with_progress,
+    move_replacing_with_progress, stage_source_and_flush_with_progress,
 };
 use super::*;
 
@@ -854,13 +854,24 @@ pub(crate) fn plan_paste(
             });
         } else {
             reserved.insert(dst.clone());
-            if is_dir && mode == crate::conflict::ClipMode::Copy {
+            if is_dir
+                && (mode == crate::conflict::ClipMode::Copy || on_other_filesystem(src, dest_dir))
+            {
                 plan.copy_folders.insert(dst.clone());
             }
             plan.clear.push((src.clone(), dst));
         }
     }
     plan
+}
+
+// Whether moving `src` into `dest_dir` has to copy its bytes.
+fn on_other_filesystem(src: &Path, dest_dir: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (src.symlink_metadata(), dest_dir.metadata()) {
+        (Ok(src), Ok(dest)) => src.dev() != dest.dev(),
+        _ => false,
+    }
 }
 
 // Chooses the first free sibling name for a same-folder copy.
@@ -1145,7 +1156,12 @@ fn merge_children(
         } else {
             match mode {
                 ClipMode::Cut => {
-                    super::stage::move_replacing_with(&child_src, &child_dst, MoveSeams::PLACE)?;
+                    move_replacing_with_progress(
+                        &child_src,
+                        &child_dst,
+                        MoveSeams::PLACE,
+                        progress,
+                    )?;
                 }
                 ClipMode::Copy => {
                     copy_replacing_with_progress(
@@ -1231,8 +1247,8 @@ pub(crate) fn perform_conflict_choice_with_progress(
                 src,
                 dst.parent().unwrap_or_else(|| Path::new(".")),
             );
-            match super::stage::move_replacing_with(src, &unique, MoveSeams::PLACE) {
-                Ok(()) => ItemOutcome::Moved,
+            match move_replacing_with_progress(src, &unique, MoveSeams::PLACE, progress) {
+                Ok(_) => ItemOutcome::Moved,
                 Err(e) => ItemOutcome::Failed(e),
             }
         }
@@ -1267,10 +1283,12 @@ pub(crate) fn perform_conflict_choice_with_progress(
                 Err(e) => ItemOutcome::Failed(e),
             }
         }
-        (ClipMode::Cut, ConflictChoice::Replace) => match move_replacing(src, dst) {
-            Ok(displaced) => ItemOutcome::Replaced(replace_record(dst, displaced)),
-            Err(e) => ItemOutcome::Failed(e),
-        },
+        (ClipMode::Cut, ConflictChoice::Replace) => {
+            match move_replacing_with_progress(src, dst, MoveSeams::PRODUCTION, progress) {
+                Ok(displaced) => ItemOutcome::Replaced(replace_record(dst, displaced)),
+                Err(e) => ItemOutcome::Failed(e),
+            }
+        }
         (ClipMode::Copy, ConflictChoice::Replace) => {
             match copy_replacing_with_progress(src, dst, MoveSeams::PRODUCTION, progress) {
                 Ok(displaced) => ItemOutcome::Replaced(replace_record(dst, displaced)),
@@ -1278,8 +1296,8 @@ pub(crate) fn perform_conflict_choice_with_progress(
             }
         }
         (ClipMode::Cut, ConflictChoice::Place) => {
-            match super::stage::move_replacing_with(src, dst, MoveSeams::PLACE) {
-                Ok(()) => ItemOutcome::Moved,
+            match move_replacing_with_progress(src, dst, MoveSeams::PLACE, progress) {
+                Ok(_) => ItemOutcome::Moved,
                 Err(e) => ItemOutcome::Failed(e),
             }
         }

@@ -47,6 +47,7 @@ pub(super) fn dispatch_inverse(op: &InverseOp, hooks: InverseHooks) -> InverseRe
             to,
             expected_from_inode,
         } => move_dispatch(from, to, expected_from_inode, hooks),
+        InverseOp::RemoveCopy { dst, expected } => remove_copy_dispatch(dst, expected, hooks),
         InverseOp::UndoReplace {
             src,
             dst,
@@ -172,6 +173,24 @@ fn undo_replace_dispatch(
     InverseResult::Applied
 }
 
+fn remove_copy_dispatch(dst: &Path, expected: &InodeIdent, hooks: InverseHooks) -> InverseResult {
+    let aside = match park_incoming(dst, dst, true, expected, hooks) {
+        Ok(Parked::Aside(aside)) => aside,
+        Ok(Parked::Source | Parked::SourceCopied) => return InverseResult::Applied,
+        Err(result) => return result,
+    };
+    if let Err(e) = retire_parked_copy(&aside, dst) {
+        return InverseResult::Failed(crate::i18n::format(
+            "files-cleanup-incomplete-residue-at-could-not-abac9d1d",
+            &[("arg0", aside.display().to_string()), ("e", e)],
+        ));
+    }
+    match (hooks.sync_parent_impl)(dst) {
+        Ok(()) => InverseResult::Applied,
+        Err(e) => InverseResult::Failed(e.to_string()),
+    }
+}
+
 // The identity check cannot see edits made in place since the copy, and the
 // source may be gone, so the undone copy goes to the Trash under its
 // destination name. It is removed only where that filesystem has no Trash.
@@ -222,23 +241,31 @@ fn park_incoming(
                 hooks,
             )),
         },
-        Err(err) if crate::services::is_cross_filesystem_error(&err) => {
-            // The forward move copied across filesystems; copy back without
-            // replacing anything, removing `dst` only once `src` is published.
-            match crate::services::move_without_replacing(dst, src) {
-                Ok(()) => Ok(Parked::SourceCopied),
-                Err(detail) if nofollow_exists(dst) && !nofollow_exists(src) => {
-                    Err(InverseResult::Failed(detail))
-                }
-                Err(detail) => Err(InverseResult::Conflict(
-                    InverseConflict::RollbackUncertain {
-                        at: src.to_path_buf(),
-                        detail,
-                    },
-                )),
-            }
-        }
+        Err(err) if crate::services::is_cross_filesystem_error(&err) => match copy_back(dst, src) {
+            InverseResult::Applied => Ok(Parked::SourceCopied),
+            other => Err(other),
+        },
         Err(err) => Err(classify_rename_error(&err.to_string(), src)),
+    }
+}
+
+// The forward move copied across filesystems; copy back without replacing
+// anything, removing `from` only once `to` is published.
+fn copy_back(from: &Path, to: &Path) -> InverseResult {
+    if nofollow_exists(to) {
+        return InverseResult::Conflict(InverseConflict::DestinationOccupied {
+            to: to.to_path_buf(),
+        });
+    }
+    match crate::services::move_without_replacing(from, to) {
+        Ok(()) => InverseResult::Applied,
+        Err(detail) if nofollow_exists(from) && !nofollow_exists(to) => {
+            InverseResult::Failed(detail)
+        }
+        Err(detail) => InverseResult::Conflict(InverseConflict::RollbackUncertain {
+            at: to.to_path_buf(),
+            detail,
+        }),
     }
 }
 
@@ -579,13 +606,7 @@ fn move_dispatch(
                 Err(_) => rollback_after_mismatch(from, to, expected, None, hooks),
             }
         }
-        Err(err) if crate::services::is_cross_filesystem_error(&err) => {
-            // The move service cannot bind identity across a cross-filesystem copy,
-            // so `Applied` cannot be claimed.
-            InverseResult::Conflict(InverseConflict::CrossFilesystemInverseUncertain {
-                at: to.to_path_buf(),
-            })
-        }
+        Err(err) if crate::services::is_cross_filesystem_error(&err) => copy_back(from, to),
         Err(err) => classify_rename_error(&err.to_string(), to),
     }
 }

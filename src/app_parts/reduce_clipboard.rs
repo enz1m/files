@@ -321,21 +321,18 @@ impl App {
         if self.native_drop.lease.is_some() && self.native_drop.activity.is_none() {
             self.native_drop.activity = Some((activity, count));
         }
-        let cancel = copy.then(|| {
-            let cancel = CancelToken::new();
-            self.copy_cancellations.insert(activity.key, cancel.share());
-            let now = self.activity_now_ms();
-            crate::activity::offer_cancel(&mut self.shared.activity_center, activity, now);
-            let _ = self.shared.activity_center.progress(
-                activity.key,
-                activity.generation,
-                ActivityProgress::Indeterminate,
-            );
-            cancel
-        });
+        let cancel = CancelToken::new();
+        self.copy_cancellations.insert(activity.key, cancel.share());
+        let now = self.activity_now_ms();
+        crate::activity::offer_cancel(&mut self.shared.activity_center, activity, now);
+        let _ = self.shared.activity_center.progress(
+            activity.key,
+            activity.generation,
+            ActivityProgress::Indeterminate,
+        );
         self.shared.shell_activity.start(activity, kind, count);
         Task::perform(
-            plan_paste(sources, dest_dir.clone(), copy, cancel),
+            plan_paste(sources, dest_dir.clone(), copy, Some(cancel)),
             move |plan| Msg::PastePlanned {
                 activity,
                 dest_dir: dest_dir.clone(),
@@ -355,10 +352,15 @@ impl App {
         else {
             unreachable!("misrouted message in reduce_paste_planned");
         };
+        let mode = if copy {
+            conflict::ClipMode::Copy
+        } else {
+            conflict::ClipMode::Cut
+        };
         let cancel = self.copy_cancellations.get(&activity.key).cloned();
         if cancel.as_ref().is_some_and(CancelToken::is_terminal) {
-            let detail = crate::i18n::tr("Paste cancelled");
-            self.finish_file_activity(activity, 0, TerminalOutcome::Cancelled, detail);
+            let detail = conflict::stopped(mode, 0, 0);
+            self.finish_file_activity(activity, 0, TerminalOutcome::Cancelled, detail.clone());
             self.post_outcome(detail, TerminalOutcome::Cancelled);
             return Task::none();
         }
@@ -372,23 +374,16 @@ impl App {
             self.post_status(crate::i18n::tr("Nothing to paste"), ToastTone::Warning);
             return Task::none();
         }
-        let mode = if copy {
-            conflict::ClipMode::Copy
-        } else {
-            conflict::ClipMode::Cut
-        };
         if plan.copy_folders.is_empty() && plan.clear.len() <= 1 {
-            if copy {
-                let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as u64;
-                let _ = self.shared.activity_center.progress(
-                    activity.key,
-                    activity.generation,
-                    ActivityProgress::Items {
-                        done: 0,
-                        total: Some(total),
-                    },
-                );
-            }
+            let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as u64;
+            let _ = self.shared.activity_center.progress(
+                activity.key,
+                activity.generation,
+                ActivityProgress::Items {
+                    done: 0,
+                    total: Some(total),
+                },
+            );
             return Task::perform(
                 open_paste_queue(
                     dest_dir,
@@ -402,16 +397,18 @@ impl App {
             );
         }
 
-        self.model
-            .pending_copy_folders
-            .extend(
-                plan.copy_folders
-                    .iter()
-                    .map(|path| model::PendingCopyFolder {
-                        path: path.clone(),
-                        activity: Some(activity),
-                    }),
-            );
+        if copy {
+            self.model
+                .pending_copy_folders
+                .extend(
+                    plan.copy_folders
+                        .iter()
+                        .map(|path| model::PendingCopyFolder {
+                            path: path.clone(),
+                            activity: Some(activity),
+                        }),
+                );
+        }
         let transfer = self.shared.shell_activity.transfer(activity);
         Task::run(
             iced::stream::channel(2, async move |mut output| {
@@ -569,9 +566,15 @@ impl App {
                     .unwrap_or_else(|| crate::i18n::tr("Operation cancelled").into()),
             );
         }
-        self.model.conflicts = None;
+        let queue = self.model.conflicts.take();
         if let Some(summary) = summary {
             self.post_status(summary, ToastTone::Info);
+        }
+        if let Some(queue) = queue.filter(|_| !restoring) {
+            self.admit_moves_from_queue(&queue);
+            if queue.changed_anything() {
+                return self.reload();
+            }
         }
         Task::none()
     }

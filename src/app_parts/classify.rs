@@ -329,14 +329,14 @@ pub(crate) fn restore_trash_entry(
 // to the right stack.
 pub(crate) fn apply_journal_entries(
     direction: journal::JournalDirection,
-    entries: Vec<journal::JournalEntry>,
+    mut entries: Vec<journal::JournalEntry>,
 ) -> impl std::future::Future<Output = (Vec<journal::JournalEntry>, usize, journal::InverseResult)>
 + Send
 + 'static {
     crate::shell_work::run(move || {
         let mut result = journal::InverseResult::Applied;
         let mut applied = 0;
-        for entry in &entries {
+        for entry in &mut entries {
             let op = match direction {
                 journal::JournalDirection::Undo => journal::compute_inverse(entry),
                 journal::JournalDirection::Redo => journal::compute_redo(entry),
@@ -345,6 +345,7 @@ pub(crate) fn apply_journal_entries(
             if result != journal::InverseResult::Applied {
                 break;
             }
+            journal::adopt_landed_identity(entry, direction);
             applied += 1;
         }
         (entries, applied, result)
@@ -549,6 +550,7 @@ pub(crate) fn describe_blocked(op: &journal::OpRecord, undo: bool) -> String {
         }
         (journal::OpRecord::Move { dst, .. }, true) => ("files-blocked-move-back", dst, None),
         (journal::OpRecord::Move { src, .. }, false) => ("files-blocked-move-again", src, None),
+        (journal::OpRecord::Copy { dst, .. }, _) => ("files-blocked-remove-copy", dst, None),
         (journal::OpRecord::Replace { dst, .. }, true) => ("files-blocked-unreplace", dst, None),
         (journal::OpRecord::Replace { dst, .. }, false) => {
             ("files-blocked-replace-again", dst, None)
@@ -595,9 +597,6 @@ pub(crate) fn describe_conflict(conflict: &journal::InverseConflict) -> String {
         }
         journal::InverseConflict::TrashPublishSettlementUncertain { .. } => {
             crate::i18n::format("files-conflict-trash-not-listed", &[])
-        }
-        journal::InverseConflict::CrossFilesystemInverseUncertain { .. } => {
-            crate::i18n::format("files-conflict-other-drive", &[])
         }
         journal::InverseConflict::ParentUnavailable { parent } => crate::i18n::format(
             "files-conflict-folder-gone",

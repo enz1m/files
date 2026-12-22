@@ -18,10 +18,33 @@ use crate::journal::Displaced;
 // Used for `ConflictChoice::Replace` on a file conflict or type mismatch. The
 // existing destination survives until the replacement is fully staged, no
 // partial final path is visible, and the source is removed only after
-// publication completes (see [`move_replacing_with`]). Returns where the
+// publication completes (see [`publish_with_backup`]). Returns where the
 // replaced item went.
-pub(crate) fn move_replacing(src: &Path, dst: &Path) -> Result<Option<Displaced>, String> {
-    move_replacing_recorded(src, dst, MoveSeams::PRODUCTION)
+//
+// A cancellation is honoured until publication begins, while the source is
+// still whole; the staged copy is then discarded.
+pub(crate) fn move_replacing_with_progress(
+    src: &Path,
+    dst: &Path,
+    seams: MoveSeams,
+    progress: &mut CopyProgress<'_>,
+) -> Result<Option<Displaced>, String> {
+    // FIFOs and sockets would block the first `open(2)`; devices have no
+    // copyable byte stream.
+    if let SourceKind::Unsupported(msg) = classify_source(src).map_err(transfer_error)? {
+        return Err(msg);
+    }
+    match (seams.initial_rename)(src, dst) {
+        Ok(()) => finish_fast_path_move(src, dst, &seams).map(|()| None),
+        Err(e) if !seams.replace && e.raw_os_error() == Some(libc::EEXIST) => {
+            Err(destination_exists(dst))
+        }
+        Err(e) if is_exdev(&e) => stage_cross_fs_replace(src, dst, seams, progress),
+        Err(e) if is_stageable_same_fs_error(&e) => {
+            stage_same_fs_replace(src, dst, seams, progress)
+        }
+        Err(e) => Err(transfer_error(e)),
+    }
 }
 
 // Moves `src` to the free name `dst`, refusing to replace anything there.
@@ -162,20 +185,7 @@ pub(crate) fn move_replacing_recorded(
     dst: &Path,
     seams: MoveSeams,
 ) -> Result<Option<Displaced>, String> {
-    // FIFOs and sockets would block the first `open(2)`; devices have no
-    // copyable byte stream.
-    if let SourceKind::Unsupported(msg) = classify_source(src).map_err(transfer_error)? {
-        return Err(msg);
-    }
-    match (seams.initial_rename)(src, dst) {
-        Ok(()) => finish_fast_path_move(src, dst, &seams).map(|()| None),
-        Err(e) if !seams.replace && e.raw_os_error() == Some(libc::EEXIST) => {
-            Err(destination_exists(dst))
-        }
-        Err(e) if is_exdev(&e) => stage_cross_fs_replace(src, dst, seams),
-        Err(e) if is_stageable_same_fs_error(&e) => stage_same_fs_replace(src, dst, seams),
-        Err(e) => Err(transfer_error(e)),
-    }
+    move_replacing_with_progress(src, dst, seams, &mut CopyProgress::new(None, &mut || {}))
 }
 
 // Fsyncs each distinct parent after a fast-path rename, since rename
@@ -433,11 +443,12 @@ fn stage_same_fs_replace(
     src: &Path,
     dst: &Path,
     seams: MoveSeams,
+    progress: &mut CopyProgress<'_>,
 ) -> Result<Option<Displaced>, String> {
     let staged = reserve_unused_sibling(dst, "files-app-stage").map_err(transfer_error)?;
     match (seams.publish_rename)(src, &staged) {
         Ok(()) => {}
-        Err(e) if is_exdev(&e) => return stage_cross_fs_replace(src, dst, seams),
+        Err(e) if is_exdev(&e) => return stage_cross_fs_replace(src, dst, seams, progress),
         Err(e) => return Err(transfer_error(e)),
     }
     match publish_with_backup(&staged, dst, &seams) {
@@ -639,13 +650,13 @@ fn stage_cross_fs_replace(
     src: &Path,
     dst: &Path,
     seams: MoveSeams,
+    progress: &mut CopyProgress<'_>,
 ) -> Result<Option<Displaced>, String> {
-    let (staged, copied) = stage_source_and_flush_with_progress(
-        src,
-        dst,
-        &seams,
-        &mut CopyProgress::new(None, &mut || {}),
-    )?;
+    let (staged, copied) = stage_source_and_flush_with_progress(src, dst, &seams, progress)?;
+    if let Err(err) = progress.check() {
+        let cleanup = remove_copied_stage_report(&staged);
+        return Err(format!("{err}{cleanup}"));
+    }
 
     match publish_with_backup(&staged, dst, &seams) {
         PublishOutcome::Published { displaced } => {

@@ -4,9 +4,10 @@
 // Absolute paths never leave the process; a restart yields an
 // empty history. Every inverse re-verifies the recorded
 // `(dev, ino, kind)` identity under nofollow metadata and refuses
-// to overwrite. Replace can be undone but not redone. Copy to a
-// free name, Merge, permanent-delete, mount, failed and cancelled
-// operations are outside the journal.
+// to overwrite. Replace and Copy can be undone but not redone. A
+// finished Copy to a free name, Merge, permanent-delete, mount and
+// failed operations are outside the journal; of a cancelled paste it
+// holds the items that were completed.
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -183,6 +184,11 @@ pub(crate) enum OpRecord {
         dst: PathBuf,
         dst_inode: InodeIdent,
     },
+    // A copy a cancelled paste left at the then-free `dst`.
+    Copy {
+        dst: PathBuf,
+        dst_inode: InodeIdent,
+    },
     // `src` was moved (or copied, when `copied`) over `dst`; the old `dst`
     // is at `displaced`. `incoming` is the identity published at `dst`.
     Replace {
@@ -237,6 +243,11 @@ pub(crate) enum InverseOp {
         to: PathBuf,
         expected_from_inode: InodeIdent,
     },
+    // Take a copy off `dst` and put it in the Trash.
+    RemoveCopy {
+        dst: PathBuf,
+        expected: InodeIdent,
+    },
     // Take the incoming item off `dst` (back to `src` after a move, trashed
     // after a copy), then return the displaced item to `dst`. A failed
     // return puts the incoming item back.
@@ -247,7 +258,7 @@ pub(crate) enum InverseOp {
         incoming: InodeIdent,
         displaced: Displaced,
     },
-    // Replace is not redone: the source may have changed since.
+    // Replace and Copy are not redone: the source may have changed since.
     NotRedoable,
 }
 
@@ -324,11 +335,6 @@ pub(crate) enum InverseConflict {
     // The Trash entry's original parent is missing or not a directory.
     ParentUnavailable {
         parent: PathBuf,
-    },
-    // Cross-filesystem Move Undo: identity cannot be bound to a
-    // handle across a copy.
-    CrossFilesystemInverseUncertain {
-        at: PathBuf,
     },
 }
 
@@ -611,6 +617,10 @@ pub(crate) fn compute_inverse(entry: &JournalEntry) -> InverseOp {
             to: src.clone(),
             expected_from_inode: *dst_inode,
         },
+        OpRecord::Copy { dst, dst_inode } => InverseOp::RemoveCopy {
+            dst: dst.clone(),
+            expected: *dst_inode,
+        },
         OpRecord::Replace {
             src,
             dst,
@@ -664,14 +674,35 @@ pub(crate) fn compute_redo(entry: &JournalEntry) -> InverseOp {
             to: dst.clone(),
             expected_from_inode: *dst_inode,
         },
-        OpRecord::Replace { .. } => InverseOp::NotRedoable,
+        OpRecord::Replace { .. } | OpRecord::Copy { .. } => InverseOp::NotRedoable,
     }
 }
 
-// Whether an applied Undo of `op` may be redone; a Replace entry is retired
+// Moving back between filesystems creates a new inode; the entry follows it so
+// the opposite direction still recognizes the item.
+pub(crate) fn adopt_landed_identity(entry: &mut JournalEntry, direction: JournalDirection) {
+    if let OpRecord::Move {
+        src,
+        dst,
+        dst_inode,
+    } = &mut entry.op
+    {
+        let landed = match direction {
+            JournalDirection::Undo => src,
+            JournalDirection::Redo => dst,
+        };
+        if let Ok(actual) = InodeIdent::of(landed)
+            && actual.dev != dst_inode.dev
+        {
+            *dst_inode = actual;
+        }
+    }
+}
+
+// Whether an applied Undo of `op` may be redone; other entries are retired
 // once undone instead.
 pub(crate) const fn is_redoable(op: &OpRecord) -> bool {
-    !matches!(op, OpRecord::Replace { .. })
+    !matches!(op, OpRecord::Replace { .. } | OpRecord::Copy { .. })
 }
 
 // Fault-injection seams held module-private so no public API
@@ -705,8 +736,8 @@ impl InverseHooks {
 // rename-based inverse verifies the recorded `(dev, ino, kind)`
 // twice — pre-op at the source and post-op at the destination —
 // and a mismatch triggers bound-and-verified rollback; `Applied`
-// is never returned for an unexpected inode. Cross-filesystem Move
-// Undo returns [`InverseConflict::CrossFilesystemInverseUncertain`].
+// is never returned for an unexpected inode. A cross-filesystem Move
+// copies back and removes the moved item once the copy is complete.
 pub(crate) fn apply_inverse(op: &InverseOp) -> InverseResult {
     dispatch_inverse(op, InverseHooks::PRODUCTION)
 }
@@ -743,6 +774,7 @@ pub(crate) fn entry_bytes_of(op: &OpRecord) -> usize {
             .saturating_add(path_bytes(info_path))
             .saturating_add(info_bytes.len()),
         OpRecord::Move { src, dst, .. } => path_bytes(src).saturating_add(path_bytes(dst)),
+        OpRecord::Copy { dst, .. } => path_bytes(dst),
         OpRecord::Replace {
             src,
             dst,
@@ -782,6 +814,9 @@ pub(crate) fn describe(entry: &JournalEntry) -> String {
             "files-move-to-c1d93b7a",
             &[("arg0", (name(src))), ("arg1", (name(dst)))],
         ),
+        OpRecord::Copy { dst, .. } => {
+            crate::i18n::format("files-copy-name", &[("name", name(dst))])
+        }
         OpRecord::Replace { dst, .. } => {
             crate::i18n::format("files-replace-name", &[("name", name(dst))])
         }

@@ -123,9 +123,9 @@ impl App {
         }
     }
 
-    // Cut-mode Moved items and every Replaced item. A copy to a free name
-    // leaves the source in place, and Merged/Skipped/Failed have no clean
-    // inverse.
+    // Cut-mode Moved items, every Replaced item, and what a cancelled copy left
+    // behind. A finished copy to a free name leaves the source in place, and
+    // Merged/Skipped/Failed have no clean inverse.
     pub(crate) fn admit_moves_from_queue(&mut self, queue: &conflict::ConflictQueue) {
         let now_ms = journal::now_ms();
         let copied = queue.clip_mode == conflict::ClipMode::Copy;
@@ -140,6 +140,16 @@ impl App {
                     };
                     journal::OpRecord::Move {
                         src: item.src.clone(),
+                        dst: item.dst.clone(),
+                        dst_inode,
+                    }
+                }
+                conflict::ItemOutcome::Copied if queue.cancelled => {
+                    let Some(dst_inode) = item.moved_identity else {
+                        tally.note_capture_unavailable();
+                        continue;
+                    };
+                    journal::OpRecord::Copy {
                         dst: item.dst.clone(),
                         dst_inode,
                     }

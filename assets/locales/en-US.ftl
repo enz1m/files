@@ -1049,6 +1049,19 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Moved " }{ $n }{ " to Trash, " }{ $f }{ " failed" }
 files-moved-name-to-trash-4d5d36b2 = { "Moved " }{ $name }{ " to Trash" }
+files-stopped-nothing-moved = Stopped. Nothing was moved.
+files-stopped-nothing-copied = Stopped. Nothing was copied.
+files-stopped-moved = { $done ->
+        [one] Stopped. { $done } of { $total } items was moved.
+       *[other] Stopped. { $done } of { $total } items were moved.
+    }
+files-stopped-copied = { $done ->
+        [one] Stopped. { $done } of { $total } items was copied.
+       *[other] Stopped. { $done } of { $total } items were copied.
+    }
+files-stopped-partly-moved = Stopped. Some of the files in the folder were moved.
+files-stopped-partly-copied = Stopped. Some of the files in the folder were copied.
+files-copy-name = Copy { $name }
 files-replace-name = { "Replace " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
         [one] Moving { $count } item to Trash
@@ -1883,6 +1896,7 @@ files-blocked-bring-back = Can’t bring back { $name }
 files-blocked-trash-again = Can’t move { $name } to Trash again
 files-blocked-move-back = Can’t move { $name } back
 files-blocked-move-again = Can’t move { $name } again
+files-blocked-remove-copy = Can’t remove the copy { $name }
 files-blocked-unreplace = Can’t bring back the replaced { $name }
 files-blocked-replace-again = Can’t replace { $name } again
 files-conflict-gone = { $name } is no longer in { $folder }.
@@ -1890,7 +1904,6 @@ files-conflict-other-file = { $name } in { $folder } was changed or replaced sin
 files-conflict-name-taken = There is already a { $name } in { $folder }.
 files-conflict-folder-gone = The folder { $folder } no longer exists.
 files-conflict-not-in-trash = It is no longer in the Trash.
-files-conflict-other-drive = Moves between drives can’t be undone. Move it back by hand.
 files-conflict-changed-meanwhile = Something else changed the files at the same time. Look for { $name } in { $folder }.
 files-conflict-trash-record-stuck = The Trash could not be updated, so it is still in the Trash.
 files-conflict-trash-record-changed = Its entry in the Trash was changed, so it is still in the Trash.

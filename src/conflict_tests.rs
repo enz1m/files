@@ -349,7 +349,7 @@ fn cancelling_a_conflict_queue_leaves_the_remaining_items_alone() {
             .as_deref()
             .map(crate::i18n::unisolated)
             .as_deref(),
-        Some("Paste cancelled")
+        Some("Stopped. Nothing was moved.")
     );
     assert_eq!(fs::read_to_string(fx.dst.join("a")).unwrap(), "DST-a");
     assert_eq!(fs::read_to_string(fx.dst.join("b")).unwrap(), "DST-b");
@@ -610,6 +610,64 @@ fn a_cross_filesystem_move_keeps_source_entries_that_changed_during_the_copy() {
             );
         }
     }
+}
+
+#[test]
+fn a_stopped_move_keeps_finished_items_and_every_remaining_original() {
+    let fx = Fixture::new("stopped-move");
+    for album in ["one", "two", "three"] {
+        for photo in ["a.jpg", "b.jpg", "c.jpg"] {
+            fx.write_src(&format!("{album}/{photo}"), album);
+        }
+    }
+    let sources: Vec<_> = ["one", "two", "three"].map(|n| fx.src.join(n)).into();
+    let plan = services::plan_paste(&sources, &fx.dst, ClipMode::Cut, None);
+    let copied = std::cell::Cell::new(0);
+    let stop_in_second_folder = || copied.get() >= 5;
+    let seams = services::MoveSeams {
+        initial_rename: cross_device,
+        ..services::MoveSeams::PLACE
+    };
+    let queue = conflict::ConflictQueue::from_plan(
+        fx.dst.clone(),
+        ClipMode::Cut,
+        plan,
+        &mut |src, dst, _, _| {
+            let mut entry_copied = || copied.set(copied.get() + 1);
+            let mut progress =
+                services::CopyProgress::new(Some(&stop_in_second_folder), &mut entry_copied);
+            match services::move_replacing_with_progress(src, dst, seams, &mut progress) {
+                Ok(_) => conflict::ItemOutcome::Moved,
+                Err(_) => conflict::ItemOutcome::Cancelled {
+                    published_children: false,
+                },
+            }
+        },
+    );
+
+    assert_eq!(names(&fx.dst), ["one"], "the partial copy is gone");
+    assert_eq!(names(&fx.src), ["three", "two"]);
+    assert_eq!(names(&fx.src.join("two")), ["a.jpg", "b.jpg", "c.jpg"]);
+
+    let mut app = fx.app();
+    let activity = app.start_file_activity(
+        enzui_core::operation_activity::ActivityKind::Move,
+        "Test move",
+        3,
+    );
+    let _ = app.update(Msg::PasteExecuted {
+        activity,
+        queue: Box::new(queue),
+    });
+    assert_eq!(
+        app.model
+            .status_message
+            .as_deref()
+            .map(crate::i18n::unisolated)
+            .as_deref(),
+        Some("Stopped. 1 of 3 items was moved.")
+    );
+    assert!(app.model.shared.journal.can_undo());
 }
 
 // ---- A folder is never pasted into itself (review B1.8) ----

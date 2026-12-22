@@ -58,7 +58,7 @@ fn seed_trash_entry(scratch: &Path, origin: &Path, name: &str, bytes: &[u8]) -> 
 }
 
 fn same_fs_move_and_admit(journal: &mut OpJournal, src: &Path, dst: &Path) -> JournalId {
-    services::move_replacing(src, dst).expect("same-fs move");
+    services::move_replacing_with(src, dst, services::MoveSeams::PRODUCTION).expect("same-fs move");
     let dst_inode = InodeIdent::of(dst).expect("dst inode");
     journal
         .record(

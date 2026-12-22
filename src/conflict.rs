@@ -150,6 +150,7 @@ pub(crate) struct MergeRemainder {
 pub(crate) struct PastePlan {
     // `(src, dst)` pairs whose destination is free.
     pub(crate) clear: Vec<(PathBuf, PathBuf)>,
+    // Free folder destinations whose bytes have to be copied.
     pub(crate) copy_folders: std::collections::BTreeSet<PathBuf>,
     // Destinations that already exist and need a decision.
     pub(crate) conflicts: Vec<Conflict>,
@@ -177,7 +178,7 @@ pub(crate) struct ResolvedItem {
 // Capture the undo identity on the transfer worker, before later items
 // or a conflict dialog can delay observation of the destination.
 fn moved_identity(outcome: &ItemOutcome, dst: &Path) -> Option<crate::journal::InodeIdent> {
-    if matches!(outcome, ItemOutcome::Moved) {
+    if matches!(outcome, ItemOutcome::Moved | ItemOutcome::Copied) {
         crate::journal::InodeIdent::of(dst).ok()
     } else {
         None
@@ -237,6 +238,8 @@ pub(crate) struct ConflictQueue {
     // once their remaining entries are resolved.
     pub(crate) merged_sources: Vec<PathBuf>,
     pub(crate) cancelled: bool,
+    // Top-level items of the whole paste, including ones a cancel left out.
+    pub(crate) planned: usize,
 }
 
 impl ConflictQueue {
@@ -252,7 +255,9 @@ impl ConflictQueue {
         plan: PastePlan,
         perform: &mut impl FnMut(&Path, &Path, ConflictChoice, ClipMode) -> ItemOutcome,
     ) -> Self {
+        let planned = plan.clear.len() + plan.conflicts.len() + plan.refused.len();
         let mut queue = Self::new(dest_dir, clip_mode, plan.conflicts);
+        queue.planned = planned;
         // Prepended: these precede every decision in resolution order.
         let mut moved: Vec<ResolvedItem> = Vec::with_capacity(plan.clear.len());
         for (src, dst) in plan.clear {
@@ -299,6 +304,7 @@ impl ConflictQueue {
         clip_mode: ClipMode,
         mut conflicts: Vec<Conflict>,
     ) -> Self {
+        let planned = conflicts.len();
         let current = if conflicts.is_empty() {
             None
         } else {
@@ -314,6 +320,7 @@ impl ConflictQueue {
             resolved: Vec::new(),
             merged_sources: Vec::new(),
             cancelled: false,
+            planned,
         }
     }
 
@@ -454,7 +461,12 @@ impl ConflictQueue {
 
     pub(crate) fn summary(&self) -> String {
         if self.cancelled {
-            return crate::i18n::tr("Paste cancelled").to_owned();
+            let done = self.completed_items();
+            return if done == 0 && self.changed_anything() {
+                stopped_partly(self.clip_mode)
+            } else {
+                stopped(self.clip_mode, done, self.planned)
+            };
         }
         let moved = self
             .resolved
@@ -533,6 +545,31 @@ impl ConflictQueue {
             parts.join(", ")
         }
     }
+}
+
+// The message for a cancelled paste, naming how much of it was done.
+pub(crate) fn stopped(mode: ClipMode, done: usize, planned: usize) -> String {
+    let id = match (mode, done) {
+        (ClipMode::Cut, 0) => "files-stopped-nothing-moved",
+        (ClipMode::Copy, 0) => "files-stopped-nothing-copied",
+        (ClipMode::Cut, _) => "files-stopped-moved",
+        (ClipMode::Copy, _) => "files-stopped-copied",
+    };
+    crate::i18n::format(
+        id,
+        &[("done", done.to_string()), ("total", planned.to_string())],
+    )
+}
+
+// A merge was stopped after some of the folder's contents had landed.
+fn stopped_partly(mode: ClipMode) -> String {
+    crate::i18n::format(
+        match mode {
+            ClipMode::Cut => "files-stopped-partly-moved",
+            ClipMode::Copy => "files-stopped-partly-copied",
+        },
+        &[],
+    )
 }
 
 // Classifies a `src` / `dst` pair. Reads the filesystem, so `services` calls it.
