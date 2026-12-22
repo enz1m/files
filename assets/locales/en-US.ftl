@@ -1062,6 +1062,7 @@ files-stopped-copied = { $done ->
 files-stopped-partly-moved = Stopped. Some of the files in the folder were moved.
 files-stopped-partly-copied = Stopped. Some of the files in the folder were copied.
 files-copy-name = Copy { $name }
+files-name-has-slash = A name can’t contain “/”
 files-replace-name = { "Replace " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
         [one] Moving { $count } item to Trash

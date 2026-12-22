@@ -691,7 +691,19 @@ impl App {
             return self.update(Msg::CancelInlineRename);
         }
         if !state.can_apply() {
-            // Blocked: the field shows why and stays open for a fix.
+            // Blocked: the field stays open for a fix. Its row has no room for
+            // the reason, so a toast gives it.
+            let reason = match plan.rows.first().map(|row| row.status) {
+                Some(bulk_rename::RenameStatus::Illegal) => {
+                    Some(crate::i18n::format("files-name-has-slash", &[]))
+                }
+                status => status
+                    .and_then(bulk_rename::RenameStatus::notice)
+                    .map(str::to_owned),
+            };
+            if let Some(reason) = reason {
+                self.post_status(reason, ToastTone::Warning);
+            }
             return Task::none();
         }
         let operations = plan.operations();

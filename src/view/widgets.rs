@@ -34,8 +34,7 @@ pub(crate) fn inline_rename_id() -> iced::advanced::widget::Id {
 }
 
 // The in-place rename field: Enter or a click elsewhere commits, Escape
-// cancels, and a blocked name
-// shows the planner's reason as the field error.
+// cancels, and a blocked name marks the field; committing it says why.
 pub(crate) fn inline_rename_field<'b>(state: &crate::bulk_rename::BulkRename) -> Element<'b, Msg> {
     let plan = state.plan();
     let row = plan.rows.first();
