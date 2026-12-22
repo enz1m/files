@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.40 — 2026-12-22
+
+- Press Escape to close the search bar or a file conflict dialog, and choose Keep both when a file already exists.
+- Search results show which subfolder each file is in.
+- The Permissions section in Properties no longer hides the other sections.
+- Error messages are shorter and go away on their own.
+- Ctrl+N opens a new window. Use Ctrl+Alt+N for a new file.
+- Enter opens the selected files, and Files opens Home when the last folder no longer exists.
+- More of the menus are translated.
+
 ## 0.1.39 — 2026-12-21
 
 - Enforce single-writer D-Bus ownership when Files runs independently with the center feature enabled.
