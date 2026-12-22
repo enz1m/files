@@ -17,6 +17,14 @@ pub(crate) fn first_local_directory(
     })
 }
 
+// The file to select when Files is started for a file.
+pub(crate) fn first_file(arguments: &[OsString]) -> Option<PathBuf> {
+    let path = arguments
+        .iter()
+        .find_map(|argument| local_path(argument.clone()).filter(|path| path.exists()))?;
+    path.is_file().then_some(path)
+}
+
 pub(crate) fn local_path(argument: OsString) -> Option<PathBuf> {
     let path = match argument.to_str() {
         Some(text) if text.contains("://") || text.starts_with("file:") => {

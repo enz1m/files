@@ -760,9 +760,11 @@ impl App {
         let new_window = arguments
             .iter()
             .any(|arg| arg == crate::desktop_launch::NEW_WINDOW_OPTION);
+        let file = startup::first_file(&arguments);
         let requested = startup::first_local_directory(arguments)
             .or_else(|| new_window.then(services::home_dir));
         let (mut app, load) = Self::new_with_start_directory(roots, persist_bookmarks, requested);
+        app.model.focus_after_load = file;
         let load = if let Some(package) = package {
             Task::batch([load, Task::done(Msg::ReviewExtension(package))])
         } else if let Some(archive) = archive {

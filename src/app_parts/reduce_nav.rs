@@ -549,6 +549,20 @@ impl App {
         chosen: Option<launch::LaunchSpec>,
         token: Option<iced::window::ActivationToken>,
     ) -> Task<Msg> {
+        let opened = path.clone();
+        let remember = Task::future(crate::shell_work::run(move || {
+            crate::recent_files::remember(&opened);
+        }))
+        .discard();
+        Task::batch([self.start_opening(path, chosen, token), remember])
+    }
+
+    fn start_opening(
+        &mut self,
+        path: PathBuf,
+        chosen: Option<launch::LaunchSpec>,
+        token: Option<iced::window::ActivationToken>,
+    ) -> Task<Msg> {
         if let Some(spec) = chosen {
             self.launch_activated(path, spec, token)
         } else if self.open_route == portal_open::OpenRoute::DesktopLauncher {

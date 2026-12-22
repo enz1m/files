@@ -146,8 +146,13 @@ impl App {
         if let Some(archive) = crate::startup::first_archive(&arguments) {
             return self.update(Msg::OpenArchiveExternally(archive));
         }
+        let file = crate::startup::first_file(&arguments);
         match crate::startup::first_local_directory(arguments) {
-            Some(path) => self.update(Msg::NavigateTo(path)),
+            Some(path) => {
+                let task = self.update(Msg::NavigateTo(path));
+                self.model.focus_after_load = file;
+                task
+            }
             None => Task::none(),
         }
     }

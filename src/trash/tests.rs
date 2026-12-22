@@ -51,7 +51,7 @@ fn trashinfo_records_local_wall_time() {
     fs::create_dir(&home_data).unwrap();
     let source = root.path().join("example.txt");
     fs::write(&source, b"example").unwrap();
-    let zone = glib::TimeZone::new(Some(ZONE));
+    let zone = glib::TimeZone::from_identifier(Some(ZONE)).unwrap();
     let expected = || {
         glib::DateTime::now(&zone)
             .unwrap()

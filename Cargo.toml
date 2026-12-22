@@ -61,7 +61,7 @@ gio-unix = "=0.22.8"
 udev = "0.9"
 poppler-rs = { version = "0.26", features = ["v0_82"] }
 cairo-rs = "0.22"
-glib = "=0.22.8"
+glib = { version = "=0.22.8", features = ["v2_76"] }
 glib-unix = "=0.22.8"
 # Share the framework’s Tokio D-Bus transport for desktop-service calls.
 zbus = { version = "5", default-features = false, features = ["tokio"] }

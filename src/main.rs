@@ -48,6 +48,7 @@ mod preview;
 mod preview_pdf;
 mod private_data;
 mod project;
+mod recent_files;
 mod service_demo;
 mod services;
 mod settings_presentation;

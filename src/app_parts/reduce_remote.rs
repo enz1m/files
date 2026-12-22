@@ -170,7 +170,11 @@ impl App {
                 let (generation, cancel) = self.begin_launch();
                 let launch = Task::perform(
                     crate::shell_work::run(move || {
-                        launcher.run_command_cancellable(&cmd, &path, &cancel)
+                        let result = launcher.run_command_cancellable(&cmd, &path, &cancel);
+                        if result.is_ok() {
+                            crate::recent_files::remember(&path);
+                        }
+                        result
                     }),
                     move |result| Msg::OpenWithLaunched { generation, result },
                 );
