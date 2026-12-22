@@ -1063,15 +1063,11 @@ pub(crate) enum Msg {
     // Undo and Redo replies from an earlier attempt are dropped.
     UndoLastOperation,
     RedoLastUndone,
-    UndoOperationFinished {
+    JournalAttemptFinished {
         attempt: crate::journal::AttemptId,
-        entry: Box<crate::journal::JournalEntry>,
-        activity: crate::activity::FileActivity,
-        result: crate::journal::InverseResult,
-    },
-    RedoOperationFinished {
-        attempt: crate::journal::AttemptId,
-        entry: Box<crate::journal::JournalEntry>,
+        direction: crate::journal::JournalDirection,
+        entries: Vec<crate::journal::JournalEntry>,
+        applied: usize,
         activity: crate::activity::FileActivity,
         result: crate::journal::InverseResult,
     },

@@ -324,16 +324,30 @@ pub(crate) fn restore_trash_entry(
     })
 }
 
-// Returns the verdict paired with the carried entry so the reply
-// arm can route the entry back to the right stack on any outcome.
-pub(crate) fn apply_inverse_async(
-    op: journal::InverseOp,
-    entry: journal::JournalEntry,
-) -> impl std::future::Future<Output = (journal::InverseResult, journal::JournalEntry)> + Send + 'static
-{
+// Applies the batch in order up to the first entry that is refused. Returns
+// the entries with the number applied, so the reply can route each one back
+// to the right stack.
+pub(crate) fn apply_journal_entries(
+    direction: journal::JournalDirection,
+    entries: Vec<journal::JournalEntry>,
+) -> impl std::future::Future<Output = (Vec<journal::JournalEntry>, usize, journal::InverseResult)>
++ Send
++ 'static {
     crate::shell_work::run(move || {
-        let result = journal::apply_inverse(&op);
-        (result, entry)
+        let mut result = journal::InverseResult::Applied;
+        let mut applied = 0;
+        for entry in &entries {
+            let op = match direction {
+                journal::JournalDirection::Undo => journal::compute_inverse(entry),
+                journal::JournalDirection::Redo => journal::compute_redo(entry),
+            };
+            result = journal::apply_inverse(&op);
+            if result != journal::InverseResult::Applied {
+                break;
+            }
+            applied += 1;
+        }
+        (entries, applied, result)
     })
 }
 

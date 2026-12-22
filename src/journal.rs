@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-// Maximum live undo entries retained.
+// Maximum live undo entries retained, unless the newest batch alone is larger.
 pub(crate) const MAX_JOURNAL_ENTRIES: usize = 128;
 
 pub(crate) const MAX_ENTRY_METADATA_BYTES: usize = 4096;
@@ -51,16 +51,7 @@ pub(crate) enum JournalDirection {
     Redo,
 }
 
-// Where a completion arm places the entry.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub(crate) enum FinishPlacement {
-    // Cross to the opposite stack (Undo→redo / Redo→undo).
-    AppliedToOpposite,
-    // Preserve on the origin stack.
-    ReturnToOrigin,
-}
-
-// Verdict of `finish_*_attempt`; `WrongAttempt` drops the entry
+// Verdict of `finish_attempt`; `WrongAttempt` drops the entries
 // and the caller must not touch journal-visible state.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum FinishAck {
@@ -207,6 +198,8 @@ pub(crate) enum OpRecord {
 pub(crate) struct JournalEntry {
     pub(crate) id: JournalId,
     pub(crate) op: OpRecord,
+    // Entries of one user operation share a batch and are undone together.
+    pub(crate) batch: u64,
     pub(crate) settled_at_ms: u64,
     // Unique per admission; a stale-generation reply is dropped
     // by the reducer rather than aliasing a live entry.
@@ -372,16 +365,15 @@ pub(crate) struct OpJournal {
     next_id: u64,
     next_generation: u64,
     next_attempt: u64,
+    batch: u64,
     in_flight: Option<InFlight>,
     cap: usize,
 }
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 struct InFlight {
     attempt: AttemptId,
     direction: JournalDirection,
-    entry_id: JournalId,
-    entry_generation: u64,
 }
 
 impl OpJournal {
@@ -397,6 +389,7 @@ impl OpJournal {
             next_id: 1,
             next_generation: 1,
             next_attempt: 1,
+            batch: 0,
             in_flight: None,
             cap: cap.max(1),
         }
@@ -408,102 +401,86 @@ impl OpJournal {
         self.in_flight.map(|f| f.direction)
     }
 
-    // Take an entry off the undo stack under a fresh attempt id;
+    // Take the newest batch off the undo stack, newest entry first;
     // refuses when another attempt is in flight or the stack is empty.
-    pub(crate) fn begin_undo_attempt(&mut self) -> Option<(AttemptId, JournalEntry)> {
+    pub(crate) fn begin_undo_attempt(&mut self) -> Option<(AttemptId, Vec<JournalEntry>)> {
+        self.begin_attempt(JournalDirection::Undo)
+    }
+
+    // Take the last undone batch off the redo stack, next entry first;
+    // refuses when another attempt is in flight or the stack is empty.
+    pub(crate) fn begin_redo_attempt(&mut self) -> Option<(AttemptId, Vec<JournalEntry>)> {
+        self.begin_attempt(JournalDirection::Redo)
+    }
+
+    fn begin_attempt(
+        &mut self,
+        direction: JournalDirection,
+    ) -> Option<(AttemptId, Vec<JournalEntry>)> {
         if self.in_flight.is_some() {
             return None;
         }
-        let entry = self.entries.pop_back()?;
+        let batch = match direction {
+            JournalDirection::Undo => self.entries.back()?.batch,
+            JournalDirection::Redo => self.redo.last()?.batch,
+        };
         let attempt = self.mint_attempt()?;
-        self.in_flight = Some(InFlight {
-            attempt,
-            direction: JournalDirection::Undo,
-            entry_id: entry.id,
-            entry_generation: entry.generation,
-        });
-        Some((attempt, entry))
-    }
-
-    // Take an entry off the redo stack under a fresh attempt id;
-    // refuses when another attempt is in flight or the stack is empty.
-    pub(crate) fn begin_redo_attempt(&mut self) -> Option<(AttemptId, JournalEntry)> {
-        if self.in_flight.is_some() {
-            return None;
+        let mut taken = Vec::new();
+        while let Some(entry) = match direction {
+            JournalDirection::Undo => self.entries.pop_back_if(|e| e.batch == batch),
+            JournalDirection::Redo => self.redo.pop_if(|e| e.batch == batch),
+        } {
+            taken.push(entry);
         }
-        let entry = self.redo.pop()?;
-        let attempt = self.mint_attempt()?;
-        self.in_flight = Some(InFlight {
-            attempt,
-            direction: JournalDirection::Redo,
-            entry_id: entry.id,
-            entry_generation: entry.generation,
-        });
-        Some((attempt, entry))
+        self.in_flight = Some(InFlight { attempt, direction });
+        Some((attempt, taken))
     }
 
-    // Settle the live Undo attempt; a stale attempt, wrong
-    // direction, or mismatched entry is dropped as `WrongAttempt`.
-    pub(crate) fn finish_undo_attempt(
+    // Settle the live attempt: the first `applied` entries cross to the
+    // opposite stack and the rest return to their own, in their old order. A
+    // stale attempt or wrong direction is dropped as `WrongAttempt`.
+    pub(crate) fn finish_attempt(
         &mut self,
-        attempt: AttemptId,
-        entry: JournalEntry,
-        placement: FinishPlacement,
-    ) -> FinishAck {
-        if !self.matches_in_flight(attempt, JournalDirection::Undo, &entry) {
-            return FinishAck::WrongAttempt;
-        }
-        match placement {
-            FinishPlacement::AppliedToOpposite => self.redo.push(entry),
-            FinishPlacement::ReturnToOrigin => {
-                self.entries.push_back(entry);
-                while self.entries.len() > self.cap {
-                    self.entries.pop_front();
-                }
-            }
-        }
-        self.in_flight = None;
-        FinishAck::Accepted
-    }
-
-    // Settle the live Redo attempt; the placement/direction
-    // contract mirrors [`Self::finish_undo_attempt`].
-    pub(crate) fn finish_redo_attempt(
-        &mut self,
-        attempt: AttemptId,
-        entry: JournalEntry,
-        placement: FinishPlacement,
-    ) -> FinishAck {
-        if !self.matches_in_flight(attempt, JournalDirection::Redo, &entry) {
-            return FinishAck::WrongAttempt;
-        }
-        match placement {
-            FinishPlacement::AppliedToOpposite => {
-                self.entries.push_back(entry);
-                while self.entries.len() > self.cap {
-                    self.entries.pop_front();
-                }
-            }
-            FinishPlacement::ReturnToOrigin => self.redo.push(entry),
-        }
-        self.in_flight = None;
-        FinishAck::Accepted
-    }
-
-    fn matches_in_flight(
-        &self,
         attempt: AttemptId,
         direction: JournalDirection,
-        entry: &JournalEntry,
-    ) -> bool {
-        match self.in_flight {
-            Some(f) => {
-                f.attempt == attempt
-                    && f.direction == direction
-                    && f.entry_id == entry.id
-                    && f.entry_generation == entry.generation
+        mut entries: Vec<JournalEntry>,
+        applied: usize,
+    ) -> FinishAck {
+        if self.in_flight != Some(InFlight { attempt, direction }) {
+            return FinishAck::WrongAttempt;
+        }
+        let returned = entries.split_off(applied.min(entries.len()));
+        match direction {
+            JournalDirection::Undo => {
+                self.redo.extend(entries);
+                self.entries.extend(returned.into_iter().rev());
             }
-            None => false,
+            JournalDirection::Redo => {
+                self.entries.extend(entries);
+                self.redo.extend(returned.into_iter().rev());
+            }
+        }
+        self.evict_oldest();
+        self.in_flight = None;
+        FinishAck::Accepted
+    }
+
+    // Whole batches leave together, so an Undo never restores part of an
+    // operation. The newest batch stays even when it alone exceeds the cap.
+    fn evict_oldest(&mut self) {
+        while self.entries.len() > self.cap {
+            let (Some(oldest), Some(newest)) = (
+                self.entries.front().map(|e| e.batch),
+                self.entries.back().map(|e| e.batch),
+            ) else {
+                return;
+            };
+            if oldest == newest {
+                return;
+            }
+            while self.entries.front().is_some_and(|e| e.batch == oldest) {
+                self.entries.pop_front();
+            }
         }
     }
 
@@ -514,6 +491,11 @@ impl OpJournal {
         let id = AttemptId(self.next_attempt);
         self.next_attempt = self.next_attempt.checked_add(1).unwrap_or(0);
         Some(id)
+    }
+
+    // Entries recorded from here on belong to a new user operation.
+    pub(crate) fn start_batch(&mut self) {
+        self.batch = self.batch.wrapping_add(1);
     }
 
     // Admit one durably-settled forward operation. The redo tail
@@ -549,13 +531,12 @@ impl OpJournal {
         let entry = JournalEntry {
             id,
             op,
+            batch: self.batch,
             settled_at_ms: now_ms,
             generation,
         };
         self.entries.push_back(entry);
-        while self.entries.len() > self.cap {
-            self.entries.pop_front();
-        }
+        self.evict_oldest();
         Ok(id)
     }
 

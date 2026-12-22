@@ -7,8 +7,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
         match self {
             Self::UndoLastOperation => "UndoLastOperation",
             Self::RedoLastUndone => "RedoLastUndone",
-            Self::UndoOperationFinished { .. } => "UndoOperationFinished",
-            Self::RedoOperationFinished { .. } => "RedoOperationFinished",
+            Self::JournalAttemptFinished { .. } => "JournalAttemptFinished",
             Self::ResolveJournalConflict { .. } => "ResolveJournalConflict",
             Self::Theme(..) => "Theme",
             Self::A11yWake(..) => "A11yWake",

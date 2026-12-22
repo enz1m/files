@@ -853,8 +853,7 @@ impl App {
             Msg::ShellShortcut(..) => self.tail_shell_shortcut(message),
             Msg::UndoLastOperation => self.tail_undo_last_operation(message),
             Msg::RedoLastUndone => self.tail_redo_last_undone(message),
-            Msg::UndoOperationFinished { .. } => self.tail_undo_operation_finished(message),
-            Msg::RedoOperationFinished { .. } => self.tail_redo_operation_finished(message),
+            Msg::JournalAttemptFinished { .. } => self.tail_journal_attempt_finished(message),
             Msg::ResolveJournalConflict { .. } => self.tail_resolve_journal_conflict(message),
 
             Msg::NewWindow(_) | Msg::Noop => Task::none(),

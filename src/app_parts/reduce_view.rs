@@ -898,6 +898,7 @@ impl App {
         // destination.
         let now_ms = journal::now_ms();
         let mut tally = JournalAdmissionTally::default();
+        self.model.shared.journal.start_batch();
         for (src, dst) in &outcome.renamed {
             match journal::InodeIdent::of(dst) {
                 Ok(dst_inode) => {

@@ -646,7 +646,7 @@ mod journal_ops;
 #[path = "app_parts/reduce.rs"]
 mod reduce;
 pub(crate) use classify::{
-    JournalAdmissionTally, apply_inverse_async, apply_renames, classify_event_with_status,
+    JournalAdmissionTally, apply_journal_entries, apply_renames, classify_event_with_status,
     classify_trash_incomplete, delete_trash_selection, describe_conflict,
     finalize_conflict_restore, load_drives, load_prepared_dir, load_trash, new_file, new_folder,
     open_paste_queue, permanent_delete_selection, plan_paste, plan_trash_restore, prepare_capture,

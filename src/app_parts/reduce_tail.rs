@@ -206,30 +206,19 @@ impl App {
         self.begin_redo()
     }
 
-    pub(crate) fn tail_undo_operation_finished(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::UndoOperationFinished {
+    pub(crate) fn tail_journal_attempt_finished(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::JournalAttemptFinished {
             attempt,
-            entry,
+            direction,
+            entries,
+            applied,
             activity,
             result,
         } = message
         else {
-            unreachable!("misrouted message in tail_undo_operation_finished");
+            unreachable!("misrouted message in tail_journal_attempt_finished");
         };
-        self.finish_undo(attempt, *entry, activity, result)
-    }
-
-    pub(crate) fn tail_redo_operation_finished(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::RedoOperationFinished {
-            attempt,
-            entry,
-            activity,
-            result,
-        } = message
-        else {
-            unreachable!("misrouted message in tail_redo_operation_finished");
-        };
-        self.finish_redo(attempt, *entry, activity, result)
+        self.finish_journal_attempt(attempt, direction, entries, applied, activity, result)
     }
 
     pub(crate) fn tail_resolve_journal_conflict(&mut self, message: Msg) -> Task<Msg> {

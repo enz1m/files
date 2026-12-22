@@ -72,6 +72,7 @@ impl App {
         let now_ms = journal::now_ms();
         let mut tally = JournalAdmissionTally::default();
         let mut latest = None;
+        self.model.shared.journal.start_batch();
         for (origin, trashed_path) in &outcome.trashed {
             let info_path = trashinfo_path_of(trashed_path);
             // A capture failure counts as unavailable Undo rather than

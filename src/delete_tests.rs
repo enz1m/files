@@ -167,6 +167,30 @@ fn missing_original_directory_is_refused_while_an_ordinary_restore_works() {
 }
 
 #[test]
+fn undo_and_redo_cover_every_file_of_one_trash_operation() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let data = home.join(".local/share");
+    fs::create_dir_all(&data).unwrap();
+    let files: Vec<PathBuf> = (0..journal::MAX_JOURNAL_ENTRIES + 2)
+        .map(|n| home.join(format!("{n}.txt")))
+        .collect();
+    for file in &files {
+        fs::write(file, b"note").unwrap();
+    }
+    let mut app = app_at(&home);
+    app.shared.home_data_dir = data;
+
+    select(&mut app, &files);
+    dispatch(&mut app, Msg::TrashSelection);
+    assert!(files.iter().all(|file| !file.exists()));
+    dispatch(&mut app, Msg::UndoLastOperation);
+    assert!(files.iter().all(|file| file.exists()));
+    dispatch(&mut app, Msg::RedoLastUndone);
+    assert!(files.iter().all(|file| !file.exists()));
+}
+
+#[test]
 fn undo_toast_restores_only_its_own_trash_operation() {
     let root = tempfile::tempdir().unwrap();
     let data = root.path().join("data");
