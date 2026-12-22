@@ -73,7 +73,7 @@ impl Fixture {
         app.model.screen = Screen::Directory;
         app
     }
-    fn paste(&self, app: &mut App, sources: &[PathBuf], copy: bool) {
+    fn paste(&self, app: &mut App, sources: &[PathBuf], copy: bool) -> iced::Task<Msg> {
         let mode = if copy { ClipMode::Copy } else { ClipMode::Cut };
         let plan = block_on(crate::plan_paste(
             sources.to_vec(),
@@ -108,8 +108,9 @@ impl Fixture {
                 |_| {},
                 None,
             ));
-            let _ = app.update(Msg::PasteExecuted { activity, queue });
+            return app.update(Msg::PasteExecuted { activity, queue });
         }
+        iced::Task::none()
     }
     fn resolve(&self, app: &mut App, choice: ConflictChoice) {
         let queue = app
@@ -154,7 +155,7 @@ fn merge_unions_the_directory_and_replace_would_not() {
     let sources = vec![fx.src.join("d")];
 
     let mut app = fx.app();
-    fx.paste(&mut app, &sources, false);
+    let _ = fx.paste(&mut app, &sources, false);
 
     let q = app.model.conflicts.as_ref().expect("folder vs folder asks");
     assert_eq!(
@@ -162,7 +163,7 @@ fn merge_unions_the_directory_and_replace_would_not() {
         ConflictKind::FolderVsFolder
     );
     assert_eq!(
-        q.primary_label(),
+        q.current.as_ref().unwrap().kind.primary_label(),
         "Merge",
         "two directories offer Merge, not Replace"
     );
@@ -229,7 +230,7 @@ fn merge_asks_before_swapping_nested_files_and_folders() {
         fx.write_src("d/sub/two.txt", "SRC-TWO");
         fx.write_dst("d/sub/two.txt", "DST-TWO");
         let mut app = fx.app();
-        fx.paste(&mut app, &[fx.src.join("d")], copy);
+        let _ = fx.paste(&mut app, &[fx.src.join("d")], copy);
         fx.resolve(&mut app, ConflictChoice::Merge);
 
         let mut asked = Vec::new();
@@ -297,7 +298,7 @@ fn skip_leaves_both_sides_exactly_as_they_were() {
     fx.write_dst("a", "DST");
 
     let mut app = fx.app();
-    fx.paste(&mut app, &sources, false);
+    let _ = fx.paste(&mut app, &sources, false);
     assert!(app.model.conflicts.is_some(), "positive control: it asked");
 
     fx.resolve(&mut app, ConflictChoice::Skip);
@@ -334,7 +335,7 @@ fn cancelling_a_conflict_queue_leaves_the_remaining_items_alone() {
     }
 
     let mut app = fx.app();
-    fx.paste(&mut app, &sources, false);
+    let _ = fx.paste(&mut app, &sources, false);
     assert!(app.model.conflicts.is_some());
     let _ = app.update(Msg::DialogEvent(
         enzui_widgets::modal_host::ModalHostEvent::Dismissed(
@@ -362,7 +363,7 @@ fn a_copy_paste_lands_bytes_and_leaves_the_source() {
     fx.write_dst("clash", "DST");
 
     let mut app = fx.app();
-    fx.paste(&mut app, &sources, true);
+    let _ = fx.paste(&mut app, &sources, true);
 
     assert_eq!(
         fs::read_to_string(fx.dst.join("free")).unwrap(),
@@ -402,7 +403,7 @@ fn copying_into_the_same_folder_creates_a_numbered_sibling() {
     fs::write(folder.join("one.jpg"), "PHOTO").unwrap();
 
     let mut app = fx.app();
-    fx.paste(&mut app, &[report.clone(), folder.clone()], true);
+    let _ = fx.paste(&mut app, &[report.clone(), folder.clone()], true);
 
     assert!(
         app.model.conflicts.is_none(),
@@ -521,8 +522,8 @@ fn merging_never_moves_the_contents_of_a_linked_folder() {
         ClipMode::Cut,
         vec![conflict::Conflict {
             kind: ConflictKind::FolderVsFolder,
-            dst_detail: String::new(),
-            src_detail: String::new(),
+            dst_info: conflict::ItemInfo::default(),
+            src_info: conflict::ItemInfo::default(),
             src,
             dst: dst.clone(),
             nested: false,
@@ -636,7 +637,6 @@ fn pasting_a_folder_into_its_own_subfolder_is_refused() {
     assert_eq!(fs::read_dir(folder.join("sub")).unwrap().count(), 0);
 }
 
-
 #[test]
 fn keep_both_saves_renamed_sibling_for_copy_and_cut() {
     let fx = Fixture::new("keep-both");
@@ -644,22 +644,34 @@ fn keep_both_saves_renamed_sibling_for_copy_and_cut() {
     fx.write_dst("report.txt", "OLD-COPY");
 
     let mut app = fx.app();
-    fx.paste(&mut app, std::slice::from_ref(&src_copy), true);
+    let _ = fx.paste(&mut app, std::slice::from_ref(&src_copy), true);
     assert!(app.model.conflicts.is_some());
     fx.resolve(&mut app, ConflictChoice::KeepBoth);
     assert!(app.model.conflicts.is_none());
-    assert_eq!(fs::read_to_string(fx.dst.join("report.txt")).unwrap(), "OLD-COPY");
-    assert_eq!(fs::read_to_string(fx.dst.join("report (2).txt")).unwrap(), "NEW-COPY");
+    assert_eq!(
+        fs::read_to_string(fx.dst.join("report.txt")).unwrap(),
+        "OLD-COPY"
+    );
+    assert_eq!(
+        fs::read_to_string(fx.dst.join("report (2).txt")).unwrap(),
+        "NEW-COPY"
+    );
     assert!(src_copy.exists());
 
     let src_cut = fx.write_src("notes.txt", "NEW-CUT");
     fx.write_dst("notes.txt", "OLD-CUT");
-    fx.paste(&mut app, std::slice::from_ref(&src_cut), false);
+    let _ = fx.paste(&mut app, std::slice::from_ref(&src_cut), false);
     assert!(app.model.conflicts.is_some());
     fx.resolve(&mut app, ConflictChoice::KeepBoth);
     assert!(app.model.conflicts.is_none());
-    assert_eq!(fs::read_to_string(fx.dst.join("notes.txt")).unwrap(), "OLD-CUT");
-    assert_eq!(fs::read_to_string(fx.dst.join("notes (2).txt")).unwrap(), "NEW-CUT");
+    assert_eq!(
+        fs::read_to_string(fx.dst.join("notes.txt")).unwrap(),
+        "OLD-CUT"
+    );
+    assert_eq!(
+        fs::read_to_string(fx.dst.join("notes (2).txt")).unwrap(),
+        "NEW-CUT"
+    );
     assert!(!src_cut.exists());
 }
 
@@ -675,12 +687,59 @@ fn keep_both_with_apply_to_all_keeps_every_remaining_conflict() {
     }
 
     let mut app = fx.app();
-    fx.paste(&mut app, &sources, true);
+    let _ = fx.paste(&mut app, &sources, true);
     let _ = app.update(Msg::SetApplyToAllConflicts(true));
     fx.resolve(&mut app, ConflictChoice::KeepBoth);
     assert!(app.model.conflicts.is_none());
-    assert_eq!(fs::read_to_string(fx.dst.join("a.txt")).unwrap(), "DST-a.txt");
-    assert_eq!(fs::read_to_string(fx.dst.join("a (2).txt")).unwrap(), "SRC-a.txt");
-    assert_eq!(fs::read_to_string(fx.dst.join("b.txt")).unwrap(), "DST-b.txt");
-    assert_eq!(fs::read_to_string(fx.dst.join("b (2).txt")).unwrap(), "SRC-b.txt");
+    assert_eq!(
+        fs::read_to_string(fx.dst.join("a.txt")).unwrap(),
+        "DST-a.txt"
+    );
+    assert_eq!(
+        fs::read_to_string(fx.dst.join("a (2).txt")).unwrap(),
+        "SRC-a.txt"
+    );
+    assert_eq!(
+        fs::read_to_string(fx.dst.join("b.txt")).unwrap(),
+        "DST-b.txt"
+    );
+    assert_eq!(
+        fs::read_to_string(fx.dst.join("b (2).txt")).unwrap(),
+        "SRC-b.txt"
+    );
+}
+
+#[test]
+fn enter_in_a_new_conflict_keeps_both_files() {
+    use iced::futures::{FutureExt, StreamExt};
+    use iced_runtime::Action;
+
+    let fx = Fixture::new("enter");
+    let source = fx.write_src("report.txt", "NEW");
+    fx.write_dst("report.txt", "OLD");
+    let mut app = fx.app();
+    let opened = fx.paste(&mut app, &[source], true);
+
+    let queue = app
+        .model
+        .conflicts
+        .as_ref()
+        .expect("a conflict must be on screen");
+    let mut dialog = iced_test::simulator(crate::dialog::conflicts(&app.model, queue, false));
+    let mut actions = iced_runtime::task::into_stream(opened).expect("opening moves the focus");
+    while let Some(Some(action)) = actions.next().now_or_never() {
+        if let Action::Widget(mut operation) = action {
+            dialog.operate(operation.as_mut());
+        }
+    }
+    let _ = dialog.tap_key(iced::keyboard::key::Named::Enter);
+
+    let choices: Vec<_> = dialog
+        .into_messages()
+        .filter_map(|message| match message {
+            Msg::ResolveConflict(choice) => Some(choice),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(choices, [ConflictChoice::KeepBoth]);
 }

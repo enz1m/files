@@ -490,6 +490,17 @@ impl Model {
         self.properties = Some(info);
     }
 
+    // The picture an open dialog shows for `path`: its own decode, or the
+    // listing's smaller one until that arrives.
+    pub(crate) fn dialog_preview(&self, path: &Path) -> Option<iced::widget::image::Handle> {
+        [&self.dialog_previews, &self.thumbnails]
+            .into_iter()
+            .find_map(|previews| match previews.get(path) {
+                Some(ThumbnailState::Ready { handle, .. }) => Some(handle.clone()),
+                _ => None,
+            })
+    }
+
     pub(crate) fn close_properties(&mut self) {
         self.properties = None;
     }

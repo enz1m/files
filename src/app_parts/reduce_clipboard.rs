@@ -533,38 +533,6 @@ impl App {
         Task::none()
     }
 
-    pub(crate) fn reduce_pause_conflicts(&mut self, message: Msg) -> Task<Msg> {
-        if self.model.conflicts_busy {
-            return Task::none();
-        }
-        let Msg::PauseConflicts = message else {
-            unreachable!("misrouted message in reduce_pause_conflicts");
-        };
-        if let Some(q) = self.model.conflicts.as_mut() {
-            q.pause();
-        }
-        if let Some(activity) = self.conflict_activity {
-            self.set_file_activity_phase(activity, LivePhase::Paused);
-        }
-        Task::none()
-    }
-
-    pub(crate) fn reduce_resume_conflicts(&mut self, message: Msg) -> Task<Msg> {
-        if self.model.conflicts_busy {
-            return Task::none();
-        }
-        let Msg::ResumeConflicts = message else {
-            unreachable!("misrouted message in reduce_resume_conflicts");
-        };
-        if let Some(q) = self.model.conflicts.as_mut() {
-            q.resume();
-        }
-        if let Some(activity) = self.conflict_activity {
-            self.set_file_activity_phase(activity, LivePhase::Waiting);
-        }
-        Task::none()
-    }
-
     pub(crate) fn reduce_cancel_conflicts(&mut self, message: Msg) -> Task<Msg> {
         let Msg::CancelConflicts = message else {
             unreachable!("misrouted message in reduce_cancel_conflicts");
@@ -615,7 +583,7 @@ impl App {
         let Some(queue) = self.model.conflicts.clone() else {
             return Task::none();
         };
-        if queue.paused || self.model.conflicts_busy {
+        if self.model.conflicts_busy {
             return Task::none();
         }
         let Some(activity) = self.conflict_activity else {
@@ -657,7 +625,7 @@ impl App {
             self.set_file_activity_phase(activity, LivePhase::Waiting);
             self.conflict_activity = Some(activity);
             self.model.conflicts = Some(*queue);
-            Task::none()
+            iced::widget::operation::focus(crate::dialog::keep_both_id())
         } else if let Some(entry) = self.model.pending_trash_restore.take() {
             let changed = queue.changed_anything();
             self.model.conflicts = None;

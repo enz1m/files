@@ -8,6 +8,7 @@
 // ordinary [`Msg`] through [`App::update`]; the listing that follows loads
 // asynchronously, and `current_folder` reads it.
 
+use crate::services::display_folder;
 use std::path::Path;
 
 #[cfg(not(test))]
@@ -32,12 +33,31 @@ pub(crate) const WAITING_CALLS_MAX: usize = 16;
 // What an admitted call asks Files to do.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum CenterCall {
-    CurrentFolder { offset: usize, limit: usize },
-    OpenFolder { parent: Option<String>, name: String },
-    SearchFiles { query: String, limit: usize },
-    OpenFile { parent: String, name: String },
-    RenameEntry { parent: String, name: String, new_name: String },
-    TrashEntry { parent: String, name: String },
+    CurrentFolder {
+        offset: usize,
+        limit: usize,
+    },
+    OpenFolder {
+        parent: Option<String>,
+        name: String,
+    },
+    SearchFiles {
+        query: String,
+        limit: usize,
+    },
+    OpenFile {
+        parent: String,
+        name: String,
+    },
+    RenameEntry {
+        parent: String,
+        name: String,
+        new_name: String,
+    },
+    TrashEntry {
+        parent: String,
+        name: String,
+    },
 }
 
 #[derive(Deserialize)]
@@ -286,15 +306,6 @@ pub(crate) fn metadata() -> AppMetadata {
         description: crate::i18n::tr("File manager").into(),
         version: env!("CARGO_PKG_VERSION").into(),
     })
-}
-
-// `path` as the user would name it: under home as `~/…`, else absolute.
-pub(crate) fn display_folder(path: &Path, home: &Path) -> String {
-    match path.strip_prefix(home) {
-        Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
-        Ok(rest) => format!("~/{}", rest.display()),
-        Err(_) => path.display().to_string(),
-    }
 }
 
 // A plain name of one directory entry: no separator, no `.`/`..`.
@@ -706,10 +717,7 @@ impl App {
                     } else {
                         "unavailable"
                     };
-                    return (
-                        Task::none(),
-                        Err(CenterFailure::new(code, err.to_string())),
-                    );
+                    return (Task::none(), Err(CenterFailure::new(code, err.to_string())));
                 }
                 let task = self.update(Msg::Refresh);
                 (
@@ -737,7 +745,10 @@ impl App {
         parent: String,
         name: String,
     ) -> Task<Msg> {
-        let fail = |this: &mut Self, call: enzui_agent::center::CenterCall, code: &'static str, msg: &str| {
+        let fail = |this: &mut Self,
+                    call: enzui_agent::center::CenterCall,
+                    code: &'static str,
+                    msg: &str| {
             if let Some(host) = this.shared.center.as_mut() {
                 host.answer(call, Err(CenterFailure::new(code, msg)));
             }

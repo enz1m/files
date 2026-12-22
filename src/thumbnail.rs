@@ -26,6 +26,8 @@ pub(crate) const MAX_PDF_SOURCE_BYTES: u64 = crate::preview_pdf::MAX_BYTES;
 pub(crate) const PREVIEW_CACHE_BYTES: usize = 24 * 1024 * 1024;
 // Freedesktop `normal` thumbnails fit within 128×128.
 pub(crate) const NORMAL_SIZE: u32 = 128;
+// The bound for a dialog's one or two previews, sharp on scaled displays.
+pub(crate) const LARGE_SIZE: u32 = 448;
 // Maximum active blocking thumbnail workers, sized for video pipelines.
 //
 // Twelve 1080p posters took 1031/564/443/357 ms at caps 1/2/3/4, peaking at
@@ -229,6 +231,19 @@ pub(crate) async fn decode_visible(
     .await
 }
 
+// Decodes a preview up to [`LARGE_SIZE`] for a dialog, outside the shared cache.
+pub(crate) async fn decode_large(request: Request) -> Outcome {
+    let permit = DECODERS.acquire().await.expect("decoder pool stays open");
+    crate::shell_work::run_cancellable(crate::shell_work::Pool::Background, move |cancelled| {
+        let _permit = permit;
+        let Request { stamp, mime } = request;
+        let result = load_inner(&stamp, &mime, None, LARGE_SIZE, cancelled)
+            .map_err(|error| error.to_string());
+        Outcome { stamp, result }
+    })
+    .await
+}
+
 // Loads one thumbnail. `cancelled` turns true once the tile's task is aborted
 // (scrolled away, folder left); a decode that has not begun by then is skipped.
 pub(crate) fn load(
@@ -244,16 +259,22 @@ pub(crate) fn load(
     }
 
     let stamp = request.stamp;
-    let result =
-        load_inner(&stamp, &request.mime, cache_roots.as_deref(), cancelled).map_err(|error| {
-            if error.is_decode_failure()
-                && !cancelled()
-                && let Some(roots) = cache_roots.as_deref()
-            {
-                let _ = write_failure_cache(&stamp, roots);
-            }
-            error.to_string()
-        });
+    let result = load_inner(
+        &stamp,
+        &request.mime,
+        cache_roots.as_deref(),
+        NORMAL_SIZE,
+        cancelled,
+    )
+    .map_err(|error| {
+        if error.is_decode_failure()
+            && !cancelled()
+            && let Some(roots) = cache_roots.as_deref()
+        {
+            let _ = write_failure_cache(&stamp, roots);
+        }
+        error.to_string()
+    });
     Outcome { stamp, result }
 }
 
@@ -268,6 +289,7 @@ fn load_inner(
     stamp: &Stamp,
     mime: &str,
     cache_roots: Option<&ThumbnailNestedRoots>,
+    bound: u32,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Handle, LoadError> {
     if opted_out(&stamp.path) {
@@ -329,7 +351,7 @@ fn load_inner(
                     crate::i18n::tr("source replaced during cache read").into(),
                 ));
             }
-            return thumbnail_handle(handle).map_err(LoadError::Refusal);
+            return thumbnail_handle(handle, bound).map_err(LoadError::Refusal);
         }
         check_cancelled(cancelled)?;
         if cache_metadata_matches_admitted(&roots.failure, &name, &uri, stamp.mtime) {
@@ -343,7 +365,7 @@ fn load_inner(
         let bytes = bounded_read(&mut source_file, MAX_SOURCE_BYTES).map_err(LoadError::Refusal)?;
         decode_image_bytes(&bytes, cancelled).map_err(|e| LoadError::DecodeFailed(e.into()))?
     } else {
-        decode_source(&stamp.path, mime).map_err(|e| LoadError::DecodeFailed(e.into()))?
+        decode_source(&stamp.path, mime, bound).map_err(|e| LoadError::DecodeFailed(e.into()))?
     };
     if !source_identity_matches(&stamp.path, &source_file)
         .map_err(|e| LoadError::Refusal(e.into()))?
@@ -357,7 +379,7 @@ fn load_inner(
         Handle::Rgba { width, height, .. } => Some((*width, *height)),
         _ => None,
     };
-    let handle = thumbnail_handle(decoded).map_err(LoadError::DecodeFailed)?;
+    let handle = thumbnail_handle(decoded, bound).map_err(LoadError::DecodeFailed)?;
     check_cancelled(cancelled)?;
     let Handle::Rgba {
         width,
@@ -402,12 +424,11 @@ impl AsRef<[u8]> for PosterPixels {
     }
 }
 
-fn decode_source(path: &Path, mime: &str) -> Result<Handle, String> {
+fn decode_source(path: &Path, mime: &str, bound: u32) -> Result<Handle, String> {
     let mut limits = DecodeLimits::DEFAULT;
     if mime == "application/pdf" {
         // Twice the thumbnail size, so the downscale stays sharp.
-        return crate::preview_pdf::render_at_width(path, 0, NORMAL_SIZE * 2)
-            .map(|page| page.image);
+        return crate::preview_pdf::render_at_width(path, 0, bound * 2).map(|page| page.image);
     }
     let rendered = if mime.starts_with("video/") {
         // Encoded film size does not predict preroll memory; the deadline and
@@ -432,7 +453,7 @@ fn decode_source(path: &Path, mime: &str) -> Result<Handle, String> {
     ))
 }
 
-fn thumbnail_handle(handle: Handle) -> Result<Handle, Box<dyn std::error::Error>> {
+fn thumbnail_handle(handle: Handle, bound: u32) -> Result<Handle, Box<dyn std::error::Error>> {
     let Handle::Rgba {
         width,
         height,
@@ -445,7 +466,7 @@ fn thumbnail_handle(handle: Handle) -> Result<Handle, Box<dyn std::error::Error>
     let Fit::Resize {
         width: target_width,
         height: target_height,
-    } = fit_inside(width, height, NORMAL_SIZE)
+    } = fit_inside(width, height, bound)
     else {
         return Ok(handle);
     };
@@ -744,8 +765,8 @@ mod poster_tiles {
             video.extend_from_slice(&[128; 16]);
         }
         std::fs::write(&path, video).expect("write fixture");
-        let poster = decode_source(&path, "video/x-yuv4mpeg").expect("decode poster");
-        let tile = thumbnail_handle(poster.clone()).expect("thumbnail");
+        let poster = decode_source(&path, "video/x-yuv4mpeg", 256).expect("decode poster");
+        let tile = thumbnail_handle(poster.clone(), 256).expect("thumbnail");
         drop(poster);
         let Handle::Rgba {
             width,

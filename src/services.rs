@@ -332,6 +332,15 @@ pub(crate) fn format_time(t: SystemTime) -> String {
     enzui_widgets::file_browser::format_time(t)
 }
 
+// `path` as the user would name it: under home as `~/…`, else absolute.
+pub(crate) fn display_folder(path: &Path, home: &Path) -> String {
+    match path.strip_prefix(home) {
+        Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Ok(rest) => format!("~/{}", rest.display()),
+        Err(_) => path.display().to_string(),
+    }
+}
+
 // Expand a leading `~` in a user-typed path to the home directory.
 pub(crate) fn expand_user_path(input: &str, home: &Path) -> PathBuf {
     let trimmed = input.trim();
@@ -448,10 +457,7 @@ pub(crate) fn create_folder(dir: &Path) -> Result<PathBuf, String> {
         Ok(()) => Ok(path),
         Err(e) => Err(crate::i18n::format(
             "files-could-not-create-fb74556c",
-            &[
-                ("arg0", (name)),
-                ("arg1", first_line(&e)),
-            ],
+            &[("arg0", (name)), ("arg1", first_line(&e))],
         )),
     }
 }
@@ -466,10 +472,7 @@ pub(crate) fn create_file(dir: &Path) -> Result<PathBuf, String> {
         Ok(_f) => Ok(path),
         Err(e) => Err(crate::i18n::format(
             "files-could-not-create-fb74556c",
-            &[
-                ("arg0", (name)),
-                ("arg1", first_line(&e)),
-            ],
+            &[("arg0", (name)), ("arg1", first_line(&e))],
         )),
     }
 }
@@ -641,7 +644,9 @@ pub(crate) fn first_line(error: &std::io::Error) -> String {
 
 fn strip_os_error_suffix(line: &str) -> &str {
     if let Some((prefix, rest)) = line.rsplit_once(" (os error ")
-        && rest.strip_suffix(')').is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+        && rest
+            .strip_suffix(')')
+            .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
     {
         prefix
     } else {

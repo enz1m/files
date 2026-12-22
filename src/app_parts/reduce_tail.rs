@@ -38,6 +38,7 @@ impl App {
                 }
                 self.model.shared.downloads.add = None;
             }
+            Some(ActiveGenericDialog::ExtensionSettings) => self.close_extension_settings(),
             Some(ActiveGenericDialog::ViewSettings) => {
                 self.model.view_settings_open = false;
                 self.model.shared.downloads.reset_settings_draft();

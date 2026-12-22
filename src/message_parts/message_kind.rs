@@ -31,6 +31,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::GridScrolled(..) => "GridScrolled",
             Self::DownloadsScrolled(..) => "DownloadsScrolled",
             Self::ThumbnailLoaded(..) => "ThumbnailLoaded",
+            Self::DialogPreviewLoaded(..) => "DialogPreviewLoaded",
             Self::CapturePrepared { .. } => "CapturePrepared",
             Self::NavigateTo(..) => "NavigateTo",
             #[cfg(feature = "center")]
@@ -93,7 +94,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::ShowProperties(..) => "ShowProperties",
             Self::PropertiesShortcut => "PropertiesShortcut",
 
-            Self::TogglePermissionsSection(..) => "TogglePermissionsSection",
+            Self::PropertiesPage(..) => "PropertiesPage",
             Self::TogglePermissionBit { .. } => "TogglePermissionBit",
             Self::ApplyPermissions => "ApplyPermissions",
             Self::PropertiesRecursiveSizeReady { .. } => "PropertiesRecursiveSizeReady",
@@ -195,8 +196,6 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::PasteExecuted { .. } => "PasteExecuted",
             Self::ResolveConflict(..) => "ResolveConflict",
             Self::SetApplyToAllConflicts(..) => "SetApplyToAllConflicts",
-            Self::PauseConflicts => "PauseConflicts",
-            Self::ResumeConflicts => "ResumeConflicts",
             Self::CancelConflicts => "CancelConflicts",
             Self::ConflictBatchFinished { .. } => "ConflictBatchFinished",
             Self::ScanDocument => "ScanDocument",

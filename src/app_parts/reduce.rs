@@ -143,6 +143,8 @@ impl App {
         }
         let opened_attach = dialog_before != Some(ActiveGenericDialog::Attach)
             && dialog_after == Some(ActiveGenericDialog::Attach);
+        let opened_conflict = dialog_before != Some(ActiveGenericDialog::Conflict)
+            && dialog_after == Some(ActiveGenericDialog::Conflict);
         let opened_unlock = dialog_before != Some(ActiveGenericDialog::Unlock)
             && dialog_after == Some(ActiveGenericDialog::Unlock);
         let settings_focus = match (dialog_before, dialog_after) {
@@ -165,8 +167,10 @@ impl App {
             }
             _ => Task::none(),
         };
-        // Modal entry otherwise overrides a credential field's initial focus.
-        let stack_focus = if opened_unlock {
+        // Modal entry otherwise overrides a dialog's own initial focus.
+        let stack_focus = if opened_conflict {
+            stack_focus.chain(iced::widget::operation::focus(crate::dialog::keep_both_id()))
+        } else if opened_unlock {
             stack_focus.chain(iced::widget::operation::focus(
                 crate::dialog::unlock_passphrase_id(),
             ))
@@ -230,6 +234,7 @@ impl App {
             focus_task,
             projection,
             self.schedule_thumbnails(),
+            self.schedule_dialog_previews(),
             self.schedule_inspector(),
             waiting_calls,
             graceful_stop,
@@ -315,6 +320,10 @@ impl App {
             Msg::GridScrolled(..) => self.nav_grid_scrolled(message),
             Msg::DownloadsScrolled(..) => self.nav_downloads_scrolled(message),
             Msg::ThumbnailLoaded(..) => self.nav_thumbnail_loaded(message),
+            Msg::DialogPreviewLoaded(outcome) => {
+                self.dialog_preview_loaded(outcome);
+                Task::none()
+            }
             Msg::CapturePrepared { .. } => self.nav_capture_prepared(message),
             Msg::NavigateTo(..) => self.nav_navigate_to(message),
             #[cfg(feature = "center")]
@@ -421,7 +430,10 @@ impl App {
                 })
             }
 
-            Msg::TogglePermissionsSection(..) => self.view_toggle_permissions_section(message),
+            Msg::PropertiesPage(page) => {
+                self.model.properties_page = page;
+                Task::none()
+            }
             Msg::TogglePermissionBit { .. } => self.view_toggle_permission_bit(message),
             Msg::ApplyPermissions => self.view_apply_permissions(message),
             Msg::PropertiesRecursiveSizeReady { .. } => {
@@ -549,8 +561,6 @@ impl App {
             }
             Msg::PasteExecuted { .. } => self.reduce_paste_executed(message),
             Msg::SetApplyToAllConflicts(..) => self.reduce_set_apply_to_all_conflicts(message),
-            Msg::PauseConflicts => self.reduce_pause_conflicts(message),
-            Msg::ResumeConflicts => self.reduce_resume_conflicts(message),
             Msg::CancelConflicts => self.reduce_cancel_conflicts(message),
             Msg::ResolveConflict(..) => self.reduce_resolve_conflict(message),
             Msg::ConflictBatchFinished { .. } => self.reduce_conflict_batch_finished(message),

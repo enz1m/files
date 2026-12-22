@@ -444,6 +444,10 @@ impl App {
             && self.model.shared.downloads.add.is_some()
         {
             Some(ActiveGenericDialog::AddDownload)
+        } else if self.model.view_settings_open
+            && (self.model.downloads_settings_open || self.model.extension_expanded.is_some())
+        {
+            Some(ActiveGenericDialog::ExtensionSettings)
         } else if self.model.view_settings_open {
             Some(ActiveGenericDialog::ViewSettings)
         } else if self.model.select_matching_open {
@@ -541,6 +545,14 @@ impl App {
                 view::shell::ACTIVITY_OVERFLOW_ID,
             )),
             ActiveGenericDialog::ViewSettings => Some(view_settings_invoker_id()),
+            ActiveGenericDialog::ExtensionSettings if self.model.downloads_settings_open => Some(
+                crate::dialog::extension_settings_invoker_id(crate::dialog::DOWNLOADS_SETTINGS),
+            ),
+            ActiveGenericDialog::ExtensionSettings => self
+                .model
+                .extension_expanded
+                .as_deref()
+                .map(crate::dialog::extension_settings_invoker_id),
             ActiveGenericDialog::SelectMatching => active_row(),
             ActiveGenericDialog::Shortcuts => None,
             ActiveGenericDialog::DeviceConfirm => None,

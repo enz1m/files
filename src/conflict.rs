@@ -184,16 +184,27 @@ fn moved_identity(outcome: &ItemOutcome, dst: &Path) -> Option<crate::journal::I
     }
 }
 
+// What the dialog shows of one side of a conflict, read when it was planned.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct ItemInfo {
+    pub(crate) is_dir: bool,
+    pub(crate) mime: String,
+    pub(crate) size: u64,
+    pub(crate) modified: Option<std::time::SystemTime>,
+    // The type and size of a file, or what a folder holds.
+    pub(crate) summary: String,
+}
+
 // One conflict awaiting a decision.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Conflict {
     pub(crate) src: PathBuf,
     pub(crate) dst: PathBuf,
     pub(crate) kind: ConflictKind,
-    // The existing destination, rendered on the `Original:` line.
-    pub(crate) dst_detail: String,
-    // The incoming source, rendered on the `New:` line.
-    pub(crate) src_detail: String,
+    // The existing destination, as the dialog shows it.
+    pub(crate) dst_info: ItemInfo,
+    // The incoming source, as the dialog shows it.
+    pub(crate) src_info: ItemInfo,
     // Found inside a merged folder rather than among the pasted items.
     pub(crate) nested: bool,
 }
@@ -207,7 +218,7 @@ impl Conflict {
     }
 }
 
-// A paused paste: the conflict currently on screen plus everything behind it.
+// A waiting paste: the conflict currently on screen plus everything behind it.
 #[derive(Clone, Debug)]
 pub(crate) struct ConflictQueue {
     // The destination directory, shown as "Destination folder".
@@ -225,7 +236,6 @@ pub(crate) struct ConflictQueue {
     // Cut source folders that merges left behind, deepest first, for removal
     // once their remaining entries are resolved.
     pub(crate) merged_sources: Vec<PathBuf>,
-    pub(crate) paused: bool,
     pub(crate) cancelled: bool,
 }
 
@@ -303,7 +313,6 @@ impl ConflictQueue {
             sticky: StickyDecision::default(),
             resolved: Vec::new(),
             merged_sources: Vec::new(),
-            paused: false,
             cancelled: false,
         }
     }
@@ -312,37 +321,14 @@ impl ConflictQueue {
         self.current.is_some()
     }
 
-    // The primary button's label for the current conflict, or `Replace` when empty.
-    pub(crate) fn primary_label(&self) -> &'static str {
-        self.current
-            .as_ref()
-            .map_or_else(|| crate::i18n::tr("Replace"), |c| c.kind.primary_label())
-    }
-
-    // The `1 of 3`-style position for the dialog subtitle.
-    pub(crate) fn position_label(&self) -> String {
-        let done = self.resolved.len();
-        let total = done + usize::from(self.current.is_some()) + self.remaining.len();
-        crate::i18n::format(
-            "files-of-f16446b9",
-            &[
-                ("arg0", (done + 1).to_string()),
-                ("arg1", (total.max(1)).to_string()),
-            ],
-        )
+    // Whether the conflict on screen is the whole operation, so that skipping
+    // it and cancelling mean the same.
+    pub(crate) fn is_single(&self) -> bool {
+        self.resolved.is_empty() && self.remaining.is_empty()
     }
 
     pub(crate) fn set_apply_to_all(&mut self, on: bool) {
         self.apply_to_all = on;
-    }
-
-    // Pauses the batch; the current conflict stays and the queue does not advance.
-    pub(crate) fn pause(&mut self) {
-        self.paused = true;
-    }
-
-    pub(crate) fn resume(&mut self) {
-        self.paused = false;
     }
 
     // Abandons the rest of the batch; already resolved items stay, as this is not
@@ -355,16 +341,12 @@ impl ConflictQueue {
 
     // Resolves the current conflict with `choice`, then advances.
     //
-    // `perform` runs the operation and reports the outcome. Does nothing while
-    // paused.
+    // `perform` runs the operation and reports the outcome.
     pub(crate) fn resolve(
         &mut self,
         choice: ConflictChoice,
         perform: &mut impl FnMut(&Path, &Path, ConflictChoice, ClipMode) -> ItemOutcome,
     ) {
-        if self.paused {
-            return;
-        }
         let Some(conflict) = self.current.take() else {
             return;
         };

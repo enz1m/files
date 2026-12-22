@@ -214,4 +214,89 @@ impl App {
         }
         Task::batch(tasks)
     }
+
+    // The files an open dialog shows, with the type and time to decode them by.
+    fn dialog_preview_items(&self) -> Vec<(PathBuf, String, u64, Option<std::time::SystemTime>)> {
+        if let Some(conflict) = self
+            .model
+            .conflicts
+            .as_ref()
+            .and_then(|queue| queue.current.as_ref())
+        {
+            return [
+                (&conflict.dst, &conflict.dst_info),
+                (&conflict.src, &conflict.src_info),
+            ]
+            .map(|(path, info)| (path.clone(), info.mime.clone(), info.size, info.modified))
+            .into();
+        }
+        self.model
+            .properties
+            .as_ref()
+            .map(|info| {
+                (
+                    info.path.clone(),
+                    info.mime_type.clone(),
+                    info.size_bytes,
+                    info.modified,
+                )
+            })
+            .into_iter()
+            .collect()
+    }
+
+    // Decodes the open dialog's previews and drops them when it closes.
+    pub(crate) fn schedule_dialog_previews(&mut self) -> Task<Msg> {
+        let items = if self
+            .model
+            .shared
+            .features
+            .enabled(features::FeatureId::Thumbnails)
+        {
+            self.dialog_preview_items()
+        } else {
+            Vec::new()
+        };
+        self.model
+            .dialog_previews
+            .retain(|path, _| items.iter().any(|(wanted, ..)| wanted == path));
+        let mut tasks = Vec::new();
+        for (path, mime, size, modified) in items {
+            if !thumbnail::eligible(&path, &mime, size) {
+                continue;
+            }
+            let Some(stamp) = thumbnail::stamp(path.clone(), modified) else {
+                continue;
+            };
+            if self
+                .model
+                .dialog_previews
+                .get(&path)
+                .is_some_and(|state| state.mtime() == stamp.mtime)
+            {
+                continue;
+            }
+            self.model
+                .dialog_previews
+                .insert(path, model::ThumbnailState::Loading(stamp.mtime));
+            tasks.push(Task::perform(
+                thumbnail::decode_large(thumbnail::Request { stamp, mime }),
+                Msg::DialogPreviewLoaded,
+            ));
+        }
+        Task::batch(tasks)
+    }
+
+    pub(crate) fn dialog_preview_loaded(&mut self, outcome: thumbnail::Outcome) {
+        // A reply for a closed dialog or an older version of the file is stale.
+        if let Some(state) = self.model.dialog_previews.get_mut(&outcome.stamp.path)
+            && state.mtime() == outcome.stamp.mtime
+        {
+            let mtime = outcome.stamp.mtime;
+            *state = match outcome.result {
+                Ok(handle) => model::ThumbnailState::Ready { mtime, handle },
+                Err(_) => model::ThumbnailState::Failed(mtime),
+            };
+        }
+    }
 }

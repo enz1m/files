@@ -526,11 +526,20 @@ impl App {
         Task::none()
     }
 
-    // Leaves any extension or Downloads settings subpage and any shortcut
+    // Closes the extension or Downloads settings and drops what was not saved.
+    pub(crate) fn close_extension_settings(&mut self) {
+        if std::mem::take(&mut self.model.downloads_settings_open) {
+            self.model.shared.downloads.reset_settings_draft();
+        }
+        if let Some(id) = self.model.extension_expanded.take() {
+            self.model.shared.extensions.drafts.remove(&id);
+        }
+    }
+
+    // Leaves any extension or Downloads settings and any shortcut
     // recording.
     fn close_settings_subpages(&mut self) {
-        self.model.extension_expanded = None;
-        self.model.downloads_settings_open = false;
+        self.close_extension_settings();
         self.model.shortcut_capture = None;
         self.model.shortcut_feedback = None;
     }
@@ -558,9 +567,7 @@ impl App {
         match services::build_properties(&path) {
             Ok(info) => {
                 let needs_recursive = info.recursive_size_pending();
-                // Permissions start folded: most visits want the size and
-                // dates. An Apply re-read keeps whatever the user opened.
-                self.model.properties_perms_expanded = false;
+                self.model.properties_page = 0;
                 self.model.open_properties(info);
                 if needs_recursive {
                     let walk_path = path.clone();
@@ -577,14 +584,6 @@ impl App {
             }
             Err(_) => Task::none(),
         }
-    }
-
-    pub(crate) fn view_toggle_permissions_section(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::TogglePermissionsSection(open) = message else {
-            unreachable!("misrouted message in view_toggle_permissions_section");
-        };
-        self.model.properties_perms_expanded = open;
-        Task::none()
     }
 
     pub(crate) fn view_toggle_permission_bit(&mut self, message: Msg) -> Task<Msg> {

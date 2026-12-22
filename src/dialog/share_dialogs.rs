@@ -3,138 +3,149 @@
 use super::*;
 use iced::widget::column;
 
+// Keep both has the first focus, so Enter never replaces anything.
+pub(crate) fn keep_both_id() -> iced::advanced::widget::Id {
+    iced::advanced::widget::Id::new("files-app-conflict-keep-both")
+}
+
+// One side of a conflict: where it is, when it changed and what it is.
+fn conflict_card(
+    model: &Model,
+    heading: String,
+    path: &std::path::Path,
+    name: &str,
+    info: &crate::conflict::ItemInfo,
+) -> enzui_widgets::EnzFileCard {
+    enz_file_card(
+        heading,
+        crate::icon::item_preview(model, path, name, &info.mime, info.is_dir),
+    )
+    .detail(
+        info.modified
+            .map(crate::services::format_time)
+            .unwrap_or_default(),
+    )
+    .detail(info.summary.clone())
+}
+
 // The conflict-resolution dialog.
 //
-// The primary label and message both derive from the conflict kind, so `Merge`
-// and `Replace` always match their operation.
+// The replacing button's label and message both derive from the conflict kind,
+// so `Merge` and `Replace` always match their operation.
 pub(crate) fn conflicts<'a>(
-    theme: &EnzTheme,
+    model: &Model,
     queue: &crate::conflict::ConflictQueue,
     busy: bool,
-    window: Size,
 ) -> Element<'a, Msg> {
-    use crate::conflict::ConflictChoice;
+    use crate::conflict::{ClipMode, ConflictChoice};
 
-    let sp = &theme.spacing;
     let Some(current) = queue.current.as_ref() else {
-        return iced::widget::Space::new().into();
+        return Space::new().into();
     };
-    let checkbox_tokens = CheckboxTokens::from_palette(&theme.palette);
-
-    let comparison = reflow_pair(
-        enz_labeled_content_compact(crate::i18n::tr("Existing"))
-            .value(current.dst_detail.clone())
-            .into_element(),
-        enz_labeled_content_compact(crate::i18n::tr("Incoming"))
-            .value(current.src_detail.clone())
-            .into_element(),
-        360.0,
-        PairArm {
-            spacing: sp.md(),
-            leading_width: Length::Fill,
-            ..PairArm::default()
-        },
-        PairArm {
-            spacing: sp.sm(),
-            ..PairArm::default()
-        },
+    let name = current.name();
+    let folder = current.dst.parent().unwrap_or(&queue.dest_dir);
+    let folder = folder
+        .file_name()
+        .map_or_else(|| folder.to_string_lossy(), |name| name.to_string_lossy())
+        .into_owned();
+    let restoring = model.pending_trash_restore.is_some();
+    let merging = current.kind.is_merge();
+    let incoming = match queue.clip_mode {
+        _ if restoring => crate::i18n::tr("From the Trash"),
+        ClipMode::Copy => crate::i18n::tr("The one you’re copying"),
+        ClipMode::Cut => crate::i18n::tr("The one you’re moving"),
+    };
+    let comparison = enz_file_comparison(
+        conflict_card(
+            model,
+            crate::i18n::format("files-conflict-already-in", &[("folder", folder)]),
+            &current.dst,
+            &name,
+            &current.dst_info,
+        ),
+        conflict_card(
+            model,
+            incoming.to_owned(),
+            &current.src,
+            &name,
+            &current.src_info,
+        ),
     );
-    let comparison: Element<'a, Msg> = enz_surface(comparison)
-        .fill_width()
-        .tone(SurfaceTone::SurfaceAlt)
-        .radius_resolved(|theme| {
-            enzui_widgets::theme_lookup::shape_radius(theme, |shape| shape.card).into()
-        })
-        .padding(sp.sm())
-        .into_element();
-
-    let apply_all = enz_checkbox(
-        queue.apply_to_all,
-        crate::i18n::tr("Apply to all remaining conflicts"),
-        Msg::SetApplyToAllConflicts,
-    )
-    .tokens(checkbox_tokens)
-    .into_element();
-
-    let mut body = column![
-        enz_text(crate::i18n::format(
-            "files-already-exists-f61b07b3",
-            &[("arg0", current.name())]
-        ))
-        .size(TextSize::Body)
-        .into_element(),
-        enz_labeled_content_compact(crate::i18n::tr("Destination folder"))
-            .value(
-                current
-                    .dst
-                    .parent()
-                    .unwrap_or(&queue.dest_dir)
-                    .display()
-                    .to_string(),
-            )
-            .into_element(),
-        enz_text(queue.position_label())
-            .size(TextSize::Footnote)
-            .tone(TextTone::Muted)
-            .into_element(),
-        comparison,
-    ]
-    .spacing(sp.sm())
-    .width(Length::Fill);
+    let mut body = column![comparison]
+        .spacing(SpaceToken::Lg.px())
+        .width(Length::Fill);
     if !queue.remaining.is_empty() {
-        body = body.push(apply_all);
+        body = body.push(
+            enz_checkbox(
+                queue.apply_to_all,
+                crate::i18n::tr("Apply to all remaining conflicts"),
+                Msg::SetApplyToAllConflicts,
+            )
+            .enabled(!busy)
+            .into_element(),
+        );
     }
-    let body = body.into();
-
-    let mut actions = vec![Action::new(
-        crate::i18n::tr("Cancel"),
-        ButtonKind::Quiet,
-        Msg::CancelConflicts,
-    )];
-    // Only the opposite of the current pause state is offered.
-    if queue.paused {
-        actions.push(Action::new(
-            crate::i18n::tr("Resume"),
-            ButtonKind::Accent,
-            Msg::ResumeConflicts,
+    // A running copy can still be cancelled between files.
+    let stop = !busy || queue.clip_mode == ClipMode::Copy;
+    let mut dialog = enz_task_dialog(crate::i18n::format(
+        if merging {
+            "files-conflict-merge"
+        } else {
+            "files-conflict-replace"
+        },
+        &[("name", name)],
+    ))
+    .width(CONFLICT_WIDTH)
+    .content(body);
+    if merging {
+        dialog = dialog.subtitle(crate::i18n::tr(
+            "Merging adds what’s inside to the folder that is already there.",
         ));
+    }
+    dialog = if queue.is_single() {
+        dialog.action(dialog_action(crate::i18n::tr("Cancel"), Msg::CancelConflicts).enabled(stop))
     } else {
-        actions.push(Action::new(
-            crate::i18n::tr("Pause"),
-            ButtonKind::Quiet,
-            Msg::PauseConflicts,
-        ));
-        actions.push(Action::new(
-            crate::i18n::tr("Skip"),
-            ButtonKind::Quiet,
-            Msg::ResolveConflict(ConflictChoice::Skip),
-        ));
-        actions.push(Action::new(
-            crate::i18n::tr("Keep Both"),
-            ButtonKind::Quiet,
-            Msg::ResolveConflict(ConflictChoice::KeepBoth),
-        ));
-        actions.push(Action::new(
-            // Through the queue, so the label and choice read the same kind.
-            queue.primary_label(),
-            ButtonKind::Accent,
-            Msg::ResolveConflict(ConflictChoice::primary_for(current.kind)),
-        ));
-    }
-
-    for action in &mut actions {
-        action.enabled &= !busy
-            || (queue.clip_mode == crate::conflict::ClipMode::Copy
-                && matches!(action.message, Msg::CancelConflicts));
-    }
-    present(
-        theme,
-        crate::i18n::tr("File conflict"),
-        body,
-        actions,
-        window,
-    )
+        dialog
+            .action(
+                dialog_action(
+                    match queue.clip_mode {
+                        ClipMode::Copy => crate::i18n::tr("Stop copying"),
+                        ClipMode::Cut => crate::i18n::tr("Stop moving"),
+                    },
+                    Msg::CancelConflicts,
+                )
+                .leading()
+                .enabled(stop),
+            )
+            .action(
+                dialog_action(
+                    crate::i18n::tr("Skip"),
+                    Msg::ResolveConflict(ConflictChoice::Skip),
+                )
+                .enabled(!busy),
+            )
+    };
+    dialog
+        .action(
+            dialog_action(
+                current.kind.primary_label(),
+                Msg::ResolveConflict(ConflictChoice::primary_for(current.kind)),
+            )
+            .enabled(!busy),
+        )
+        .action(
+            dialog_action(
+                crate::i18n::tr("Keep both"),
+                Msg::ResolveConflict(ConflictChoice::KeepBoth),
+            )
+            .kind(ButtonKind::Accent)
+            .enabled(!busy)
+            .id(keep_both_id()),
+        )
+        .into_surface()
 }
+
+const CONFLICT_WIDTH: f32 = 460.0;
 
 pub(crate) fn open_with<'a>(
     theme: &EnzTheme,

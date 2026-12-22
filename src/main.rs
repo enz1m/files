@@ -325,6 +325,7 @@ enum ActiveGenericDialog {
     Attach,
     AddDownload,
     ViewSettings,
+    ExtensionSettings,
     SelectMatching,
     Shortcuts,
     AllActivity,
@@ -345,7 +346,12 @@ struct App {
     #[cfg(feature = "center")]
     waiting_center_calls: Vec<(enzui_agent::center::CenterCall, crate::center::CenterCall)>,
     #[cfg(feature = "center")]
-    pending_trash_center: Vec<(activity::FileActivity, enzui_agent::center::CenterCall, String, String)>,
+    pending_trash_center: Vec<(
+        activity::FileActivity,
+        enzui_agent::center::CenterCall,
+        String,
+        String,
+    )>,
     // Native size feeds dialog limits and asynchronous thumbnail scheduling.
     window_width: f32,
     // The live window height from `Resized`, for the settings dialog geometry.

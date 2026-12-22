@@ -102,6 +102,8 @@ pub(crate) enum Msg {
     DownloadsScrolled(f32),
     // One off-thread bounded thumbnail request completed.
     ThumbnailLoaded(crate::thumbnail::Outcome),
+    // The picture of a file an open dialog shows.
+    DialogPreviewLoaded(crate::thumbnail::Outcome),
     // Capture-only boot gate: directory and image previews are ready before
     // the main window is opened, preventing a first-paint race in visual QA.
     CapturePrepared {
@@ -281,8 +283,8 @@ pub(crate) enum Msg {
     ShowProperties(PathBuf),
     PropertiesShortcut,
 
-    // Expand / collapse the Properties dialog's Permissions section.
-    TogglePermissionsSection(bool),
+    // Show the Properties dialog's page at this index.
+    PropertiesPage(usize),
     // Flip one permission: `row` is owner, group, other (0–2); `col` is
     // read, write, execute (0–2).
     TogglePermissionBit {
@@ -555,8 +557,6 @@ pub(crate) enum Msg {
     // Resolve the conflict on screen.
     ResolveConflict(ConflictChoice),
     SetApplyToAllConflicts(bool),
-    PauseConflicts,
-    ResumeConflicts,
     // Abandon the rest of the batch.
     CancelConflicts,
     // A batch of conflict decisions finished off-thread.

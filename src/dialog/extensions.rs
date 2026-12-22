@@ -1,10 +1,16 @@
 use super::*;
 use crate::extensions::{Change, SettingKind, Worker};
-use enzui_services::extension_package::{DraftValue, SettingsDraft};
+use enzui_services::extension_package::{DraftValue, SettingField, SettingsDraft};
+use enzui_widgets::dialog_actions::dialog_action;
+use enzui_widgets::form::{FormRow, enz_form, form_break, form_field, form_row};
 use enzui_widgets::preferences_row::enz_preferences_row;
+use enzui_widgets::task_dialog::enz_task_dialog;
 use enzui_widgets::text_field::enz_text_field_owned;
+use enzui_widgets::toggle::enz_toggle;
 use enzui_widgets::toolbar_icon::enz_toolbar_icon;
 use iced::widget::column;
+
+const EXTENSION_SETTINGS_WIDTH: f32 = 460.0;
 
 // A round icon action for a row's suffix slot, named for assistive technology.
 pub(super) fn row_icon<'a>(icon: &'a str, label: String, on_press: Msg) -> Element<'a, Msg> {
@@ -12,19 +18,6 @@ pub(super) fn row_icon<'a>(icon: &'a str, label: String, on_press: Msg) -> Eleme
         .aria_label(label.clone())
         .tooltip(label)
         .into_element()
-}
-
-// A subpage's header: Back, then the page's title.
-pub(super) fn subpage_header<'a>(title: String, back: Msg) -> Element<'a, Msg> {
-    let back_label = crate::i18n::tr("Back").to_owned();
-    row![
-        row_icon("chevron-left", back_label, back),
-        enz_text(title).size(TextSize::Headline).into_element(),
-    ]
-    .mirrored(crate::i18n::rtl())
-    .spacing(8.0)
-    .align_y(iced::Alignment::Center)
-    .into()
 }
 
 // The installed extensions, the install and restore actions, and any pending
@@ -70,11 +63,12 @@ pub(super) fn management<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'
             .id_prefix(format!("files-extension-{}", entry.id))
             .enabled(enabled && entry.problem.is_none());
         if !catalog.busy {
-            row = row.suffix(row_icon(
-                "settings",
-                settings_label,
-                Msg::ExtensionDetails(entry.id.clone()),
-            ));
+            row = row.suffix(
+                enz_toolbar_icon("settings", Msg::ExtensionDetails(entry.id.clone()))
+                    .aria_label(settings_label.clone())
+                    .tooltip(settings_label)
+                    .id(extension_settings_invoker_id(&entry.id)),
+            );
         }
         if enabled {
             row = row.suffix(row_icon(
@@ -269,142 +263,214 @@ fn package_review<'a>(
     )
 }
 
-// One extension's subpage: what it is, and its settings with Save.
-pub(super) fn settings_page<'a>(
-    model: &'a Model,
-    theme: &'a EnzTheme,
-    entry_id: &str,
-) -> Option<Element<'a, Msg>> {
-    let catalog = &model.shared.extensions;
-    let entry = catalog.entries.iter().find(|e| e.id == entry_id)?;
-    let enabled = !catalog.busy && catalog.root.is_some();
-    let mut content = column![subpage_header(
-        entry.display_name(),
-        Msg::ExtensionDetails(entry.id.clone()),
-    )]
-    .spacing(theme.spacing.md())
-    .width(Length::Fill);
-    let Some(m) = &entry.manifest else {
-        if let Some(error) = &entry.problem {
-            content = content.push(
-                enz_text(error)
-                    .size(TextSize::Caption)
-                    .tone(TextTone::Danger)
-                    .into_element(),
-            );
-        }
-        return Some(content.into());
-    };
-    let mut about = column![
-        enz_text(entry.display_text(&m.description))
-            .size(TextSize::Callout)
-            .into_element(),
-        enz_text(crate::i18n::format(
-            "files-api-actions-74ad64d9",
-            &[
-                ("arg0", (m.id).clone()),
-                ("arg1", (m.api).to_string()),
-                ("arg2", (m.actions.len()).to_string()),
-            ],
-        ))
-        .size(TextSize::Caption)
-        .tone(TextTone::Muted)
-        .into_element(),
-    ]
-    .spacing(theme.spacing.xs());
-    if matches!(m.worker, Worker::Native { .. }) {
-        about = about.push(
-            enz_text(crate::i18n::tr(
-                "This native worker runs with your account’s permissions.",
-            ))
-            .size(TextSize::Caption)
-            .tone(TextTone::Muted)
-            .into_element(),
-        );
-    }
-    content = content.push(about);
+// The invoker name of the Downloads settings button; package ids never hold a space.
+pub(crate) const DOWNLOADS_SETTINGS: &str = "built-in downloads";
 
-    if m.settings.is_empty() {
-        content = content.push(
-            enz_text(crate::i18n::tr("This extension has no settings."))
-                .size(TextSize::Caption)
-                .tone(TextTone::Muted)
-                .into_element(),
-        );
-        return Some(content.into());
-    }
+pub(crate) fn extension_settings_invoker_id(id: &str) -> iced::advanced::widget::Id {
+    iced::advanced::widget::Id::from(format!("files-extension-settings-{id}"))
+}
+
+// One extension's settings, in a window over Settings.
+pub(crate) fn extension_settings<'a>(model: &'a Model, entry_id: &str) -> Element<'a, Msg> {
+    let catalog = &model.shared.extensions;
+    let Some(entry) = catalog.entries.iter().find(|e| e.id == entry_id) else {
+        return Space::new().into();
+    };
+    let close = Msg::ExtensionDetails(entry.id.clone());
+    let dialog = enz_task_dialog(entry.display_name()).width(EXTENSION_SETTINGS_WIDTH);
+    let Some(m) = &entry.manifest else {
+        let problem = entry.problem.as_deref().unwrap_or_default();
+        return dialog
+            .content(enz_text(problem).tone(TextTone::Danger))
+            .on_close(close)
+            .into_surface();
+    };
+    let enabled = !catalog.busy && catalog.root.is_some();
     let applied = SettingsDraft::new(&m.settings, &entry.settings());
     let draft = catalog.drafts.get(&entry.id).unwrap_or(&applied);
-    let mut fields = column![].spacing(theme.spacing.sm()).width(Length::Fill);
-    for (setting, field) in m.settings.iter().zip(draft.fields(&m.settings)) {
-        let extension = entry.id.clone();
-        let key = setting.id.clone();
-        match (&setting.value, field.value) {
-            (SettingKind::Toggle { .. }, DraftValue::Toggle(value)) => {
-                fields = fields.push(
-                    enz_preferences_row(setting.label.clone())
-                        .id_prefix(format!("extension-{}-{}", entry.id, setting.id))
-                        .enabled(enabled)
-                        .switch(*value, move |value| Msg::ExtensionSettingEdited {
-                            extension: extension.clone(),
-                            key: key.clone(),
-                            value: DraftValue::Toggle(value),
-                        })
-                        .into_element(),
-                );
-            }
-            (SettingKind::Text { .. } | SettingKind::Integer { .. }, DraftValue::Text(text)) => {
-                let mut input =
-                    enz_text_field_owned(&setting.label, "", text.clone(), move |text| {
-                        Msg::ExtensionSettingEdited {
-                            extension: extension.clone(),
-                            key: key.clone(),
-                            value: DraftValue::Text(text),
-                        }
-                    })
-                    .id_prefix(format!("extension-{}-{}", entry.id, setting.id))
-                    .enabled(enabled);
-                if let Some(problem) = field.problem {
-                    input = input.error(problem.to_string());
-                }
-                fields = fields.push(input.into_element());
-            }
-            (SettingKind::Choice { choices, .. }, DraftValue::Choice(selected)) => {
-                fields = fields.push(
-                    enz_combo_box(
-                        &setting.label,
-                        choices.clone(),
-                        Some(selected.clone()),
-                        move |value: String| Msg::ExtensionSettingEdited {
-                            extension: extension.clone(),
-                            key: key.clone(),
-                            value: DraftValue::Choice(value),
-                        },
-                    )
-                    .enabled(enabled)
-                    .into_element(),
-                );
-            }
-            _ => {}
-        }
+    let mut rows: Vec<_> = draft
+        .fields(&m.settings)
+        .iter()
+        .filter_map(|field| extension_setting(&entry.id, field, enabled))
+        .collect();
+    let has_settings = !rows.is_empty();
+    if !has_settings {
+        rows.push(form_row(
+            enz_text(crate::i18n::tr("This extension has no settings.")).tone(TextTone::Muted),
+        ));
     }
-    content = content.push(
-        enz_preferences_group(fields)
-            .title(crate::i18n::tr("Settings"))
-            .into_element(),
-    );
-    content = content.push(
-        row![
-            Space::new().width(Length::Fill),
-            enz_button(
-                crate::i18n::tr("Save settings"),
+    rows.push(form_break());
+    let mut notes = vec![m.id.clone()];
+    if matches!(m.worker, Worker::Native { .. }) {
+        notes.push(
+            crate::i18n::tr("This native worker runs with your account’s permissions.").to_owned(),
+        );
+    }
+    rows.push(form_row(
+        enz_text(notes.join("\n"))
+            .size(TextSize::Footnote)
+            .tone(TextTone::Muted),
+    ));
+    let dialog = dialog
+        .subtitle(entry.display_text(&m.description))
+        .content(enz_form(rows).inset(SpaceToken::None));
+    if !has_settings {
+        return dialog.on_close(close).into_surface();
+    }
+    let ready = draft.is_changed(&m.settings) && draft.apply(&m.settings).is_ok();
+    dialog
+        .action(dialog_action(crate::i18n::tr("Cancel"), close))
+        .action(
+            dialog_action(
+                crate::i18n::tr("Save"),
                 Msg::SaveExtensionSettings(entry.id.clone()),
             )
             .kind(ButtonKind::Accent)
-            .enabled(enabled && draft.is_changed(&m.settings) && draft.apply(&m.settings).is_ok())
-            .into_element(),
-        ]
-        .mirrored(crate::i18n::rtl()),
-    );
-    Some(content.into())
+            .enabled(enabled && ready),
+        )
+        .into_surface()
+}
+
+// The Downloads feature's settings, in a window over Settings.
+pub(crate) fn downloads_settings<'a>(model: &'a Model) -> Element<'a, Msg> {
+    let downloads = &model.shared.downloads;
+    let draft = &downloads.settings_draft;
+    let field = |label: &'static str,
+                 id: &str,
+                 value: &'a str,
+                 hint: &'static str,
+                 edited: fn(String) -> Msg| {
+        let input = enz_text_field("", "", value, edited)
+            .aria_label(label)
+            .id_prefix(format!("files-downloads-{id}"))
+            .input_purpose(iced::advanced::input_method::Purpose::Digits)
+            .description(hint);
+        form_field(label, input)
+    };
+    let unit = crate::i18n::tr("KiB/s, 0 for no limit");
+    let mut rows = vec![
+        field(
+            crate::i18n::tr("Download limit"),
+            "download-limit",
+            &draft.max_download_kib,
+            unit,
+            Msg::TorrentDownloadLimitChanged,
+        ),
+        field(
+            crate::i18n::tr("Upload limit"),
+            "upload-limit",
+            &draft.max_upload_kib,
+            unit,
+            Msg::TorrentUploadLimitChanged,
+        ),
+        field(
+            crate::i18n::tr("Downloads at once"),
+            "concurrency",
+            &draft.concurrency,
+            crate::i18n::tr("1 to 16"),
+            Msg::DownloadConcurrencyChanged,
+        ),
+    ];
+    let problem = |text: String| form_row(enz_text(text).tone(TextTone::Danger));
+    let remedy = |label, message| {
+        form_row(enz_button(crate::i18n::tr(label), message).kind(ButtonKind::Secondary))
+    };
+    if let Some(refusal) = &downloads.settings_refusal {
+        rows.push(problem(crate::i18n::format(
+            "files-label-detail",
+            &[
+                (
+                    "title",
+                    crate::i18n::tr(crate::downloads::SETTINGS_REFUSED_TITLE).to_owned(),
+                ),
+                ("detail", refusal.message().to_owned()),
+            ],
+        )));
+        rows.push(remedy("Retry loading settings", Msg::RetryDownloadSettings));
+        rows.push(remedy("Replace with defaults", Msg::RetireDownloadSettings));
+    } else if downloads.settings_durability_debt {
+        rows.push(problem(
+            crate::i18n::tr("Settings saved but durability is uncertain").to_owned(),
+        ));
+        rows.push(remedy("Retry saving settings", Msg::RetryDownloadSettings));
+    }
+    if let Some(error) = &draft.error {
+        rows.push(problem(error.clone()));
+    }
+    rows.push(form_break());
+    rows.push(form_row(
+        enz_text(crate::i18n::format(
+            "files-torrent-policy-16b3a907",
+            &[(
+                "arg0",
+                downloads.settings.torrent_policy.description().to_owned(),
+            )],
+        ))
+        .size(TextSize::Footnote)
+        .tone(TextTone::Muted),
+    ));
+    enz_task_dialog(crate::i18n::tr("Downloads"))
+        .width(EXTENSION_SETTINGS_WIDTH)
+        .content(enz_form(rows).inset(SpaceToken::None))
+        .action(dialog_action(
+            crate::i18n::tr("Cancel"),
+            Msg::ShowDownloadsSettings(false),
+        ))
+        .action(
+            dialog_action(crate::i18n::tr("Save"), Msg::ApplyDownloadSettings)
+                .kind(ButtonKind::Accent)
+                .enabled(!downloads.has_settings_debt_or_refusal() && downloads.settings_edited()),
+        )
+        .into_surface()
+}
+
+fn extension_setting<'a>(
+    extension: &str,
+    field: &SettingField<'_>,
+    enabled: bool,
+) -> Option<FormRow<'a, Msg>> {
+    let setting = field.spec;
+    let edited = {
+        let extension = extension.to_owned();
+        let key = setting.id.clone();
+        move |value| Msg::ExtensionSettingEdited {
+            extension: extension.clone(),
+            key: key.clone(),
+            value,
+        }
+    };
+    let id = format!("extension-{extension}-{}", setting.id);
+    let control: Element<'a, Msg> = match (&setting.value, field.value) {
+        (SettingKind::Toggle { .. }, DraftValue::Toggle(value)) => {
+            enz_toggle(*value, "", move |value| edited(DraftValue::Toggle(value)))
+                .aria_label(setting.label.clone())
+                .id_prefix(id)
+                .enabled(enabled)
+                .into()
+        }
+        (SettingKind::Text { .. } | SettingKind::Integer { .. }, DraftValue::Text(text)) => {
+            let mut input = enz_text_field_owned("", "", text.clone(), move |text| {
+                edited(DraftValue::Text(text))
+            })
+            .aria_label(setting.label.clone())
+            .id_prefix(id)
+            .enabled(enabled);
+            if let Some(problem) = field.problem {
+                input = input.error(problem.to_string());
+            }
+            input.into()
+        }
+        (SettingKind::Choice { choices, .. }, DraftValue::Choice(selected)) => enz_combo_box(
+            "",
+            choices.clone(),
+            Some(selected.clone()),
+            move |value: String| edited(DraftValue::Choice(value)),
+        )
+        .aria_label(setting.label.clone())
+        .id_prefix(id)
+        .enabled(enabled)
+        .into(),
+        _ => return None,
+    };
+    Some(form_field(setting.label.clone(), control))
 }

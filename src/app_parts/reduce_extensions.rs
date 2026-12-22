@@ -59,20 +59,19 @@ impl App {
                 };
                 self.reduce_extensions(Msg::ChangeExtension(Change::Install(package)))
             }
-            // Opens the extension's settings subpage, or leaves it when it is
-            // the one shown.
+            // Opens the extension's settings, or closes them when they are the
+            // ones shown.
             Msg::ExtensionDetails(id) => {
                 self.model.downloads_settings_open = false;
-                self.model.extension_expanded =
-                    if self.model.extension_expanded.as_ref() == Some(&id) {
-                        None
-                    } else {
-                        Some(id)
-                    };
+                if self.model.extension_expanded.as_ref() == Some(&id) {
+                    self.close_extension_settings();
+                } else {
+                    self.model.extension_expanded = Some(id);
+                }
                 Task::none()
             }
             Msg::ShowDownloadsSettings(open) => {
-                self.model.extension_expanded = None;
+                self.close_extension_settings();
                 self.model.downloads_settings_open = open;
                 Task::none()
             }
@@ -162,6 +161,7 @@ impl App {
                 match result {
                     Ok(catalog) => {
                         self.model.shared.extensions = catalog;
+                        self.model.extension_expanded = None;
                         self.post_status(crate::i18n::tr("Extensions updated"), ToastTone::Success);
                     }
                     Err(error) => {

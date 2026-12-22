@@ -14,6 +14,7 @@ pub(crate) struct PropertiesInfo {
     // Preformatted human size; `"\u{2014}"` (an em dash) for directories,
     // whose real size is the recursive walk in [`Self::recursive_size_text`].
     pub(crate) size_text: String,
+    pub(crate) modified: Option<std::time::SystemTime>,
     pub(crate) modified_text: String,
     pub(crate) accessed_text: String,
     pub(crate) owner: String,

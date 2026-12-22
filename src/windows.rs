@@ -460,8 +460,8 @@ mod tests {
                 src: home.path().join("source/report.txt"),
                 dst: home.path().join("report.txt"),
                 kind: ConflictKind::FileVsFile,
-                dst_detail: String::new(),
-                src_detail: String::new(),
+                dst_info: Default::default(),
+                src_info: Default::default(),
                 nested: false,
             }],
         );

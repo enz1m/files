@@ -231,30 +231,6 @@ pub(super) fn present_sized<'a>(
 pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg> {
     use enzui_widgets::preferences_row::enz_preferences_row;
 
-    // A built-in or installed extension's settings open as a subpage in place.
-    if model.downloads_settings_open
-        && model
-            .shared
-            .features
-            .enabled(crate::features::FeatureId::Downloads)
-    {
-        return column![
-            super::extensions::subpage_header(
-                crate::i18n::tr("Downloads").to_owned(),
-                Msg::ShowDownloadsSettings(false),
-            ),
-            super::properties::downloads_settings_page(model, theme),
-        ]
-        .spacing(theme.spacing.md())
-        .width(Length::Fill)
-        .into();
-    }
-    if let Some(id) = &model.extension_expanded
-        && let Some(page) = super::extensions::settings_page(model, theme, id)
-    {
-        return page;
-    }
-
     let sp = &theme.spacing;
     let features_blocked =
         model.shared.features_refusal.is_some() || model.shared.features_durability_debt;
@@ -327,11 +303,19 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
             .enabled(!features_blocked);
         // Downloads is the one built-in feature with settings of its own.
         if descriptor.id == crate::features::FeatureId::Downloads && enabled && !features_blocked {
-            row = row.suffix(super::extensions::row_icon(
-                "settings",
-                crate::i18n::format("files-extension-settings-for", &[("name", name.to_owned())]),
-                Msg::ShowDownloadsSettings(true),
-            ));
+            let label =
+                crate::i18n::format("files-extension-settings-for", &[("name", name.to_owned())]);
+            row = row.suffix(
+                enzui_widgets::toolbar_icon::enz_toolbar_icon(
+                    "settings",
+                    Msg::ShowDownloadsSettings(true),
+                )
+                .aria_label(label.clone())
+                .tooltip(label)
+                .id(super::extensions::extension_settings_invoker_id(
+                    super::extensions::DOWNLOADS_SETTINGS,
+                )),
+            );
         }
         features = features.push(
             row.switch(enabled, move |_| Msg::ToggleFeature(descriptor.id))

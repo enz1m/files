@@ -844,8 +844,8 @@ pub(crate) fn plan_paste(
         if dst.symlink_metadata().is_ok() {
             plan.conflicts.push(crate::conflict::Conflict {
                 kind: crate::conflict::classify(src, &dst),
-                dst_detail: describe_for_conflict(&dst),
-                src_detail: describe_for_conflict(src),
+                dst_info: describe_for_conflict(&dst),
+                src_info: describe_for_conflict(src),
                 src: src.clone(),
                 dst,
                 nested: false,
@@ -946,8 +946,8 @@ pub(crate) fn plan_trash_restore(
     if entry.original_path.exists() {
         plan.conflicts.push(crate::conflict::Conflict {
             kind: crate::conflict::classify(&entry.trashed_path, &entry.original_path),
-            dst_detail: describe_for_conflict(&entry.original_path),
-            src_detail: describe_for_conflict(&entry.trashed_path),
+            dst_info: describe_for_conflict(&entry.original_path),
+            src_info: describe_for_conflict(&entry.trashed_path),
             src: entry.trashed_path.clone(),
             dst: entry.original_path.clone(),
             nested: false,
@@ -959,22 +959,33 @@ pub(crate) fn plan_trash_restore(
     Ok(plan)
 }
 
-// A short `size · modified` line for one side of a conflict comparison.
-fn describe_for_conflict(path: &Path) -> String {
-    let Ok(md) = path.symlink_metadata() else {
-        return crate::i18n::tr("unknown").to_owned();
+// What the conflict dialog shows of one side.
+fn describe_for_conflict(path: &Path) -> crate::conflict::ItemInfo {
+    let Ok(metadata) = path.symlink_metadata() else {
+        return crate::conflict::ItemInfo::default();
     };
-    let size = if md.is_dir() {
-        crate::i18n::tr("Folder").to_owned()
+    let is_dir = metadata.is_dir();
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mime = super::file_mime(path, &name);
+    let summary = if is_dir {
+        super::properties::summarize_directory(path)
     } else {
-        format_bytes(md.len())
+        let kind = if metadata.is_symlink() {
+            EntryKind::Symlink
+        } else {
+            EntryKind::File
+        };
+        format!("{} · {}", kind.label(&mime), format_bytes(metadata.len()))
     };
-    match md.modified() {
-        Ok(t) => crate::i18n::format(
-            "files-size-modified",
-            &[("size", size), ("modified", format_time(t))],
-        ),
-        Err(_) => size,
+    crate::conflict::ItemInfo {
+        is_dir,
+        mime,
+        size: metadata.len(),
+        modified: metadata.modified().ok(),
+        summary,
     }
 }
 
@@ -1123,8 +1134,8 @@ fn merge_children(
         } else if child_dst.symlink_metadata().is_ok() {
             remainder.conflicts.push(crate::conflict::Conflict {
                 kind: crate::conflict::classify(&child_src, &child_dst),
-                dst_detail: describe_for_conflict(&child_dst),
-                src_detail: describe_for_conflict(&child_src),
+                dst_info: describe_for_conflict(&child_dst),
+                src_info: describe_for_conflict(&child_src),
                 src: child_src,
                 dst: child_dst,
                 nested: true,

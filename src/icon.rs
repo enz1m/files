@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use enzui_icons::file_type::{FileTypeTable, icon_for_mime, tone_for_mime};
 use enzui_theme::Palette;
 use enzui_widgets::file_icon::{FileIconQuery, themed_file_icon, themed_icon};
+use enzui_widgets::file_preview::{EnzFilePreview, enz_file_preview};
 use enzui_widgets::icon::IconSource;
 use iced::Color;
 
@@ -373,25 +374,23 @@ pub(crate) fn row_file_icon<'a>(
     }
 }
 
-// The icon beside the Properties title.
-pub(crate) const PROPERTIES_ART: f32 = 48.0;
-
-// Theme artwork for the Properties title: the folder's icon, or the file's
-// type icon when the view draws theme art.
-pub(crate) fn properties_art(
+// A file's picture, or its icon as the listing draws it, for a dialog.
+pub(crate) fn item_preview(
     model: &crate::model::Model,
-    info: &crate::model::PropertiesInfo,
-) -> Option<IconSource> {
-    if info.icon == "folder" {
-        return folder_art(&info.path, PROPERTIES_ART);
-    }
-    if !model.shared.colored_file_icons {
-        return None;
-    }
-    let query = if info.mime_type.is_empty() {
-        FileIconQuery::file_name(info.name.clone())
+    path: &Path,
+    name: &str,
+    mime: &str,
+    is_dir: bool,
+) -> EnzFilePreview {
+    let query = if is_dir {
+        FileIconQuery::directory()
+    } else if mime.is_empty() {
+        FileIconQuery::file_name(name)
     } else {
-        FileIconQuery::mime(info.mime_type.clone())
+        FileIconQuery::mime(mime)
     };
-    themed_file_icon(&query, PROPERTIES_ART)
+    enz_file_preview(query)
+        .thumbnail(model.dialog_preview(path))
+        .icon(is_dir.then(|| folder_art(path, 72.0)).flatten())
+        .themed(model.shared.colored_file_icons)
 }

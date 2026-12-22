@@ -119,7 +119,7 @@ impl App {
                         }
                         _ => crate::i18n::tr(crate::dialog::VERSIONS_TITLE),
                     },
-                    Dialog::ViewSettings => crate::i18n::tr("Settings"),
+                    Dialog::ViewSettings | Dialog::ExtensionSettings => crate::i18n::tr("Settings"),
                 };
                 host.label(label).alert(*key == Dialog::Conflict)
             },
@@ -151,12 +151,7 @@ impl App {
     fn generic_dialog_surface(&self, window: iced::Size) -> Element<'_, Msg> {
         if let Some(queue) = &self.model.conflicts {
             // First: a paused paste hidden behind another dialog could not finish.
-            dialog::conflicts(
-                self.shared.themes.theme(),
-                queue,
-                self.model.conflicts_busy,
-                window,
-            )
+            dialog::conflicts(&self.model, queue, self.model.conflicts_busy)
         } else if let Some(asked) = &self.model.mount_question {
             dialog::mount_question(self.shared.themes.theme(), &asked.question, window)
         } else if let Some(state) = &self.model.unlock {
@@ -199,10 +194,8 @@ impl App {
         } else if let Some(info) = &self.model.properties {
             // Viewport-sized so the metadata can reflow to one column at 375.
             dialog::properties(
-                self.shared.themes.theme(),
+                &self.model,
                 info,
-                crate::icon::properties_art(&self.model, info),
-                self.model.properties_perms_expanded,
                 // `Apply Permissions` stays inert until a bit is edited.
                 self.model.permissions_dirty(),
                 (self.model.history_available
@@ -228,6 +221,12 @@ impl App {
                 self.model.shared.downloads.backend,
                 window,
             )
+        } else if self.model.view_settings_open && self.model.downloads_settings_open {
+            dialog::downloads_settings(&self.model)
+        } else if self.model.view_settings_open
+            && let Some(id) = &self.model.extension_expanded
+        {
+            dialog::extension_settings(&self.model, id)
         } else if self.model.select_matching_open {
             dialog::select_matching(self.shared.themes.theme(), &self.model, window)
         } else if self.model.shortcuts_open {

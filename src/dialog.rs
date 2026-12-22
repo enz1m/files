@@ -7,8 +7,10 @@ use enzui_widgets::capped_dialog_body::enz_capped_dialog_body;
 use enzui_widgets::checkbox::{CheckboxTokens, enz_checkbox};
 use enzui_widgets::combo_box::enz_combo_box;
 use enzui_widgets::confirm_dialog::enz_confirm_dialog;
+use enzui_widgets::dialog_actions::dialog_action;
 use enzui_widgets::enz_text::{TextSize, TextTone, enz_text};
 use enzui_widgets::expander::enz_expander;
+use enzui_widgets::file_preview::{enz_file_card, enz_file_comparison};
 use enzui_widgets::labeled_content::{enz_labeled_content, enz_labeled_content_compact};
 use enzui_widgets::modal_host::{
     ModalHostEvent, initial_focus_operation, presentation_scope_id, restore_focus_operation,
@@ -17,14 +19,16 @@ use enzui_widgets::modal_host::{
 use enzui_widgets::modal_surface::{ModalSurfaceTokens, enz_modal_surface};
 use enzui_widgets::preferences_group::enz_preferences_group;
 use enzui_widgets::preferences_row::enz_preferences_row;
+use enzui_widgets::properties_dialog::enz_properties_dialog;
 use enzui_widgets::radio_group::{Orientation, RadioTokens, enz_radio_group};
-use enzui_widgets::reflow_pair::{PairArm, reflow_pair};
 use enzui_widgets::scroll_column::enz_scroll_column;
 use enzui_widgets::scroll_view::enz_scroll_view;
 use enzui_widgets::section_header::enz_section_header;
 use enzui_widgets::spinner::enz_spinner;
 use enzui_widgets::stepper::enz_stepper;
 use enzui_widgets::surface::{SurfaceTone, enz_surface};
+use enzui_widgets::surface_stack::SpaceToken;
+use enzui_widgets::task_dialog::enz_task_dialog;
 use enzui_widgets::text_field::{TextFieldSize, enz_text_field};
 use enzui_widgets::{ButtonKind, enz_button};
 use iced::widget::{Space, row};
@@ -121,6 +125,9 @@ fn delete_warning(count: usize) -> &'static str {
 }
 
 mod extensions;
+pub(crate) use extensions::{
+    DOWNLOADS_SETTINGS, downloads_settings, extension_settings, extension_settings_invoker_id,
+};
 #[path = "dialog/history_dialogs.rs"]
 mod history_dialogs;
 #[path = "dialog/present.rs"]
@@ -152,7 +159,8 @@ pub(crate) use properties::{BackupInfo, VIEW_SETTINGS_SCOPE, properties};
 pub(crate) use search_dialogs::{FILTER_DATES, FILTER_TYPES};
 pub(crate) use search_dialogs::{bulk_rename, search_filters_surface};
 pub(crate) use share_dialogs::{
-    add_download, all_activity, attach, conflicts, folder_color, open_with, select_matching,
+    add_download, all_activity, attach, conflicts, folder_color, keep_both_id, open_with,
+    select_matching,
 };
 
 pub(crate) fn shortcuts<'a>() -> Element<'a, Msg> {

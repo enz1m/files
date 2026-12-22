@@ -291,13 +291,6 @@
     "pattern": "{ \"Answers approved agent requests about your files without opening a window.\" }"
   },
   {
-    "source": "{} · API {} · {} actions",
-    "kind": "format",
-    "id": "files-api-actions-74ad64d9",
-    "pattern": "{ $arg0 }{ \" · API \" }{ $arg1 }{ \" · \" }{ $arg2 }{ \" actions\" }",
-    "numeric": []
-  },
-  {
     "source": "{} appeared while it was being created",
     "kind": "format",
     "id": "files-appeared-while-it-was-being-created-8b72eb76",
@@ -310,12 +303,6 @@
     "id": "files-applications-mime-2cf0414f",
     "pattern": "{ \"applications \" }{ $mime }",
     "numeric": []
-  },
-  {
-    "source": "Apply download settings",
-    "kind": "text",
-    "id": "files-apply-download-settings-c38e1204",
-    "pattern": "{ \"Apply download settings\" }"
   },
   {
     "source": "Apply Permissions",
@@ -1008,12 +995,6 @@
     "kind": "text",
     "id": "files-computing-9f38de88",
     "pattern": "{ \"Computing…\" }"
-  },
-  {
-    "source": "Concurrent downloads (1–16)",
-    "kind": "text",
-    "id": "files-concurrent-downloads-1-16-d5384adb",
-    "pattern": "{ \"Concurrent downloads (1–16)\" }"
   },
   {
     "source": "Concurrent downloads must be a whole number",
@@ -2139,12 +2120,6 @@
     "pattern": "{ \"Download limit\" }"
   },
   {
-    "source": "Download limit (KiB/s; 0 = unlimited)",
-    "kind": "text",
-    "id": "files-download-limit-kib-s-0-unlimited-08f827cf",
-    "pattern": "{ \"Download limit (KiB/s; 0 = unlimited)\" }"
-  },
-  {
     "source": "Download Manager",
     "kind": "text",
     "id": "files-download-manager-332bb7b0",
@@ -2238,12 +2213,6 @@
     "kind": "text",
     "id": "files-dvd-drive-d4350231",
     "pattern": "{ \"DVD drive\" }"
-  },
-  {
-    "source": "Each download opens the system Save dialog. Files never write to a typed or remembered path.",
-    "kind": "text",
-    "id": "files-each-download-opens-the-system-save-f07e83a8",
-    "pattern": "{ \"Each download opens the system Save dialog. Files never write to a typed or remembered path.\" }"
   },
   {
     "source": "Eject",
@@ -7016,12 +6985,6 @@
     "pattern": "{ \"Save download\" }"
   },
   {
-    "source": "Save settings",
-    "kind": "text",
-    "id": "files-save-settings-9b3bc99f",
-    "pattern": "{ \"Save settings\" }"
-  },
-  {
     "source": "Scan for advertised SMB shares, or connect directly by server address.",
     "kind": "text",
     "id": "files-scan-for-advertised-smb-shares-or-b6485013",
@@ -8405,12 +8368,6 @@
     "pattern": "{ \"torrent stage authority was already consumed\" }"
   },
   {
-    "source": "Torrent upload limit (KiB/s; 0 = unlimited)",
-    "kind": "text",
-    "id": "files-torrent-upload-limit-kib-s-0-191715e6",
-    "pattern": "{ \"Torrent upload limit (KiB/s; 0 = unlimited)\" }"
-  },
-  {
     "source": "{total} selected · 1 will be renamed",
     "kind": "format",
     "id": "files-total-selected-1-will-be-renamed-5aa0f67f",
@@ -9165,10 +9122,10 @@
     "pattern": "{ \"Write\" }"
   },
   {
-    "source": "Exec",
+    "source": "Execute",
     "kind": "text",
     "id": "files-label-eae47ccdd51f",
-    "pattern": "{ \"Exec\" }"
+    "pattern": "{ \"Execute\" }"
   },
   {
     "source": "Always this app",
@@ -10836,10 +10793,10 @@
     "pattern": "{ \"Permanently delete items that have been in the Trash for more than 30 days.\" }"
   },
   {
-    "source": "Keep Both",
+    "source": "Keep both",
     "kind": "text",
     "id": "files-keep-both",
-    "pattern": "{ \"Keep Both\" }"
+    "pattern": "{ \"Keep both\" }"
   },
   {
     "source": "Permission denied",
@@ -10889,5 +10846,92 @@
     "id": "files-last-folder-is-gone-showing-home",
     "pattern": "{ \"“\" }{ $folder }{ \"” no longer exists. Showing Home instead.\" }",
     "numeric": []
+  },
+  {
+    "source": "Replace “{name}”?",
+    "kind": "format",
+    "id": "files-conflict-replace",
+    "pattern": "{ \"Replace “\" }{ $name }{ \"”?\" }",
+    "numeric": []
+  },
+  {
+    "source": "Merge “{name}”?",
+    "kind": "format",
+    "id": "files-conflict-merge",
+    "pattern": "{ \"Merge “\" }{ $name }{ \"”?\" }",
+    "numeric": []
+  },
+  {
+    "source": "Already in {folder}",
+    "kind": "format",
+    "id": "files-conflict-already-in",
+    "pattern": "{ \"Already in \" }{ $folder }",
+    "numeric": []
+  },
+  {
+    "source": "The one you’re copying",
+    "kind": "text",
+    "id": "files-conflict-copying",
+    "pattern": "{ \"The one you’re copying\" }"
+  },
+  {
+    "source": "The one you’re moving",
+    "kind": "text",
+    "id": "files-conflict-moving",
+    "pattern": "{ \"The one you’re moving\" }"
+  },
+  {
+    "source": "From the Trash",
+    "kind": "text",
+    "id": "files-conflict-from-trash",
+    "pattern": "{ \"From the Trash\" }"
+  },
+  {
+    "source": "Merging adds what’s inside to the folder that is already there.",
+    "kind": "text",
+    "id": "files-conflict-merge-note",
+    "pattern": "{ \"Merging adds what’s inside to the folder that is already there.\" }"
+  },
+  {
+    "source": "Stop copying",
+    "kind": "text",
+    "id": "files-conflict-stop-copying",
+    "pattern": "{ \"Stop copying\" }"
+  },
+  {
+    "source": "Stop moving",
+    "kind": "text",
+    "id": "files-conflict-stop-moving",
+    "pattern": "{ \"Stop moving\" }"
+  },
+  {
+    "source": "General",
+    "kind": "text",
+    "id": "files-properties-general",
+    "pattern": "{ \"General\" }"
+  },
+  {
+    "source": "Location",
+    "kind": "text",
+    "id": "files-properties-location",
+    "pattern": "{ \"Location\" }"
+  },
+  {
+    "source": "KiB/s, 0 for no limit",
+    "kind": "text",
+    "id": "files-downloads-limit-unit",
+    "pattern": "{ \"KiB/s, 0 for no limit\" }"
+  },
+  {
+    "source": "Downloads at once",
+    "kind": "text",
+    "id": "files-downloads-at-once",
+    "pattern": "{ \"Downloads at once\" }"
+  },
+  {
+    "source": "1 to 16",
+    "kind": "text",
+    "id": "files-downloads-at-once-range",
+    "pattern": "{ \"1 to 16\" }"
   }
 ]

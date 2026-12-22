@@ -467,18 +467,6 @@
     "de": "Dateien-Erweiterung installieren (.enzfiles)",
     "ar": "تثبيت امتداد للملفات (.enzfiles)"
   },
-  "Download limit (KiB/s; 0 = unlimited)": {
-    "de": "Downloadlimit (KiB/s; 0 = unbegrenzt)",
-    "ar": "حد التنزيل (ك.بايت/ث؛ 0 = بلا حد)"
-  },
-  "Torrent upload limit (KiB/s; 0 = unlimited)": {
-    "de": "Torrent-Uploadlimit (KiB/s; 0 = unbegrenzt)",
-    "ar": "حد رفع التورنت (ك.بايت/ث؛ 0 = بلا حد)"
-  },
-  "Concurrent downloads (1–16)": {
-    "de": "Gleichzeitige Downloads (1–16)",
-    "ar": "التنزيلات المتزامنة (1–16)"
-  },
   "URL or magnet link": {
     "de": "URL oder Magnet-Link",
     "ar": "رابط URL أو رابط مغناطيسي"
@@ -486,10 +474,6 @@
   "Speed limit (KiB/s; 0 = unlimited)": {
     "de": "Geschwindigkeitslimit (KiB/s; 0 = unbegrenzt)",
     "ar": "حد السرعة (ك.بايت/ث؛ 0 = بلا حد)"
-  },
-  "Apply download settings": {
-    "de": "Downloadeinstellungen anwenden",
-    "ar": "تطبيق إعدادات التنزيل"
   },
   "Apply Permissions": {
     "de": "Berechtigungen anwenden",
@@ -503,7 +487,7 @@
     "de": "Schreiben",
     "ar": "كتابة"
   },
-  "Exec": {
+  "Execute": {
     "de": "Ausführen",
     "ar": "تنفيذ"
   },
