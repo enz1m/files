@@ -269,15 +269,19 @@ pub(crate) fn bulk_rename<'a>(
 
     // One file gets a `Rename to:` field; the rule controls are absent.
     let rule: Element<'a, Msg> = if state.is_single() {
-        enz_preferences_row(crate::i18n::tr(RENAME_TO_LABEL))
-            .entry(
-                &state.direct,
-                crate::i18n::tr("New file name"),
-                Msg::BulkRenameDirectChanged,
-            )
-            .into_element()
+        enz_preferences_group(
+            enz_preferences_row(crate::i18n::tr(RENAME_TO_LABEL))
+                .entry(
+                    &state.direct,
+                    crate::i18n::tr("New file name"),
+                    Msg::BulkRenameDirectChanged,
+                )
+                .into_element(),
+        )
+        .into_element()
     } else {
-        column![mode_radio, fields]
+        // The group clips, so the radio's focus ring stays outside it.
+        column![mode_radio, enz_preferences_group(fields).into_element()]
             .spacing(sp.md())
             .width(Length::Fill)
             .into()
@@ -288,7 +292,7 @@ pub(crate) fn bulk_rename<'a>(
             .size(TextSize::Footnote)
             .tone(TextTone::Muted)
             .into_element(),
-        enz_preferences_group(rule).into_element(),
+        rule,
         enz_section_header::<Msg>(crate::i18n::tr("Preview")).into_element(),
         preview,
     ]

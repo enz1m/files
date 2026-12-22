@@ -180,6 +180,8 @@ pub(super) fn present_sized<'a>(
         - sp.space9
         - 2.0 * enzui_widgets::modal_host::DIALOG_WINDOW_MARGIN)
         .max(0.0);
+    // The scrolling body clips, so its content keeps room for a focus ring.
+    let ring_room = sp.xs();
     let heading: Element<'a, Msg> = iced::widget::container(
         enz_text(title)
             .size(TextSize::Title2)
@@ -189,8 +191,10 @@ pub(super) fn present_sized<'a>(
     )
     .height(enzui_widgets::modal_surface::CLOSE_CONTROL_SIZE)
     .align_y(Alignment::Center)
+    .padding([0.0, ring_room])
     .into();
     let scrolling_body: Element<'a, Msg> = enz_scroll_view(body)
+        .inset_x(ring_room)
         .height(Length::Fill)
         .always_show_scrollbar(true)
         .into();
@@ -200,6 +204,7 @@ pub(super) fn present_sized<'a>(
         vec![
             iced::widget::container(button_row.into_element())
                 .width(Length::Fill)
+                .padding([0.0, ring_room])
                 .align_x(Alignment::End)
                 .into(),
         ],
@@ -217,7 +222,8 @@ pub(super) fn present_sized<'a>(
         .close_button_id(iced::advanced::widget::Id::new("files-app-dialog-close"))
         .close_label(crate::i18n::tr("Close dialog"))
         .radius(surface_radius)
-        .padding(sp.space9)
+        .padding(sp.space9 - ring_room)
+        .padding_bottom(sp.space9)
         .padding_top(header_inset)
         .width(Length::Fill.max(width))
         .tokens(ModalSurfaceTokens::from_palette(&theme.palette))
