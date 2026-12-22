@@ -4,6 +4,8 @@
 // read the filesystem after each dispatch.
 
 use super::*;
+use crate::bulk_rename::PieceOption;
+use enzui_widgets::token_field::TokenFieldEvent;
 use std::fs;
 
 struct TmpDir(PathBuf);
@@ -69,11 +71,9 @@ fn a_colliding_batch_is_refused_and_the_disk_is_untouched() {
     let before = on_disk(tmp.path());
 
     let _ = app.update(Msg::BeginBulkRename);
-    let _ = app.update(Msg::SetBulkRenameMode(
-        bulk_rename::BulkRenameMode::Numbering,
-    ));
-    // A template with no [N] gives both files one name.
-    let _ = app.update(Msg::BulkRenameTemplateChanged("same".into()));
+    // Without any piece both files get one name.
+    let _ = app.update(Msg::BulkRenameName(TokenFieldEvent::Remove(0)));
+    let _ = app.update(Msg::BulkRenameName(TokenFieldEvent::Text(0, "same".into())));
 
     let state = app.model.bulk_rename.as_ref().unwrap();
     assert!(state.plan().is_blocked(), "the fixture must be blocked");
@@ -131,33 +131,45 @@ fn bulk_rules_report_non_utf8_names_without_blocking_renamable_files() {
     select(&mut app, &["bad-good.bin"]);
     let _ = app.update(Msg::ToggleSelect(raw.clone()));
     let _ = app.update(Msg::BeginBulkRename);
-    let _ = app.update(Msg::BulkRenameFindChanged("bad-".into()));
-    let _ = app.update(Msg::BulkRenameReplaceChanged("fixed-".into()));
+    let _ = app.update(Msg::BulkRenameOption(PieceOption::Find("bad-".into())));
+    let _ = app.update(Msg::BulkRenameOption(PieceOption::Replace("fixed-".into())));
 
-    for mode in bulk_rename::BULK_RENAME_MODES {
-        let _ = app.update(Msg::SetBulkRenameMode(mode));
-        let state = app.model.bulk_rename.as_ref().expect("dialog");
-        let plan = state.plan();
-        let skipped = plan
-            .rows
-            .iter()
-            .find(|row| row.original == raw)
-            .expect("raw file in preview");
-        assert_eq!(skipped.status, bulk_rename::RenameStatus::SkippedNonUtf8);
-        assert_eq!(
-            skipped.status.notice(),
-            Some(crate::i18n::tr("Skipped (non-UTF-8 filename)"))
-        );
-        assert!(state.can_apply());
-        assert_eq!(plan.rename_count(), 1);
-        assert!(plan.operations().iter().all(|(source, _)| *source != raw));
-    }
-    let _ = app.update(Msg::SetBulkRenameMode(
-        bulk_rename::BulkRenameMode::FindReplace,
-    ));
     let state = app.model.bulk_rename.as_ref().expect("dialog");
-    let outcome = services::apply_bulk_rename(&state.plan().operations());
+    let plan = state.plan();
+    let skipped = plan
+        .rows
+        .iter()
+        .find(|row| row.original == raw)
+        .expect("raw file in preview");
+    assert_eq!(skipped.status, bulk_rename::RenameStatus::SkippedNonUtf8);
+    assert!(state.can_apply());
+    let outcome = services::apply_bulk_rename(&plan.operations());
     assert_eq!(outcome.renamed.len(), 1);
     assert_eq!(fs::read(&raw).expect("raw file preserved"), b"raw name");
     assert!(tmp.path().join("fixed-good.bin").is_file());
+}
+
+#[test]
+fn a_built_name_keeps_file_endings_and_never_takes_a_name_still_in_use() {
+    let tmp = TmpDir::new("pieces");
+    let mut app = app_with_files(tmp.path(), &["a.tar.gz", "b.JPG", "new 1.JPG"]);
+    fs::create_dir(tmp.path().join("c.d")).unwrap();
+    app.model
+        .set_entries(services::read_directory(tmp.path()).unwrap());
+    select(&mut app, &["a.tar.gz", "b.JPG", "c.d"]);
+    let names = |app: &App| -> Vec<String> {
+        let state = app.model.bulk_rename.as_ref().unwrap();
+        let rows = &state.plan().rows;
+        rows.iter().map(|row| row.new_name.clone()).collect()
+    };
+
+    let _ = app.update(Msg::BeginBulkRename);
+    let _ = app.update(Msg::BulkRenameName(TokenFieldEvent::Remove(0)));
+    let _ = app.update(Msg::BulkRenameName(TokenFieldEvent::Text(0, "new ".into())));
+    let _ = app.update(Msg::BulkRenameName(TokenFieldEvent::Caret(0, 4)));
+    let _ = app.update(Msg::BulkRenameAdd(bulk_rename::Piece::Number));
+    assert_eq!(names(&app), ["new 1.tar.gz", "new 2.JPG", "new 3"]);
+    let _ = app.update(Msg::BulkRenameOption(PieceOption::Start(0)));
+    assert_eq!(names(&app)[1], "new 1.JPG");
+    assert!(!app.model.bulk_rename.as_ref().unwrap().can_apply());
 }

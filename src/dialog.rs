@@ -11,7 +11,9 @@ use enzui_widgets::dialog_actions::dialog_action;
 use enzui_widgets::enz_text::{TextSize, TextTone, enz_text};
 use enzui_widgets::expander::enz_expander;
 use enzui_widgets::file_preview::{enz_file_card, enz_file_comparison};
-use enzui_widgets::labeled_content::{enz_labeled_content, enz_labeled_content_compact};
+use enzui_widgets::flow::enz_flow;
+use enzui_widgets::icon::{IconTone, enz_icon};
+use enzui_widgets::labeled_content::enz_labeled_content;
 use enzui_widgets::modal_host::{
     ModalHostEvent, initial_focus_operation, presentation_scope_id, restore_focus_operation,
     scoped_focus_operation,
@@ -21,15 +23,16 @@ use enzui_widgets::preferences_group::enz_preferences_group;
 use enzui_widgets::preferences_row::enz_preferences_row;
 use enzui_widgets::properties_dialog::enz_properties_dialog;
 use enzui_widgets::radio_group::{Orientation, RadioTokens, enz_radio_group};
-use enzui_widgets::scroll_column::enz_scroll_column;
 use enzui_widgets::scroll_view::enz_scroll_view;
 use enzui_widgets::section_header::enz_section_header;
 use enzui_widgets::spinner::enz_spinner;
-use enzui_widgets::stepper::enz_stepper;
+use enzui_widgets::stepper::enz_stepper_u32;
 use enzui_widgets::surface::{SurfaceTone, enz_surface};
 use enzui_widgets::surface_stack::SpaceToken;
 use enzui_widgets::task_dialog::enz_task_dialog;
 use enzui_widgets::text_field::{TextFieldSize, enz_text_field};
+use enzui_widgets::token_field::enz_token_field;
+use enzui_widgets::virtual_list::enz_virtual_list;
 use enzui_widgets::{ButtonKind, enz_button};
 use iced::widget::{Space, row};
 use iced::{Alignment, Element, Length, Size, Task};
@@ -157,7 +160,7 @@ pub(crate) use present::{
 };
 pub(crate) use properties::{BackupInfo, VIEW_SETTINGS_SCOPE, properties};
 pub(crate) use search_dialogs::{FILTER_DATES, FILTER_TYPES};
-pub(crate) use search_dialogs::{bulk_rename, search_filters_surface};
+pub(crate) use search_dialogs::{bulk_rename, rename_one_id, search_filters_surface};
 pub(crate) use share_dialogs::{
     add_download, all_activity, attach, conflicts, folder_color, keep_both_id, open_with,
     select_matching,

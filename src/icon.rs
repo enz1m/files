@@ -374,6 +374,27 @@ pub(crate) fn row_file_icon<'a>(
     }
 }
 
+// The icon beside a one-line row for an item known by name.
+pub(crate) fn line_file_icon<'a>(
+    name: &str,
+    is_dir: bool,
+) -> iced::Element<'a, crate::message::Msg> {
+    use enzui_widgets::icon_slot::enz_icon_slot;
+    const SIZE: f32 = 20.0;
+    let query = if is_dir {
+        FileIconQuery::directory()
+    } else {
+        FileIconQuery::file_name(name)
+    };
+    match themed_file_icon(&query, SIZE) {
+        Some(art) => art.into_element(SIZE),
+        None => enz_icon_slot(query.glyph())
+            .icon_size(16.0)
+            .slot_width(SIZE)
+            .into_element(),
+    }
+}
+
 // A file's picture, or its icon as the listing draws it, for a dialog.
 pub(crate) fn item_preview(
     model: &crate::model::Model,

@@ -404,7 +404,7 @@ impl App {
             "zzzznomatch".clone_into(&mut model.search_query);
         } else if let Some(rest) = open.strip_prefix("bulk-rename") {
             // Capture-only bulk-rename dialog over a real directory read, through
-            // `BulkRename::new`. `bulk-rename:find` pre-fills a Find & Replace rule.
+            // `BulkRename::new`. `bulk-rename:find` replaces a part of the old names.
             if let Ok(entries) = services::read_directory(&start) {
                 let targets: Vec<PathBuf> = entries
                     .iter()
@@ -417,10 +417,10 @@ impl App {
                 }
                 if !targets.is_empty() {
                     let occupied = services::occupied_siblings(&targets);
-                    let mut b = bulk_rename::BulkRename::new(targets, occupied);
+                    let mut b = bulk_rename::BulkRename::new(model.rename_targets(), occupied);
                     if rest == ":find" {
-                        "IMG_".clone_into(&mut b.find);
-                        "Photo_".clone_into(&mut b.replace);
+                        let _ = b.set(bulk_rename::PieceOption::Find("IMG_".into()));
+                        let _ = b.set(bulk_rename::PieceOption::Replace("Photo_".into()));
                     }
                     model.bulk_rename = Some(b);
                 }

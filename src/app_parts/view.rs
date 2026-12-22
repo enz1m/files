@@ -69,11 +69,7 @@ impl App {
                 use ActiveGenericDialog as Dialog;
                 let label = match key {
                     Dialog::Conflict => crate::i18n::tr("File conflict"),
-                    Dialog::BulkRename => self
-                        .model
-                        .bulk_rename
-                        .as_ref()
-                        .map_or_else(|| crate::i18n::tr("Rename"), |state| state.title()),
+                    Dialog::BulkRename => crate::i18n::tr("Rename"),
                     Dialog::Properties => crate::i18n::tr("Properties"),
                     Dialog::OpenWith => crate::i18n::tr("Open With"),
                     Dialog::Attach => match self.model.attach.as_ref() {
@@ -174,12 +170,7 @@ impl App {
                 window,
             )
         } else if let Some(state) = &self.model.bulk_rename {
-            dialog::bulk_rename(
-                self.shared.themes.theme(),
-                state,
-                self.model.bulk_rename_busy,
-                window,
-            )
+            dialog::bulk_rename(state, self.model.bulk_rename_busy, window)
         } else if let Some((id, op)) = &self.model.pending_device_confirm {
             let label = self
                 .model

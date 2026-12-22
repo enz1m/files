@@ -629,23 +629,19 @@ impl App {
         let Msg::BeginBulkRename = message else {
             unreachable!("misrouted message in view_begin_bulk_rename");
         };
-        let targets = self.model.bulk_rename_targets();
-        if targets.is_empty() {
+        let paths = self.model.bulk_rename_targets();
+        if paths.is_empty() {
             // Nothing selected: never rename the whole folder by accident.
             return Task::none();
         }
-        let occupied = services::occupied_siblings(&targets);
+        let occupied = services::occupied_siblings(&paths);
+        let targets = self.model.rename_targets();
         let state = bulk_rename::BulkRename::new(targets, occupied);
         // One row renames in place; several keep the rule dialog.
         if state.is_single() && !crate::services::is_virtual(&self.model.cwd) {
             // The name is selected up to its extension, so typing replaces
             // the name and keeps the type.
-            let is_dir = state.targets.first().is_some_and(|path| {
-                self.model
-                    .entries
-                    .iter()
-                    .any(|entry| entry.path == *path && entry.kind == model::EntryKind::Dir)
-            });
+            let is_dir = state.plan().rows.first().is_some_and(|row| row.is_dir);
             let end = name_stem_end(&state.direct, is_dir);
             self.model.inline_rename = Some(state);
             self.model.inline_rename_blurred = false;
@@ -670,7 +666,7 @@ impl App {
             unreachable!("misrouted message in view_inline_rename_changed");
         };
         if let Some(state) = self.model.inline_rename.as_mut() {
-            state.direct = name;
+            state.set_direct(name);
         }
         Task::none()
     }
@@ -756,9 +752,9 @@ impl App {
         };
         // Return focus to the row the edit replaced.
         match state.targets.first() {
-            Some(path) => iced::widget::operation::focus(match self.model.view_mode {
-                model::ViewMode::List => context_menu::list_row_id(path),
-                model::ViewMode::Grid => context_menu::grid_tile_id(path),
+            Some(target) => iced::widget::operation::focus(match self.model.view_mode {
+                model::ViewMode::List => context_menu::list_row_id(&target.path),
+                model::ViewMode::Grid => context_menu::grid_tile_id(&target.path),
             }),
             None => Task::none(),
         }
@@ -772,94 +768,13 @@ impl App {
         Task::none()
     }
 
-    pub(crate) fn view_set_bulk_rename_mode(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::SetBulkRenameMode(mode) = message else {
-            unreachable!("misrouted message in view_set_bulk_rename_mode");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.mode = mode;
-        }
-        Task::none()
-    }
-
     pub(crate) fn view_bulk_rename_direct_changed(&mut self, message: Msg) -> Task<Msg> {
         let Msg::BulkRenameDirectChanged(v) = message else {
             unreachable!("misrouted message in view_bulk_rename_direct_changed");
         };
         if let Some(b) = self.model.bulk_rename.as_mut() {
-            // Stored verbatim; `plan()` trims, so whitespace is blocked, not edited away.
-            b.direct = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_find_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenameFindChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_find_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.find = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_replace_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenameReplaceChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_replace_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.replace = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_template_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenameTemplateChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_template_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.template = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_start_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenameStartChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_start_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            // Stored verbatim; `0` is honoured literally.
-            b.start = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_step_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenameStepChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_step_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.step = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_pad_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenamePadChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_pad_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.pad = v.min(bulk_rename::MAX_PAD);
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_reset_bulk_rename(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::ResetBulkRename = message else {
-            unreachable!("misrouted message in view_reset_bulk_rename");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.reset();
+            // Stored verbatim; planning trims, so whitespace is blocked, not edited away.
+            b.set_direct(v);
         }
         Task::none()
     }

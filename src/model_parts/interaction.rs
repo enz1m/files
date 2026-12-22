@@ -449,6 +449,24 @@ impl Model {
             .collect()
     }
 
+    // The same selection with what a rename needs to know of each item.
+    pub(crate) fn rename_targets(&self) -> Vec<crate::bulk_rename::RenameTarget> {
+        if self.screen != Screen::Directory {
+            return Vec::new();
+        }
+        self.projected_entries()
+            .into_iter()
+            .filter(|e| self.selection.contains(&e.path))
+            .map(|e| {
+                crate::bulk_rename::RenameTarget::new(
+                    e.path.clone(),
+                    matches!(e.kind, EntryKind::Dir),
+                    e.modified,
+                )
+            })
+            .collect()
+    }
+
     // Snapshot the selection as top-level `DeleteItem`s for a permanent-delete
     // confirmation.
     //

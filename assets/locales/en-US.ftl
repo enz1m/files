@@ -1912,3 +1912,12 @@ files-conflict-trash-still-listed = It is back in its folder, but may still be l
 files-conflict-trash-record-taken = Another item in the Trash is in the way, so it stays in its folder.
 files-conflict-trash-not-writable = The Trash could not be updated, so it stays in its folder.
 files-conflict-trash-not-listed = It is in the Trash, but may not be listed there.
+files-rename-files = { $count ->
+    [one] Rename { $count } file
+   *[other] Rename { $count } files
+}
+files-rename-items = { $count ->
+    [one] Rename { $count } item
+   *[other] Rename { $count } items
+}
+files-rename-some-change = { $count } of { $total } names change.

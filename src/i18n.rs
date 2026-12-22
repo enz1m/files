@@ -140,10 +140,6 @@ pub(crate) fn radio_labels(group: &'static str) -> &'static [&'static str] {
             for tag in LABEL_TAGS {
                 for_locale(tag.parse().expect("fixed locale tag")).scope(|| {
                     labels.insert(
-                        (tag, "rename"),
-                        crate::bulk_rename::BULK_RENAME_MODE_LABELS.map(tr).to_vec(),
-                    );
-                    labels.insert(
                         (tag, "share-timing"),
                         crate::mount_service::ConnectionTiming::OPTIONS
                             .map(|timing| tr(timing.label()))

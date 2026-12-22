@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use enzui_core::drag::{DropRequest, ItemDropRequest, ItemId};
 
-use crate::bulk_rename::BulkRenameMode;
+use crate::bulk_rename::{Piece, PieceOption};
 use crate::conflict::ConflictChoice;
 use crate::model::{
     EntryKind, Screen, SearchFilterDate, SearchFilterType, SelectionDirection, SortKey, ViewMode,
@@ -305,9 +305,8 @@ pub(crate) enum Msg {
     // empty selection.
     BeginBulkRename,
     CancelBulkRename,
-    SetBulkRenameMode(BulkRenameMode),
-    // The single-file `Rename to:` field, kept apart from the rule fields so
-    // the two dialogs never share one.
+    // The name of a single file, kept apart from the pieces so the two dialogs
+    // never share a field.
     BulkRenameDirectChanged(String),
     // Removable media were enumerated.
     RemovableDevicesLoaded(Vec<crate::devices::RemovableDevice>),
@@ -444,15 +443,10 @@ pub(crate) enum Msg {
     InlineRenameBlurred,
     // Escape in the in-place rename field.
     CancelInlineRename,
-    BulkRenameFindChanged(String),
-    BulkRenameReplaceChanged(String),
-    BulkRenameTemplateChanged(String),
-    // The `Numbering` start value. `0` is honoured literally.
-    BulkRenameStartChanged(u32),
-    BulkRenameStepChanged(u32),
-    BulkRenamePadChanged(u32),
-    // Restore the rule fields, keeping the files being renamed.
-    ResetBulkRename,
+    // Something happened in the field that builds the new name.
+    BulkRenameName(enzui_widgets::token_field::TokenFieldEvent),
+    BulkRenameAdd(Piece),
+    BulkRenameOption(PieceOption),
     // Apply the renames the preview shows, on a worker.
     ApplyBulkRename,
     // The rename batch finished. The activity center refuses a reply for a

@@ -141,6 +141,8 @@ impl App {
             };
             self.dialogs.set_policy(&key, policy);
         }
+        let opened_rename = dialog_before != Some(ActiveGenericDialog::BulkRename)
+            && dialog_after == Some(ActiveGenericDialog::BulkRename);
         let opened_attach = dialog_before != Some(ActiveGenericDialog::Attach)
             && dialog_after == Some(ActiveGenericDialog::Attach);
         let opened_conflict = dialog_before != Some(ActiveGenericDialog::Conflict)
@@ -170,6 +172,14 @@ impl App {
         // Modal entry otherwise overrides a dialog's own initial focus.
         let stack_focus = if opened_conflict {
             stack_focus.chain(iced::widget::operation::focus(crate::dialog::keep_both_id()))
+        } else if opened_rename {
+            stack_focus.chain(match self.model.bulk_rename.as_ref() {
+                Some(state) if state.is_single() => {
+                    iced::widget::operation::focus(crate::dialog::rename_one_id())
+                }
+                Some(state) => state.name.focus(crate::bulk_rename::NAME_FIELD),
+                None => Task::none(),
+            })
         } else if opened_unlock {
             stack_focus.chain(iced::widget::operation::focus(
                 crate::dialog::unlock_passphrase_id(),
@@ -492,15 +502,19 @@ impl App {
             Msg::InlineRenameBlurred => self.view_inline_rename_blurred(message),
             Msg::CancelInlineRename => self.view_cancel_inline_rename(message),
             Msg::CancelBulkRename => self.view_cancel_bulk_rename(message),
-            Msg::SetBulkRenameMode(..) => self.view_set_bulk_rename_mode(message),
             Msg::BulkRenameDirectChanged(..) => self.view_bulk_rename_direct_changed(message),
-            Msg::BulkRenameFindChanged(..) => self.view_bulk_rename_find_changed(message),
-            Msg::BulkRenameReplaceChanged(..) => self.view_bulk_rename_replace_changed(message),
-            Msg::BulkRenameTemplateChanged(..) => self.view_bulk_rename_template_changed(message),
-            Msg::BulkRenameStartChanged(..) => self.view_bulk_rename_start_changed(message),
-            Msg::BulkRenameStepChanged(..) => self.view_bulk_rename_step_changed(message),
-            Msg::BulkRenamePadChanged(..) => self.view_bulk_rename_pad_changed(message),
-            Msg::ResetBulkRename => self.view_reset_bulk_rename(message),
+            Msg::BulkRenameName(event) => match self.model.bulk_rename.as_mut() {
+                Some(state) => state.edit_name(event),
+                None => Task::none(),
+            },
+            Msg::BulkRenameAdd(piece) => match self.model.bulk_rename.as_mut() {
+                Some(state) => state.add(piece),
+                None => Task::none(),
+            },
+            Msg::BulkRenameOption(option) => match self.model.bulk_rename.as_mut() {
+                Some(state) => state.set(option),
+                None => Task::none(),
+            },
             Msg::ApplyBulkRename => self.view_apply_bulk_rename(message),
             Msg::BulkRenameFinished { .. } => self.view_bulk_rename_finished(message),
 

@@ -529,7 +529,7 @@ fn entry_row<'a>(
     if let Some(state) = model
         .inline_rename
         .as_ref()
-        .filter(|state| state.targets.first() == Some(&entry.path))
+        .filter(|state| state.edits(&entry.path))
     {
         let icon = crate::icon::entry_element(
             model,
