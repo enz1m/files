@@ -92,7 +92,7 @@ impl App {
             model::ViewMode::Grid => self.model.grid_scroll_y,
         };
         let viewport =
-            (self.window_height - enzui_widgets::title_bar::DEFAULT_TITLEBAR_HEIGHT).max(120.0);
+            (self.window_height - enzui_widgets::title_bar::titlebar_height()).max(120.0);
         let active = self.model.selection.active().and_then(|path| {
             self.model
                 .projected_entries()

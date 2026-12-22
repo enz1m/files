@@ -410,9 +410,9 @@ impl App {
                 model::ViewMode::Grid => context_menu::grid_tile_id(path),
             });
         let fallback = self.window_height
-            - enzui_widgets::title_bar::DEFAULT_TITLEBAR_HEIGHT
+            - enzui_widgets::title_bar::titlebar_height()
             - if self.model.tabs().len() > 1 {
-                enzui_widgets::title_bar::DEFAULT_TITLEBAR_HEIGHT
+                enzui_widgets::title_bar::titlebar_height()
             } else {
                 0.0
             }

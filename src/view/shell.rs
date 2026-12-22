@@ -453,9 +453,7 @@ fn main_area<'a>(
     };
     let inner: Element<'a, Msg> = if model.tabs().len() > 1 {
         let strip = container(tab_strip(model))
-            .height(Length::Fixed(
-                enzui_widgets::title_bar::DEFAULT_TITLEBAR_HEIGHT,
-            ))
+            .height(Length::Fixed(enzui_widgets::title_bar::titlebar_height()))
             .width(Length::Fill)
             .padding(
                 Padding::ZERO
