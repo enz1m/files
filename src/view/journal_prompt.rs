@@ -10,9 +10,12 @@ use crate::journal::{JournalConflictChoice, JournalPrompt};
 use crate::message::Msg;
 use crate::model::Model;
 use enzui_widgets::button::{ButtonKind, enz_button};
+use enzui_widgets::card::{CardTone, enz_card};
 use enzui_widgets::enz_text::{TextSize, TextTone, enz_text};
 use iced::widget::{column, container, row};
 use iced::{Alignment, Element, Length, Padding};
+
+const BANNER_MAX_WIDTH: f32 = 420.0;
 
 // Overlay to stack above the presentation, or `None` when the
 // model has no live prompts.
@@ -79,8 +82,11 @@ fn banner_row<'a>(prompt: &'a JournalPrompt) -> Element<'a, Msg> {
         .mirrored(crate::i18n::rtl())
         .spacing(8)
         .into();
-    container(column![head, detail, buttons].spacing(6))
-        .padding(Padding::new(12.0))
-        .width(Length::Fill)
-        .into()
+    container(
+        enz_card(column![head, detail, buttons].spacing(6))
+            .tone(CardTone::Elevated)
+            .into_element(),
+    )
+    .width(Length::Fill.max(BANNER_MAX_WIDTH))
+    .into()
 }
