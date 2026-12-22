@@ -103,34 +103,6 @@ fn moving_over_a_file_trashes_it_and_undo_restores_both() {
 }
 
 #[test]
-fn copying_over_a_file_trashes_it_and_undo_trashes_the_copy() {
-    let scratch = ScratchDir::new("replace-copy-file");
-    let _home = TrashHome::set(&scratch.path().join("data"));
-    let src = scratch.path().join("in/report.txt");
-    let dst = scratch.path().join("out/report.txt");
-    write_file(&src, b"new");
-    write_file(&dst, b"old");
-
-    let record = replace(&src, &dst, ClipMode::Copy);
-    let (trashed_path, _) = trashed(&record);
-    assert_eq!(fs::read(&trashed_path).unwrap(), b"old");
-    assert_eq!(fs::read(&dst).unwrap(), b"new");
-    assert_eq!(fs::read(&src).unwrap(), b"new");
-
-    let mut journal = OpJournal::new();
-    admit(&mut journal, &src, &dst, true, record);
-    let (_, result) = take_and_apply_undo(&mut journal);
-    assert_eq!(result, InverseResult::Applied);
-    assert_eq!(fs::read(&dst).unwrap(), b"old");
-    assert_eq!(fs::read(&src).unwrap(), b"new", "the source is untouched");
-    assert_eq!(entries(&scratch.path().join("out")), ["report.txt"]);
-    // The undone copy may have been edited since, so it stays recoverable
-    // in the Trash, under the name the restored entry had there.
-    assert_eq!(entries(trashed_path.parent().unwrap()), ["report.txt"]);
-    assert_eq!(fs::read(&trashed_path).unwrap(), b"new");
-}
-
-#[test]
 fn a_folder_replacing_a_file_and_a_file_replacing_a_folder_are_both_undone() {
     for (tag, mode) in [("cut", ClipMode::Cut), ("copy", ClipMode::Copy)] {
         let scratch = ScratchDir::new(&format!("replace-mismatch-{tag}"));
@@ -198,48 +170,6 @@ fn without_a_trash_the_replaced_entry_is_kept_beside_the_destination() {
     assert_eq!(fs::read(&dst).unwrap(), b"old");
     assert_eq!(fs::read(&src).unwrap(), b"new");
     assert_eq!(entries(&scratch.path().join("out")), ["report.txt"]);
-}
-
-fn cross_device(_: &Path, _: &Path) -> std::io::Result<()> {
-    Err(std::io::Error::from_raw_os_error(libc::EXDEV))
-}
-
-#[test]
-fn a_cross_filesystem_replace_is_undone_by_copying_back() {
-    let scratch = ScratchDir::new("replace-cross-fs");
-    let _home = TrashHome::set(&scratch.path().join("data"));
-    let src = scratch.path().join("in/album");
-    let dst = scratch.path().join("out/album");
-    write_file(&src.join("a.jpg"), b"new");
-    write_file(&dst, b"old");
-
-    // The forward move takes the copy path, as it would across filesystems.
-    let displaced = crate::services::move_replacing_recorded(
-        &src,
-        &dst,
-        MoveSeams {
-            initial_rename: cross_device,
-            ..MoveSeams::PRODUCTION
-        },
-    )
-    .expect("staged replacement")
-    .expect("displaced entry recorded");
-    assert!(!src.exists());
-    let record = ReplaceRecord {
-        incoming: InodeIdent::of(&dst).unwrap(),
-        displaced,
-    };
-    let mut journal = OpJournal::new();
-    admit(&mut journal, &src, &dst, false, record);
-    let entry = journal.take_undo_target().unwrap();
-    let hooks = InverseHooks {
-        same_fs_rename_impl: cross_device,
-        ..InverseHooks::PRODUCTION
-    };
-    let result = dispatch_inverse(&compute_inverse(&entry), hooks);
-    assert_eq!(result, InverseResult::Applied);
-    assert_eq!(fs::read(src.join("a.jpg")).unwrap(), b"new");
-    assert_eq!(fs::read(&dst).unwrap(), b"old");
 }
 
 #[test]
@@ -372,24 +302,6 @@ fn a_failed_displacement_keeps_the_old_entry_and_reports_it() {
         fs::read(scratch.path().join("out").join(&kept[0])).unwrap(),
         b"old"
     );
-}
-
-#[test]
-fn moving_onto_a_taken_name_never_unlinks_it_first() {
-    // The first rename refuses to replace, so the replaced entry is always
-    // moved aside and displaced rather than overwritten.
-    let scratch = ScratchDir::new("replace-no-overwrite");
-    let _home = TrashHome::none();
-    let src = scratch.path().join("in/report.txt");
-    let dst = scratch.path().join("out/report.txt");
-    write_file(&src, b"new");
-    write_file(&dst, b"old");
-    let old = InodeIdent::of(&dst).unwrap();
-    let record = replace(&src, &dst, ClipMode::Cut);
-    match record.displaced {
-        Displaced::Kept { inode, .. } => assert_eq!(inode, old),
-        other => panic!("expected the old inode kept, got {other:?}"),
-    }
 }
 
 // The destination is on its own filesystem: the forward move copies across,

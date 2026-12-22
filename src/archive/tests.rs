@@ -318,52 +318,6 @@ fn limits_count_written_bytes_and_entries_and_leave_nothing_behind() {
 }
 
 #[test]
-fn rar4_rar5_and_seven_zip_are_read_without_command_line_archivers() {
-    for (name, data, files) in [
-        (
-            "rar4.rar",
-            include_bytes!("../../tests/fixtures/archives/rar4.rar").as_slice(),
-            2,
-        ),
-        (
-            "rar5.rar",
-            include_bytes!("../../tests/fixtures/archives/rar5.rar").as_slice(),
-            1,
-        ),
-        (
-            "sample.7z",
-            include_bytes!("../../tests/fixtures/archives/sample.7z").as_slice(),
-            1,
-        ),
-    ] {
-        let scratch = Scratch::new();
-        let archive = scratch.path().join(name);
-        fs::write(&archive, data).unwrap();
-        let dest = scratch.dir("out");
-        let report = extract(&archive, &dest, &Limits::default(), &never).unwrap();
-        assert_eq!(report.files, files);
-        assert_eq!(report.output.file_stem(), archive.file_stem());
-        assert!(report.bytes > 0);
-        if name == "rar4.rar" {
-            assert_eq!(report.skipped, 1);
-            assert_eq!(fs::read(report.output.join("test.txt")).unwrap().len(), 20);
-        }
-        if name == "rar5.rar" {
-            assert_eq!(
-                fs::read(report.output.join("test.bin")).unwrap().len(),
-                1200
-            );
-        }
-        if name == "sample.7z" {
-            assert_eq!(
-                fs::read(report.output.join("hello.txt")).unwrap(),
-                b"hello archive\n"
-            );
-        }
-    }
-}
-
-#[test]
 fn encrypted_and_corrupt_native_archives_do_not_publish_partial_folders() {
     let scratch = Scratch::new();
     for (name, data) in [

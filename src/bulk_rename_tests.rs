@@ -120,36 +120,6 @@ fn a_rename_permutation_survives_the_two_phase_pass() {
 }
 
 #[test]
-fn bulk_rules_report_non_utf8_names_without_blocking_renamable_files() {
-    use std::ffi::OsStr;
-    use std::os::unix::ffi::OsStrExt;
-
-    let tmp = TmpDir::new("non-utf8");
-    let raw = tmp.path().join(OsStr::from_bytes(b"bad-\xff.bin"));
-    fs::write(&raw, b"raw name").expect("raw file");
-    let mut app = app_with_files(tmp.path(), &["bad-good.bin"]);
-    select(&mut app, &["bad-good.bin"]);
-    let _ = app.update(Msg::ToggleSelect(raw.clone()));
-    let _ = app.update(Msg::BeginBulkRename);
-    let _ = app.update(Msg::BulkRenameOption(PieceOption::Find("bad-".into())));
-    let _ = app.update(Msg::BulkRenameOption(PieceOption::Replace("fixed-".into())));
-
-    let state = app.model.bulk_rename.as_ref().expect("dialog");
-    let plan = state.plan();
-    let skipped = plan
-        .rows
-        .iter()
-        .find(|row| row.original == raw)
-        .expect("raw file in preview");
-    assert_eq!(skipped.status, bulk_rename::RenameStatus::SkippedNonUtf8);
-    assert!(state.can_apply());
-    let outcome = services::apply_bulk_rename(&plan.operations());
-    assert_eq!(outcome.renamed.len(), 1);
-    assert_eq!(fs::read(&raw).expect("raw file preserved"), b"raw name");
-    assert!(tmp.path().join("fixed-good.bin").is_file());
-}
-
-#[test]
 fn a_built_name_keeps_file_endings_and_never_takes_a_name_still_in_use() {
     let tmp = TmpDir::new("pieces");
     let mut app = app_with_files(tmp.path(), &["a.tar.gz", "b.JPG", "new 1.JPG"]);

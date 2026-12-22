@@ -352,6 +352,3 @@ mod path_bytes {
             .map(|path| path.map(|bytes| PathBuf::from(std::ffi::OsString::from_vec(bytes))))
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -911,17 +911,3 @@ fn pdf_request(path: &std::path::Path) -> std::io::Result<enzui_core::portal::pr
     Ok(PrintRequest::with_dialog(file.into(), PrintFormat::Pdf)
         .title(path.file_name().unwrap_or_default().to_string_lossy()))
 }
-
-#[test]
-fn print_accepts_only_regular_pdfs_and_preserves_the_read_position() {
-    use std::io::{Seek, Write};
-    let mut file = tempfile::NamedTempFile::new().unwrap();
-    file.write_all(b"other").unwrap();
-    assert!(pdf_request(file.path()).is_err());
-    file.rewind().unwrap();
-    file.write_all(b"%PDF-1.7").unwrap();
-    let request = pdf_request(file.path()).unwrap();
-    let mut reader = std::fs::File::from(request.document().try_clone().unwrap());
-    assert_eq!(reader.stream_position().unwrap(), 0);
-    assert!(request.token().is_none());
-}

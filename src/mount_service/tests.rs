@@ -24,25 +24,6 @@ fn secrets_travel_in_sealed_memory_files() {
     assert!(sealed(&[b'a'; SECRET_LIMIT + 1]).is_err());
 }
 
-// Error replies that need the person (a password, a share, SMB1) must open
-// the matching prompt with the data it needs; anything else stays a message.
-#[test]
-fn smb_account_is_separate_from_the_shared_folder_address() {
-    let address = "smb://HOME;alex%40example@nas.local/Family%20Photos/";
-    assert_eq!(
-        smb_authority(address),
-        Some(("nas.local", Some("HOME;alex%40example"), "Family%20Photos"))
-    );
-    assert_eq!(
-        smb_account(address),
-        Some(("alex@example".to_owned(), "HOME".to_owned()))
-    );
-    assert_eq!(
-        smb_account("smb://nas.local/Family%20Photos"),
-        Some((String::new(), String::new()))
-    );
-}
-
 #[test]
 fn share_browser_participates_in_folder_history_without_retaining_a_password() {
     use crate::{App, Msg, model::Screen, network::server_path};

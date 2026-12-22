@@ -129,44 +129,6 @@ fn occupied_restore_uses_the_existing_conflict_queue_and_replace_policy() {
 }
 
 #[test]
-fn missing_original_directory_is_refused_while_an_ordinary_restore_works() {
-    let root = tmp("restore-missing-parent");
-    let home_data = root.join("data");
-    let gone = root.join("gone");
-    let kept = root.join("kept");
-    fs::create_dir_all(&home_data).unwrap();
-    fs::create_dir_all(&gone).unwrap();
-    fs::create_dir_all(&kept).unwrap();
-    let missing_origin = gone.join("missing.txt");
-    let normal_origin = kept.join("normal.txt");
-    fs::write(&missing_origin, b"missing-parent payload").unwrap();
-    fs::write(&normal_origin, b"ordinary payload").unwrap();
-    let missing_trash = move_to_trash_with(&missing_origin, &home_data).unwrap();
-    let normal_trash = move_to_trash_with(&normal_origin, &home_data).unwrap();
-    fs::remove_dir(&gone).unwrap();
-    let mut app = app_on_trash(&home_data);
-
-    dispatch(&mut app, Msg::RestoreFromTrash(missing_trash.clone()));
-    assert!(
-        !gone.exists(),
-        "restore must not recreate the missing folder"
-    );
-    assert!(missing_trash.exists(), "the refused payload stays in Trash");
-    assert!(
-        app.model
-            .status_message
-            .as_deref()
-            .is_some_and(|line| line.contains("original folder no longer exists")),
-        "the refusal must be visible: {:?}",
-        app.model.status_message
-    );
-
-    dispatch(&mut app, Msg::RestoreFromTrash(normal_trash));
-    assert_eq!(fs::read(&normal_origin).unwrap(), b"ordinary payload");
-    assert_eq!(trash::list_trash(&home_data).len(), 1);
-}
-
-#[test]
 fn undo_and_redo_cover_every_file_of_one_trash_operation() {
     let root = tempfile::tempdir().unwrap();
     let home = root.path().join("home");

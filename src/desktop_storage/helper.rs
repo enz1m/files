@@ -18,9 +18,6 @@ pub(super) const OPEN: &str = "--enzui-storage-open";
 pub(super) const UNMOUNT: &str = "--enzui-storage-unmount";
 pub(super) const MOUNT_IMAGE: &str = "--enzui-storage-mount-image";
 
-#[cfg(test)]
-pub(super) use unix::parse_entry;
-
 // The operation one helper performs on a location.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Operation {

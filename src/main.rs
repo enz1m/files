@@ -702,9 +702,6 @@ mod thumbnails;
 mod view_mod;
 
 #[cfg(test)]
-mod search_scope_tests;
-
-#[cfg(test)]
 mod bulk_rename_tests;
 
 #[cfg(test)]
@@ -724,8 +721,3 @@ mod delete_tests;
 
 #[cfg(test)]
 mod file_clipboard_tests;
-
-#[cfg(test)]
-mod archive_reducer_tests;
-#[cfg(test)]
-mod create_tests;

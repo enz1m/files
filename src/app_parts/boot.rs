@@ -699,27 +699,6 @@ impl App {
         self
     }
 
-    #[cfg(test)]
-    pub(crate) fn with_scanner(mut self, scanner: network::ShareScannerHandle) -> Self {
-        self.scanner = scanner;
-        self
-    }
-
-    #[cfg(test)]
-    pub(crate) fn with_network_context_probe(
-        mut self,
-        probe: network::NetworkContextProbeHandle,
-    ) -> Self {
-        self.network_context_probe = probe;
-        self
-    }
-
-    #[cfg(test)]
-    pub(crate) fn with_settings_opener(mut self, opener: network::SettingsOpenerHandle) -> Self {
-        self.settings_opener = opener;
-        self
-    }
-
     // The window ID and initial size arrive with MainWindowOpened.
     pub(crate) fn boot() -> (Self, Task<Msg>) {
         #[cfg_attr(

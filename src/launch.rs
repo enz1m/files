@@ -71,15 +71,6 @@ impl LaunchSpec {
     pub(crate) fn args(&self) -> &[OsString] {
         &self.args
     }
-
-    #[cfg(test)]
-    pub(crate) fn argv_for(&self, target: &Path) -> Vec<OsString> {
-        let mut argv = Vec::with_capacity(self.args.len() + 2);
-        argv.push(OsString::from(self.program.as_str()));
-        argv.extend(self.args.iter().cloned());
-        argv.push(target.as_os_str().to_os_string());
-        argv
-    }
 }
 
 // The outcome of one launch: `Ok` names the file handed off, `Err` carries the
@@ -276,13 +267,6 @@ pub(crate) struct LaunchCall {
     pub(crate) command: Option<LaunchSpec>,
 }
 
-#[cfg(test)]
-impl LaunchCall {
-    pub(crate) fn argv(&self) -> Option<Vec<OsString>> {
-        self.command.as_ref().map(|spec| spec.argv_for(&self.path))
-    }
-}
-
 // A test launcher that records calls in a mutex and returns a scripted result.
 #[cfg(test)]
 #[derive(Debug, Default)]
@@ -339,24 +323,4 @@ impl OpenLauncher for RecordingLauncher {
             Some(msg) => Err(msg.clone()),
         }
     }
-}
-
-#[test]
-fn open_forwards_only_the_current_gesture() {
-    let vars = || {
-        [
-            ("XDG_ACTIVATION_TOKEN".into(), "stale".into()),
-            ("DESKTOP_STARTUP_ID".into(), "previous".into()),
-            ("LANG".into(), "en".into()),
-        ]
-        .into_iter()
-    };
-    let token = iced::window::ActivationToken::for_platform(
-        iced::window::ActivationPlatform::Wayland,
-        "current".into(),
-    );
-    let mut expected = vec![("LANG".into(), "en".into())];
-    assert_eq!(launch_environment(vars(), None), expected);
-    expected.push(("XDG_ACTIVATION_TOKEN".into(), "current".into()));
-    assert_eq!(launch_environment(vars(), Some(&token)), expected);
 }

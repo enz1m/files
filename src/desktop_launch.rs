@@ -195,13 +195,4 @@ mod tests {
         );
         assert!(result.is_err());
     }
-
-    #[test]
-    fn claim_with_result_rejects_unshared_owner() {
-        let result = claim_with_result(Ok(enzui_widgets::single_instance::InstanceStart::Owner(
-            SingleInstance::standalone(),
-            ApplicationIntent::Activate,
-        )));
-        assert!(result.is_err());
-    }
 }

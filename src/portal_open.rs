@@ -73,15 +73,6 @@ impl PortalFileOpener {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn with_backend(backend: Box<dyn OpenUriBackend>) -> Self {
-        Self {
-            backend: Some(backend),
-            pending: BTreeMap::new(),
-            generation: 0,
-        }
-    }
-
     // Starts one independent OpenURI request; concurrent opens never supersede
     // each other.
     pub(crate) fn start(
@@ -177,11 +168,6 @@ impl PortalFileOpener {
                 )
             },
         )
-    }
-
-    #[cfg(test)]
-    pub(crate) fn pending_count(&self) -> usize {
-        self.pending.len()
     }
 
     fn backend_mut(&mut self) -> Option<&mut Box<dyn OpenUriBackend>> {

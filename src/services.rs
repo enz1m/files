@@ -360,8 +360,6 @@ pub(crate) fn home_dir() -> PathBuf {
 
 #[path = "services_parts/properties.rs"]
 mod properties;
-#[cfg(test)]
-pub(crate) use properties::MAX_SEARCH_HITS;
 pub(crate) use properties::{
     apply_permissions, build_properties, recursive_folder_size, recursive_search,
 };
@@ -731,9 +729,7 @@ pub(crate) use publish::{
     remove_stage_residue_fallible, reserve_unused_sibling, source_kept,
 };
 #[cfg(test)]
-pub(crate) use stage::{
-    MoveSeams, move_replacing_recorded, move_replacing_with, move_replacing_with_progress,
-};
+pub(crate) use stage::{MoveSeams, move_replacing_with, move_replacing_with_progress};
 pub(crate) use stage::{
     copy_new_for_move, copy_new_keeping_special_files, rename_paths_no_replace,
 };
