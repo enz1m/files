@@ -44,7 +44,7 @@ Keywords[sv]=filer;mappar;hämtningar;files;
 StartupWMClass=dev.enzim.Files
 
 [Desktop Action new-tab]
-Name=New Tab
+Name=New tab
 Name[de]=Neuer Tab
 Name[es]=Nueva pestaña
 Name[fr]=Nouvel onglet
@@ -57,7 +57,7 @@ Name[sv]=Ny flik
 Exec=enzim-files --new-tab
 
 [Desktop Action new-window]
-Name=New Window
+Name=New window
 Name[ar]=نافذة جديدة
 Name[de]=Neues Fenster
 Name[es]=Ventana nueva
