@@ -18,6 +18,14 @@ use crate::model::Model;
 
 pub(crate) use shell::{FILES_MENU_NEW_TAB, FILES_MENU_NEW_WINDOW, files_menu_model};
 
+// Hover text for an icon button, left out where the icon is familiar.
+pub(crate) fn hint<'a>(icon: &str, label: &'a str) -> &'a str {
+    match icon {
+        "x" | "circle-x" | "play" | "pause" | "rotate-cw" => "",
+        _ => label,
+    }
+}
+
 pub(crate) const EMPTY_FOLDER_TITLE: &str = "This folder is empty";
 
 pub(crate) const EMPTY_FOLDER_DESCRIPTION: &str = "Drop files or create a new one to get started.";

@@ -68,11 +68,7 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
     // Scanning is a quiet icon command beside the title; without the
     // discovery backend it is disabled and says why.
     let (icon, message, tip) = if state.pending {
-        (
-            "x",
-            Msg::CancelNetworkOperation,
-            crate::i18n::tr("Cancel").to_owned(),
-        )
+        ("x", Msg::CancelNetworkOperation, String::new())
     } else if state.backend == BackendStatus::Unavailable {
         (
             "radar",

@@ -764,7 +764,7 @@ pub(crate) fn all_activity<'a>(
                         Msg::ActivityControl(key, control),
                     )
                     .aria_label(control.label())
-                    .tooltip(control.label()),
+                    .tooltip(crate::view::hint(icon, &control.label())),
                 );
             }
             let content = iced::widget::row![lines, buttons]

@@ -17,8 +17,8 @@ const EXTENSION_SETTINGS_WIDTH: f32 = 460.0;
 // A round icon action for a row's suffix slot, named for assistive technology.
 pub(super) fn row_icon<'a>(icon: &'a str, label: String, on_press: Msg) -> Element<'a, Msg> {
     enz_toolbar_icon(icon, on_press)
-        .aria_label(label.clone())
-        .tooltip(label)
+        .aria_label(label)
+        .tooltip("")
         .into_element()
 }
 
@@ -67,8 +67,8 @@ pub(super) fn management<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'
         if !catalog.busy {
             row = row.suffix(
                 enz_toolbar_icon("settings", Msg::ExtensionDetails(entry.id.clone()))
-                    .aria_label(settings_label.clone())
-                    .tooltip(settings_label)
+                    .aria_label(settings_label)
+                    .tooltip("")
                     .id(extension_settings_invoker_id(&entry.id)),
             );
         }

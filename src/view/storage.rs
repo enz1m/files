@@ -227,7 +227,7 @@ pub(crate) fn device_row<'a>(
             let tip = crate::i18n::tr("More actions");
             let kebab = enz_toolbar_icon("ellipsis", Msg::ShowLocationMenu(id.clone()))
                 .aria_label(tip)
-                .tooltip(tip)
+                .tooltip("")
                 .into_element();
             let target = id.clone();
             actions = actions.push(

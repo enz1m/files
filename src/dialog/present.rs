@@ -317,8 +317,8 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
                     "settings",
                     Msg::ShowDownloadsSettings(true),
                 )
-                .aria_label(label.clone())
-                .tooltip(label)
+                .aria_label(label)
+                .tooltip("")
                 .id(super::extensions::extension_settings_invoker_id(
                     super::extensions::DOWNLOADS_SETTINGS,
                 )),

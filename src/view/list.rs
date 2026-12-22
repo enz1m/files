@@ -758,7 +758,7 @@ fn folder_size_cell<'a>(
                 .id(action_id.clone())
                 .size(control, glyph)
                 .aria_label(label)
-                .tooltip(label)
+                .tooltip(crate::view::hint(icon, label))
                 .into()
         } else if unmeasured {
             container(

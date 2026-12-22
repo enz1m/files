@@ -115,7 +115,8 @@ fn titlebar<'a>(
         .padding_x(theme.spacing.xs())
         .leading(
             enz_toolbar_icon("navigation.back", Msg::HistoryButton { forward: false })
-                .label(crate::i18n::tr("Back"))
+                .aria_label(crate::i18n::tr("Back"))
+                .tooltip("")
                 .id(iced::advanced::widget::Id::new(HISTORY_BACK_ID))
                 .enabled(model.can_go_back())
                 .into_element(),
@@ -125,7 +126,8 @@ fn titlebar<'a>(
         // the pair a window-width apart.
         .leading(
             enz_toolbar_icon("navigation.forward", Msg::HistoryButton { forward: true })
-                .label(crate::i18n::tr("Forward"))
+                .aria_label(crate::i18n::tr("Forward"))
+                .tooltip("")
                 .id(iced::advanced::widget::Id::new(HISTORY_FORWARD_ID))
                 .enabled(model.can_go_forward())
                 .into_element(),
@@ -134,7 +136,8 @@ fn titlebar<'a>(
         // and Forward rather than among the view commands at the far edge.
         .leading(
             enz_toolbar_icon("arrow-up", Msg::GoUp)
-                .label(crate::i18n::tr(PARENT_FOLDER_LABEL))
+                .aria_label(crate::i18n::tr(PARENT_FOLDER_LABEL))
+                .tooltip("")
                 .id(iced::advanced::widget::Id::new("files-app-navigation-up"))
                 .enabled(model.can_go_up())
                 .into_element(),
@@ -205,7 +208,8 @@ fn centre_region<'a>(
 
     let trailing: Element<'a, Msg> = row![
         enz_toolbar_icon("copy", Msg::CopyCwdPath)
-            .label(crate::i18n::tr("Copy path"))
+            .aria_label(crate::i18n::tr("Copy path"))
+            .tooltip("")
             .id(copy_path_icon_id())
             .into_element()
     ]
@@ -349,7 +353,8 @@ fn sidebar_titlebar<'a>(model: &'a Model) -> Element<'a, Msg> {
         // Settings restores focus to this stable invoker when its dialog closes.
         .push(
             enz_toolbar_icon("settings", Msg::ToggleViewSettings)
-                .label(crate::i18n::tr("View settings"))
+                .aria_label(crate::i18n::tr("View settings"))
+                .tooltip("")
                 .active(model.view_settings_open)
                 .id(view_settings_invoker_id()),
         )

@@ -288,7 +288,7 @@ fn folder_size_row<'a>(
                             theme.sizing.icon_sm
                         )
                         .aria_label(crate::i18n::tr(folder_size::STOP_LABEL))
-                        .tooltip(crate::i18n::tr(folder_size::STOP_LABEL)),
+                        .tooltip(""),
                 ]
                 .mirrored(crate::i18n::rtl())
                 .spacing(theme.spacing.xs())
