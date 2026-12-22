@@ -20,6 +20,7 @@ pub(crate) const MIN_TRAIL_CRUMB_WIDTH: f32 = 120.0;
 pub(crate) fn toolbar_actions<'a>(
     model: &'a Model,
     sidebar_inline: bool,
+    up_in_menu: bool,
 ) -> Vec<ActionItem<'a, Msg>> {
     let (view_icon, view_label, next_view) = if model.view_mode == ViewMode::List {
         (
@@ -74,6 +75,15 @@ pub(crate) fn toolbar_actions<'a>(
         .check(checked(model.details_open))
         .group("panels"),
     ];
+    if up_in_menu {
+        actions.push(ActionItem::command(
+            Descriptor::new("navigation.up").always_overflow(),
+            Action::new("navigation.up", Msg::GoUp)
+                .with_label(crate::i18n::tr(PARENT_FOLDER_LABEL))
+                .with_icon(Icon::named("arrow-up"))
+                .with_enabled(model.can_go_up()),
+        ));
+    }
     if !sidebar_inline {
         actions.push(ActionItem::command(
             Descriptor::new("file.new-tab").always_overflow(),

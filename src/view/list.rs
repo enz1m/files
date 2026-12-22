@@ -117,7 +117,7 @@ pub(crate) fn resolved_visible_columns(
     let inner = (content_width - 2.0 * outer).max(0.0);
     let mut candidates = vec![FoldCandidate {
         column: 0,
-        width: MIN_NAME_COL + 2.0 * theme.spacing.md(),
+        width: desktop_scaled(MIN_NAME_COL) + 2.0 * theme.spacing.md(),
     }];
     candidates.extend(
         widths
@@ -177,7 +177,8 @@ fn zoomed(model: &Model, base: f32) -> f32 {
 
 // The list's icon slot: the glyph size, or the larger theme artwork slot.
 pub(crate) fn list_icon_size(model: &Model) -> f32 {
-    zoomed(model, crate::icon::slot_size(model, ICON_SIZE))
+    let slot = crate::icon::slot_size(model, ICON_SIZE);
+    zoomed(model, enzui_theme::text_scale::ui_px(slot))
 }
 
 pub(crate) fn row_height_for(model: &Model, theme: &EnzTheme, content_width: f32) -> f32 {

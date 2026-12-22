@@ -189,7 +189,7 @@ pub(super) fn present_sized<'a>(
             .heading(HeadingLevel::Page)
             .into_element(),
     )
-    .height(enzui_widgets::modal_surface::CLOSE_CONTROL_SIZE)
+    .height(enzui_widgets::modal_surface::close_control_size())
     .align_y(Alignment::Center)
     .padding([0.0, ring_room])
     .into();

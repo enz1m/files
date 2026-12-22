@@ -50,6 +50,15 @@ fn location_run_min_width(theme: &EnzTheme) -> f32 {
     3.0 * (button + theme.spacing.sm()) + LOCATION_MIN_WIDTH
 }
 
+/// Whether the window is too narrow for its icons and a readable folder name,
+/// as with large text; Up then moves into the menu.
+fn up_folds(window_width: f32) -> bool {
+    window_width
+        < 14.0
+            * enzui_widgets::toolbar_icon::TitlebarAffordanceTokens::DEFAULT
+                .effective_control_size()
+}
+
 pub(crate) const TOGGLE_DETAILS_LABEL: &str = "Toggle Details";
 
 pub(crate) const SEARCH_SUBFOLDERS_PLACEHOLDER: &str = "Search subfolders\u{2026}";
@@ -107,7 +116,8 @@ fn titlebar<'a>(
     sidebar_inline: bool,
     channel: &DragHostChannel,
 ) -> Element<'a, Msg> {
-    enz_title_bar()
+    let up_in_menu = up_folds(window_width);
+    let mut bar = enz_title_bar()
         .id("files-app-window")
         // The bar's edge padding also separates the last command from the
         // window controls; the other apps' narrow inset keeps that gap at
@@ -131,24 +141,27 @@ fn titlebar<'a>(
                 .id(iced::advanced::widget::Id::new(HISTORY_FORWARD_ID))
                 .enabled(model.can_go_forward())
                 .into_element(),
-        )
-        // Up is the third history-free navigation step, so it sits with Back
-        // and Forward rather than among the view commands at the far edge.
-        .leading(
+        );
+    // Up is the third history-free navigation step, so it sits with Back
+    // and Forward rather than among the view commands at the far edge.
+    if !up_in_menu {
+        bar = bar.leading(
             enz_toolbar_icon("arrow-up", Msg::GoUp)
                 .aria_label(crate::i18n::tr(PARENT_FOLDER_LABEL))
                 .tooltip("")
                 .id(iced::advanced::widget::Id::new("files-app-navigation-up"))
                 .enabled(model.can_go_up())
                 .into_element(),
-        )
+        );
+    }
+    bar
         // The location bar is the window's main control: it takes every pixel
         // between the navigation buttons and the commands, and commands fold
         // into the overflow before it shrinks below a readable trail.
         .push(centre_region(model, theme, window_width, channel))
         .fluid_content(location_run_min_width(theme))
         .actions(
-            toolbar_actions(model, sidebar_inline),
+            toolbar_actions(model, sidebar_inline, up_in_menu),
             Msg::ToggleToolbarOverflow,
         )
         .action_dismiss(Msg::CloseToolbarOverflow)
