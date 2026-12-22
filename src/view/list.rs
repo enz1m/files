@@ -79,8 +79,9 @@ fn cached_metadata_column_widths(model: &Model, theme: &EnzTheme) -> [f32; 3] {
         .values()
         .map(|size| enz_text_measure_width(&crate::folder_size::label(*size), cell_typo))
         .fold(cells[0], f32::max);
-    metadata_column_widths_from_cells(cells, theme, |key| {
-        enz_text_measure_width(key.label(), header_typo) + HEADER_CHEVRON_RESERVE
+    // Measured at the normal text size; the cells paint at the desktop's.
+    metadata_column_widths_from_cells(cells.map(desktop_scaled), theme, |key| {
+        desktop_scaled(enz_text_measure_width(key.label(), header_typo)) + HEADER_CHEVRON_RESERVE
     })
 }
 // Row and header share the marquee coordinate scale and clear the 24px hit-target floor.
@@ -151,12 +152,17 @@ pub(crate) fn resolved_visible_columns(
     shown
 }
 
-// Every list row is exactly one line tall.
+// Every list row is exactly one line tall and follows the desktop text size.
 //
 // Hidden columns are not folded onto extra lines; their values remain in the
 // Details inspector and the Properties dialog.
 pub(crate) fn resolved_row_height(_requested: [bool; 3], _visible: [bool; 3]) -> f32 {
-    ROW_HEIGHT
+    desktop_scaled(ROW_HEIGHT)
+}
+
+// A size at the desktop text scale; the theme's own font size leaves it alone.
+fn desktop_scaled(px: f32) -> f32 {
+    enzui_theme::text_scale::effective().apply_px(px)
 }
 
 // A list length at the list's zoom level, in whole pixels.
@@ -601,7 +607,7 @@ fn entry_row<'a>(
             } else {
                 EnzTableTextAlign::Left
             })
-            .body_size(TextSize::Caption.px())
+            .body_size(desktop_scaled(TextSize::Caption.px()))
             .cell_padding_x(0.0)
             .text_color(palette.text_muted)
             .into_element()
@@ -755,7 +761,7 @@ fn folder_size_cell<'a>(
             container(
                 enz_table_text_cell(rest.clone())
                     .align(EnzTableTextAlign::Center)
-                    .body_size(TextSize::Caption.px())
+                    .body_size(desktop_scaled(TextSize::Caption.px()))
                     .cell_padding_x(0.0)
                     .text_color(palette.text_muted)
                     .into_element(),
@@ -779,7 +785,7 @@ fn meta_text<'a>(value: String, palette: &Palette) -> Element<'a, Msg> {
         } else {
             EnzTableTextAlign::Left
         })
-        .body_size(TextSize::Caption.px())
+        .body_size(desktop_scaled(TextSize::Caption.px()))
         .cell_padding_x(0.0)
         .text_color(palette.text_muted)
         .into_element()
