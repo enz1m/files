@@ -46,6 +46,9 @@ pub(crate) fn inline_rename_field<'b>(state: &crate::bulk_rename::BulkRename) ->
         state.direct.clone(),
         Msg::InlineRenameChanged,
     )
+    // The small field fits the list's row height at the row's own text size.
+    .size(enzui_widgets::text_field::TextFieldSize::Sm)
+    .text_size(enzui_widgets::enz_text::TextSize::Body.px())
     .id(inline_rename_id())
     .aria_label(crate::i18n::format(
         "files-rename-original-888ee08a",
