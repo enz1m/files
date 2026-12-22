@@ -467,8 +467,6 @@ impl App {
         };
         let was_open = self.model.view_settings_open;
         self.model.view_settings_open = !was_open;
-        // Settings open on the page list in a narrow window.
-        self.model.settings_page_open = false;
         self.close_settings_subpages();
         if was_open {
             // Closing without Apply discards plugin-setting edits.
@@ -551,7 +549,6 @@ impl App {
         // Unknown page ids are ignored.
         if let Some(section) = model::SettingsSection::from_id(&id) {
             self.model.settings_page = section;
-            self.model.settings_page_open = true;
             // A page opens at its top level, not inside a subpage left open.
             self.close_settings_subpages();
         }

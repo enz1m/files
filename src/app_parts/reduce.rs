@@ -413,10 +413,6 @@ impl App {
                 Task::none()
             }
             Msg::SelectSettingsPage(..) => self.view_select_settings_page(message),
-            Msg::SettingsStackedBack => {
-                self.model.settings_page_open = false;
-                Task::none()
-            }
             Msg::ShowProperties(..) => self.view_show_properties(message),
             Msg::PropertiesShortcut => {
                 let path = self

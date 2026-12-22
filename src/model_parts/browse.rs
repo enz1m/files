@@ -105,7 +105,6 @@ impl Model {
             files_menu_model: crate::view::files_menu_model(),
             view_settings_open: false,
             settings_page: SettingsSection::default(),
-            settings_page_open: false,
             downloads_settings_open: false,
             extension_expanded: None,
             shortcut_capture: None,

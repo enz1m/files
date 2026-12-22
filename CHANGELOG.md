@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Settings has its pages in a sidebar, and every setting has an icon and a row of its own.
+
 ## 0.1.40 — 2026-12-22
 
 - Press Escape to close the search bar or a file conflict dialog, and choose Keep both when a file already exists.

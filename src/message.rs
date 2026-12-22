@@ -865,8 +865,6 @@ pub(crate) enum Msg {
     // The View Settings navigation chose a page, by the id that
     // [`crate::model::SettingsSection::from_id`] maps back.
     SelectSettingsPage(String),
-    // Back from a settings page to the page list (narrow windows).
-    SettingsStackedBack,
 
     ToggleFeature(crate::features::FeatureId),
     BeginInstallExtension,

@@ -230,6 +230,7 @@ pub(super) fn present_sized<'a>(
 // `model.shared.features.enabled(..)`.
 pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg> {
     use enzui_widgets::preferences_row::enz_preferences_row;
+    use enzui_widgets::row_card::{enz_row_card, enz_row_page, enz_row_section};
 
     let sp = &theme.spacing;
     let features_blocked =
@@ -290,7 +291,7 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
 
     // Built-in features are extensions too: a switch each, and a settings
     // icon for one that has settings.
-    let mut features = column![notices].width(Length::Fill);
+    let mut features = Vec::new();
     for descriptor in crate::features::REGISTRY {
         if descriptor.id == crate::features::FeatureId::Converters {
             continue;
@@ -317,18 +318,22 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
                 )),
             );
         }
-        features = features.push(
+        features.push(
             row.switch(enabled, move |_| Msg::ToggleFeature(descriptor.id))
                 .into_element(),
         );
     }
 
-    enzui_widgets::preferences_group::enz_preferences_page([
-        super::extensions::management(model, theme),
-        enz_preferences_group(features)
+    let mut sections = vec![super::extensions::management(model, theme)];
+    if model.shared.features_refusal.is_some() || model.shared.features_durability_debt {
+        sections.push(notices.into());
+    }
+    sections.push(
+        enz_row_section(enz_row_card(features.into_iter().enumerate()))
             .title(crate::i18n::tr("Built-in features"))
             .into_element(),
-    ])
+    );
+    enz_row_page(sections)
 }
 
 // The "Sort by" radio labels, in display order.

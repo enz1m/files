@@ -505,10 +505,6 @@ pub(crate) struct Model {
 
     pub(crate) settings_page: SettingsSection,
 
-    // Whether a page is open over the page list in the narrow-window
-    // (stacked) settings navigation; Back returns to the list.
-    pub(crate) settings_page_open: bool,
-
     // Whether the Downloads settings are open over Settings.
     pub(crate) downloads_settings_open: bool,
     pub(crate) extension_expanded: Option<String>,

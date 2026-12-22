@@ -28,7 +28,7 @@ pub(super) fn management<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'
 
     // Each extension reads like a built-in setting: its name and origin, its
     // settings and removal as icons, and its switch at the trailing edge.
-    let mut rows = column![].width(Length::Fill);
+    let mut rows = Vec::new();
     for entry in &catalog.entries {
         let id = entry.id.clone();
         let mut subtitle = entry.manifest.as_ref().map_or_else(String::new, |m| {
@@ -77,14 +77,14 @@ pub(super) fn management<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'
                 Msg::AskRemoveExtension(entry.id.clone()),
             ));
         }
-        rows = rows.push(
+        rows.push(
             row.switch(entry.active(), move |value| {
                 Msg::ChangeExtension(Change::Enable(id.clone(), value))
             })
             .into_element(),
         );
     }
-    rows = rows.push(
+    rows.push(
         enz_preferences_row(crate::i18n::tr("Install from file…"))
             .subtitle(crate::i18n::tr(
                 "Install a .enzfiles package, or double-click it in Files.",
@@ -93,25 +93,23 @@ pub(super) fn management<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'
             .action("", Msg::BeginInstallExtension)
             .into_element(),
     );
-    rows = rows.push(
+    rows.push(
         enz_preferences_row(crate::i18n::tr("Restore bundled extensions"))
             .enabled(enabled)
             .action("", Msg::ChangeExtension(Change::Restore))
             .into_element(),
     );
     if catalog.running {
-        rows = rows.push(
+        rows.push(
             enz_preferences_row(crate::i18n::tr("Cancel action"))
                 .action("", Msg::CancelExtensionAction)
                 .into_element(),
         );
     }
 
-    let mut body = column![
-        enz_preferences_group(rows)
-            .title(crate::i18n::tr("Extensions"))
-            .into_element()
-    ]
+    let mut body = column![enzui_widgets::row_card::enz_row_card(
+        rows.into_iter().enumerate()
+    )]
     .spacing(theme.spacing.md())
     .width(Length::Fill);
     if let Some(error) = &catalog.error {
