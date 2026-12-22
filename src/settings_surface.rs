@@ -373,7 +373,7 @@ pub(crate) fn view_settings<'a>(
         )
         .selected(model.settings_page.id())
         .on_select(Msg::SelectSettingsPage)
-        .page_id_prefix("files-app-view-settings")
+        .page_id_prefix(crate::dialog::SETTINGS_PAGE_ID_PREFIX)
         .scope_key(VIEW_SETTINGS_SCOPE)
         .presentation(EnzSettingsPresentation::Adaptive)
         // Keeps the outgoing pixels while withdrawn from input, focus and AT;

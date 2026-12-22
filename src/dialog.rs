@@ -43,12 +43,20 @@ use crate::model::{Model, PropertiesInfo, SearchFilterDate, SearchFilterType, So
 // The animated Settings host keeps a stable scope across exit generations.
 pub(crate) const GENERIC_DIALOG_SCOPE: &str = "files-app-generic-dialog";
 
+/// Names the Settings pages' rows.
+pub(crate) const SETTINGS_PAGE_ID_PREFIX: &str = "files-app-view-settings";
+
 pub(crate) fn generic_dialog_scope_id() -> iced::advanced::widget::Id {
     presentation_scope_id(GENERIC_DIALOG_SCOPE)
 }
 
-pub(crate) fn initial_focus_task() -> Task<Msg> {
-    iced::advanced::widget::operate(initial_focus_operation(generic_dialog_scope_id()))
+/// Start Settings on the page it opens at. A narrow window shows no page rows,
+/// so focus then stays on the first control.
+pub(crate) fn settings_focus_task(page: crate::model::SettingsSection) -> Task<Msg> {
+    let row = enzui_core::identity::derive_id(SETTINGS_PAGE_ID_PREFIX, page.id());
+    iced::advanced::widget::operate(initial_focus_operation(generic_dialog_scope_id())).chain(
+        iced::advanced::widget::operate(enzui_core::focus::RestoreFocus::new(row)),
+    )
 }
 
 pub(crate) fn focus_task(event: ModalHostEvent) -> Task<Msg> {

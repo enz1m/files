@@ -127,7 +127,7 @@ impl App {
         // window exists.
         let initial_dialog_focus =
             if self.active_generic_dialog() == Some(ActiveGenericDialog::ViewSettings) {
-                dialog::initial_focus_task()
+                dialog::settings_focus_task(self.model.settings_page)
             } else {
                 Task::none()
             };

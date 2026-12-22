@@ -165,7 +165,7 @@ impl App {
                 self.settings_invoker = opening_invoker.or_else(|| {
                     self.generic_dialog_fallback_invoker(ActiveGenericDialog::ViewSettings)
                 });
-                dialog::initial_focus_task()
+                dialog::settings_focus_task(self.model.settings_page)
             }
             (Some(ActiveGenericDialog::ViewSettings), None) => {
                 let invoker = self.settings_invoker.take();
