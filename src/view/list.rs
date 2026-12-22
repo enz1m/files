@@ -85,7 +85,7 @@ fn cached_metadata_column_widths(model: &Model, theme: &EnzTheme) -> [f32; 3] {
     })
 }
 // Row and header share the marquee coordinate scale and clear the 24px hit-target floor.
-pub(crate) const ROW_HEIGHT: f32 = 30.0;
+const ROW_HEIGHT: f32 = 30.0;
 // Keep drawing and pointer geometry on the same small overscan band.
 const OVERSCAN_ROWS: usize = 2;
 
@@ -157,6 +157,11 @@ pub(crate) fn resolved_visible_columns(
 // Hidden columns are not folded onto extra lines; their values remain in the
 // Details inspector and the Properties dialog.
 pub(crate) fn resolved_row_height(_requested: [bool; 3], _visible: [bool; 3]) -> f32 {
+    desktop_scaled(ROW_HEIGHT)
+}
+
+// The header follows the desktop text size, but not the list's zoom level.
+pub(crate) fn header_height() -> f32 {
     desktop_scaled(ROW_HEIGHT)
 }
 
@@ -432,15 +437,13 @@ fn header<'a>(
         }
     }
 
-    let _ = palette; // header row paints no fill at rest — see the comment below.
     container(header_row)
-        .height(Length::Fixed(ROW_HEIGHT))
+        .height(Length::Fixed(header_height()))
         .width(Length::Fill)
-        .padding(
-            iced::Padding::ZERO
-                .left(theme.spacing.md())
-                .right(theme.spacing.md()),
-        )
+        // The rows' own gutter too, so each title starts where its cells do.
+        .padding(iced::Padding::ZERO.horizontal(
+            theme.spacing.md() + ListRowSurfaceTokens::from_palette(palette).outer_gutter,
+        ))
         .align_y(Alignment::Center)
         // No fill at rest: the content pane is transparent, so an opaque header
         // reads as a band. Focus rings and `aria-sort` come from the cells;
@@ -481,7 +484,7 @@ fn header_cell<'a>(
         .sortable(true)
         .sort_active(active)
         .sort_ascending(model.sort_ascending)
-        .header_height(ROW_HEIGHT)
+        .header_height(header_height())
         // The row container carries the `md` inset, so only Name's alignment
         // inset is added; `0.0` is honoured literally.
         .cell_padding_x(lead_pad)

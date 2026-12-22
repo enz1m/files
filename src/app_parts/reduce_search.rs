@@ -417,7 +417,7 @@ impl App {
                 0.0
             }
             - if self.model.view_mode == model::ViewMode::List {
-                view::list::ROW_HEIGHT
+                view::list::header_height()
             } else {
                 0.0
             };
