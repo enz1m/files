@@ -103,7 +103,9 @@ pub(crate) fn toolbar_actions<'a>(
 pub(crate) fn shell_tokens_for() -> ShellTokens {
     ShellTokens {
         // The Places rail stays fixed so labels and pin gestures do not reflow.
-        sidebar_width: SIDEBAR_WIDTH,
+        sidebar_width: enzui_theme::text_scale::effective()
+            .apply_px(SIDEBAR_WIDTH)
+            .clamp(SIDEBAR_WIDTH, 284.0),
         sidebar_width_adaptive: false,
         ..ShellTokens::flush_page()
     }
