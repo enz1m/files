@@ -144,7 +144,7 @@ impl App {
     }
 
     pub(super) fn note_status(&mut self, text: impl Into<String>) -> String {
-        let text = text.into();
+        let text = crate::services::strip_os_errors(&text.into());
         self.model.status_message = Some(text.clone());
         text
     }

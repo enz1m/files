@@ -637,21 +637,28 @@ pub(crate) fn first_line(error: &std::io::Error) -> String {
         _ => {
             let raw = error.to_string();
             let line = raw.lines().next().unwrap_or("");
-            strip_os_error_suffix(line).to_owned()
+            strip_os_errors(line)
         }
     }
 }
 
-fn strip_os_error_suffix(line: &str) -> &str {
-    if let Some((prefix, rest)) = line.rsplit_once(" (os error ")
-        && rest
-            .strip_suffix(')')
-            .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
-    {
-        prefix
-    } else {
-        line
+// Removes every " (os error N)" from text shown to the user.
+pub(crate) fn strip_os_errors(text: &str) -> String {
+    const MARK: &str = " (os error ";
+    let mut plain = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once(MARK) {
+        plain.push_str(before);
+        let tail = after.trim_start_matches(|c: char| c.is_ascii_digit());
+        rest = match tail.strip_prefix(')') {
+            Some(tail) if !after.starts_with(')') => tail,
+            _ => {
+                plain.push_str(MARK);
+                after
+            }
+        };
     }
+    plain + rest
 }
 
 // The outcome of one applied bulk rename.

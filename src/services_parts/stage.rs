@@ -95,7 +95,7 @@ fn rename_no_replace_portable(src: &Path, dst: &Path) -> io::Result<()> {
 
 // Renames `from` back to `to` within one parent, refusing to overwrite.
 pub(crate) fn rename_reversing(from: &Path, to: &Path) -> Result<(), String> {
-    rename_paths_no_replace(from, to).map_err(|e| e.to_string())
+    rename_paths_no_replace(from, to).map_err(transfer_error)
 }
 
 // Same-filesystem no-replace rename that returns the raw `io::Result`, so
@@ -164,7 +164,7 @@ pub(crate) fn move_replacing_recorded(
 ) -> Result<Option<Displaced>, String> {
     // FIFOs and sockets would block the first `open(2)`; devices have no
     // copyable byte stream.
-    if let SourceKind::Unsupported(msg) = classify_source(src).map_err(|e| e.to_string())? {
+    if let SourceKind::Unsupported(msg) = classify_source(src).map_err(transfer_error)? {
         return Err(msg);
     }
     match (seams.initial_rename)(src, dst) {
@@ -174,7 +174,7 @@ pub(crate) fn move_replacing_recorded(
         }
         Err(e) if is_exdev(&e) => stage_cross_fs_replace(src, dst, seams),
         Err(e) if is_stageable_same_fs_error(&e) => stage_same_fs_replace(src, dst, seams),
-        Err(e) => Err(e.to_string()),
+        Err(e) => Err(transfer_error(e)),
     }
 }
 
@@ -361,7 +361,7 @@ pub(crate) fn copy_new_keeping_special_files(
     dst: &Path,
 ) -> Result<(CopiedSources, Vec<PathBuf>), String> {
     use std::os::unix::fs::FileTypeExt;
-    let md = src.symlink_metadata().map_err(|e| e.to_string())?;
+    let md = src.symlink_metadata().map_err(transfer_error)?;
     if md.file_type().is_fifo() || md.file_type().is_socket() {
         super::publish::recreate_special_file(&md, dst).map_err(transfer_error)?;
         if let Err(err) = dst.parent().map_or(Ok(()), fsync_dir) {
@@ -383,7 +383,7 @@ fn copy_new_synced(
     dst: &Path,
     progress: &mut CopyProgress<'_>,
 ) -> Result<CopiedSources, String> {
-    let src_kind = classify_source(src).map_err(|e| e.to_string())?;
+    let src_kind = classify_source(src).map_err(transfer_error)?;
     if let SourceKind::Unsupported(msg) = &src_kind {
         return Err(msg.clone());
     }
@@ -434,11 +434,11 @@ fn stage_same_fs_replace(
     dst: &Path,
     seams: MoveSeams,
 ) -> Result<Option<Displaced>, String> {
-    let staged = reserve_unused_sibling(dst, "files-app-stage").map_err(|e| e.to_string())?;
+    let staged = reserve_unused_sibling(dst, "files-app-stage").map_err(transfer_error)?;
     match (seams.publish_rename)(src, &staged) {
         Ok(()) => {}
         Err(e) if is_exdev(&e) => return stage_cross_fs_replace(src, dst, seams),
-        Err(e) => return Err(e.to_string()),
+        Err(e) => return Err(transfer_error(e)),
     }
     match publish_with_backup(&staged, dst, &seams) {
         PublishOutcome::Published { displaced } => {
@@ -596,13 +596,13 @@ pub(crate) fn stage_source_and_flush_with_progress(
     seams: &MoveSeams,
     progress: &mut CopyProgress<'_>,
 ) -> Result<(CopyStage, CopiedSources), String> {
-    let src_kind = classify_source(src).map_err(|e| e.to_string())?;
+    let src_kind = classify_source(src).map_err(transfer_error)?;
     if let SourceKind::Unsupported(msg) = &src_kind {
         return Err(msg.clone());
     }
 
     let (staged, copied) = if let Some(hook) = seams.stage_copy_override {
-        let candidate = marker_sibling(dst, "files-app-stage").map_err(|e| e.to_string())?;
+        let candidate = marker_sibling(dst, "files-app-stage").map_err(transfer_error)?;
         match hook(src, &candidate) {
             Ok(()) => (CopyStage::for_override(candidate), CopiedSources::default()),
             Err(err) => {

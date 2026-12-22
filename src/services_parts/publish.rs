@@ -24,6 +24,8 @@ pub(super) fn transfer_error(error: io::Error) -> String {
             .into()
     } else if error.kind() == io::ErrorKind::StorageFull {
         crate::i18n::format("files-not-enough-space", &[])
+    } else if error.raw_os_error().is_some() {
+        first_line(&error)
     } else {
         error.to_string()
     }
@@ -42,7 +44,7 @@ pub(crate) fn publish_with_backup(staged: &Path, dst: &Path, seams: &MoveSeams) 
     if !dst_present {
         if let Err(e) = (seams.publish_rename)(staged, dst) {
             return PublishOutcome::NotPublished {
-                publish_error: e.to_string(),
+                publish_error: transfer_error(e),
             };
         }
         if let Some(parent) = dst_parent
@@ -50,7 +52,7 @@ pub(crate) fn publish_with_backup(staged: &Path, dst: &Path, seams: &MoveSeams) 
         {
             return PublishOutcome::PublishedUncertain {
                 backup: None,
-                fsync_error: e.to_string(),
+                fsync_error: transfer_error(e),
             };
         }
         return PublishOutcome::Published { displaced: None };
@@ -74,8 +76,8 @@ pub(crate) fn publish_with_backup(staged: &Path, dst: &Path, seams: &MoveSeams) 
                 ),
             },
             Err(rollback_err) => PublishOutcome::Catastrophic {
-                publish_error: publish_err.to_string(),
-                rollback_error: rollback_err.to_string(),
+                publish_error: transfer_error(publish_err),
+                rollback_error: transfer_error(rollback_err),
                 backup,
             },
         };
@@ -87,7 +89,7 @@ pub(crate) fn publish_with_backup(staged: &Path, dst: &Path, seams: &MoveSeams) 
     {
         return PublishOutcome::PublishedUncertain {
             backup: Some(backup),
-            fsync_error: e.to_string(),
+            fsync_error: transfer_error(e),
         };
     }
     // dst holds the new bytes and the backup holds the old, which stay
@@ -119,7 +121,7 @@ pub(crate) fn displace_replaced(
                     inode,
                 })
             })
-            .map_err(|e| e.to_string())
+            .map_err(transfer_error)
     };
     let Some(home) = crate::trash::replacement_home() else {
         return kept(backup);
@@ -158,11 +160,11 @@ pub(crate) fn displace_replaced(
 // renaming in one loop so a sibling that appears in between triggers a retry.
 fn swap_dst_to_backup(dst: &Path, seams: &MoveSeams) -> Result<PathBuf, String> {
     for _ in 0..STAGE_RESERVE_RETRIES {
-        let candidate = marker_sibling(dst, "files-app-backup").map_err(|e| e.to_string())?;
+        let candidate = marker_sibling(dst, "files-app-backup").map_err(transfer_error)?;
         match (seams.publish_rename)(dst, &candidate) {
             Ok(()) => return Ok(candidate),
             Err(e) if e.raw_os_error() == Some(libc::EEXIST) => continue,
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(transfer_error(e)),
         }
     }
     Err(crate::i18n::format(
@@ -181,7 +183,7 @@ fn swap_dst_to_backup(dst: &Path, seams: &MoveSeams) -> Result<PathBuf, String> 
 // parent fsync.
 pub(crate) fn fsync_staged(staged: &Path, progress: &CopyProgress<'_>) -> Result<(), String> {
     progress.check().map_err(transfer_error)?;
-    let md = staged.symlink_metadata().map_err(|e| e.to_string())?;
+    let md = staged.symlink_metadata().map_err(transfer_error)?;
     let ft = md.file_type();
     if ft.is_symlink() {
     } else if ft.is_dir() {
@@ -198,7 +200,7 @@ pub(crate) fn fsync_staged(staged: &Path, progress: &CopyProgress<'_>) -> Result
 // Fsyncs every regular file under `root`, then the directories bottom-up, without
 // following symlinks. Any enumeration error fails the whole call.
 fn fsync_tree(root: &Path, progress: &CopyProgress<'_>) -> Result<(), String> {
-    let rd = std::fs::read_dir(root).map_err(|e| e.to_string())?;
+    let rd = std::fs::read_dir(root).map_err(transfer_error)?;
     for dent in rd {
         progress.check().map_err(transfer_error)?;
         let dent = dent.map_err(|e| {
@@ -211,7 +213,7 @@ fn fsync_tree(root: &Path, progress: &CopyProgress<'_>) -> Result<(), String> {
             )
         })?;
         let path = dent.path();
-        let md = path.symlink_metadata().map_err(|e| e.to_string())?;
+        let md = path.symlink_metadata().map_err(transfer_error)?;
         let ft = md.file_type();
         if ft.is_symlink() {
             continue;
@@ -455,7 +457,7 @@ fn copy_tree_entries(
     links: &mut HashMap<EntryIdentity, PathBuf>,
 ) -> Result<(), String> {
     use std::os::unix::fs::FileTypeExt;
-    let rd = std::fs::read_dir(src).map_err(|e| e.to_string())?;
+    let rd = std::fs::read_dir(src).map_err(transfer_error)?;
     for dent in rd {
         progress.check().map_err(transfer_error)?;
         let dent = dent.map_err(|e| {
@@ -469,10 +471,10 @@ fn copy_tree_entries(
         })?;
         let child_src = dent.path();
         let child_dst = dst.join(dent.file_name());
-        let md = child_src.symlink_metadata().map_err(|e| e.to_string())?;
+        let md = child_src.symlink_metadata().map_err(transfer_error)?;
         let ft = md.file_type();
         if ft.is_symlink() {
-            let target = std::fs::read_link(&child_src).map_err(|e| e.to_string())?;
+            let target = std::fs::read_link(&child_src).map_err(transfer_error)?;
             std::os::unix::fs::symlink(&target, &child_dst).map_err(transfer_error)?;
             copied.record(&child_src, &md);
         } else if ft.is_dir() {
@@ -1104,7 +1106,7 @@ fn merge_children(
 ) -> Result<(), String> {
     use crate::conflict::{ClipMode, is_real_dir};
     let undecided_before = remainder.conflicts.len();
-    let rd = std::fs::read_dir(src).map_err(|e| e.to_string())?;
+    let rd = std::fs::read_dir(src).map_err(transfer_error)?;
     for dent in rd {
         progress.check().map_err(transfer_error)?;
         let dent = dent.map_err(|e| {
@@ -1537,6 +1539,19 @@ mod paste_failure_tests {
         ] {
             assert!(transfer_error(io::Error::from_raw_os_error(code)).contains(detail));
         }
+    }
+
+    #[test]
+    fn copy_into_a_read_only_folder_reports_a_plain_reason() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        let folder = temp.path().join("folder");
+        std::fs::write(&source, b"source bytes").unwrap();
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let error = copy_replacing_with(&source, &folder.join("source"), MoveSeams::PLACE);
+        assert_eq!(error, Err(crate::i18n::tr("Permission denied").to_owned()));
     }
 
     #[test]
