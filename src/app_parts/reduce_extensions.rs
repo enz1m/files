@@ -29,6 +29,7 @@ impl App {
                 if self.model.shared.extensions.busy {
                     return Task::none();
                 }
+                self.close_extension_settings();
                 self.model.view_settings_open = true;
                 self.model.settings_page = model::SettingsSection::Extensions;
                 self.model.shared.extensions.busy = true;

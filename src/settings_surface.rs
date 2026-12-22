@@ -297,7 +297,19 @@ pub(crate) fn view_settings<'a>(
 
     // Downloads is a built-in extension: its settings open from the
     // Extensions page rather than as a page of their own.
-    let extensions_body = extensions_page_body(model, theme);
+    let review = model
+        .shared
+        .extensions
+        .pending
+        .as_deref()
+        .filter(|_| model.reviews_extension());
+    let (review_answers, extensions_body) = match review {
+        Some(package) => {
+            let (answers, body) = crate::dialog::package_review(model, package);
+            (Some(answers), body)
+        }
+        None => (None, extensions_page_body(model, theme)),
+    };
 
     // Action names lead and chords trail; clicking a chord records a new one.
     let mut shortcuts_body = column![].spacing(sp.sm()).width(Length::Fill);
@@ -367,6 +379,13 @@ pub(crate) fn view_settings<'a>(
         // Keeps the outgoing pixels while withdrawn from input, focus and AT;
         // `.on_exit_settled(..)` retires exactly the painted generation.
         .presentation_open(showing);
+    if let (Some(answers), Some(title)) =
+        (review_answers, crate::dialog::package_review_title(model))
+    {
+        settings = settings
+            .subpage(title, Msg::CancelExtensionReview)
+            .pinned(answers);
+    }
     // Resetting every shortcut sits in the footer while the Shortcuts page is
     // shown, so it stays reachable as the rows scroll.
     let shortcuts_shown = model.settings_page == SettingsSection::Shortcuts;

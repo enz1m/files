@@ -1,9 +1,11 @@
 use super::*;
-use crate::extensions::{Change, SettingKind, Worker};
+use crate::extensions::{Change, Permission, Prepared, SettingKind, Worker};
 use enzui_services::extension_package::{DraftValue, SettingField, SettingsDraft};
 use enzui_widgets::dialog_actions::dialog_action;
 use enzui_widgets::form::{FormRow, enz_form, form_break, form_field, form_row};
 use enzui_widgets::preferences_row::enz_preferences_row;
+use enzui_widgets::reflow_pair::{PairArm, reflow_pair};
+use enzui_widgets::row_card::{enz_row_card, enz_row_page, enz_row_section};
 use enzui_widgets::task_dialog::enz_task_dialog;
 use enzui_widgets::text_field::enz_text_field_owned;
 use enzui_widgets::toggle::enz_toggle;
@@ -21,7 +23,7 @@ pub(super) fn row_icon<'a>(icon: &'a str, label: String, on_press: Msg) -> Eleme
 }
 
 // The installed extensions, the install and restore actions, and any pending
-// package review or removal confirmation.
+// removal confirmation.
 pub(super) fn management<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg> {
     let catalog = &model.shared.extensions;
     let enabled = !catalog.busy && catalog.root.is_some();
@@ -107,16 +109,11 @@ pub(super) fn management<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'
         );
     }
 
-    let mut body = column![enzui_widgets::row_card::enz_row_card(
-        rows.into_iter().enumerate()
-    )]
-    .spacing(theme.spacing.md())
-    .width(Length::Fill);
+    let mut body = column![enz_row_card(rows.into_iter().enumerate())]
+        .spacing(theme.spacing.md())
+        .width(Length::Fill);
     if let Some(error) = &catalog.error {
         body = body.push(enz_text(error).tone(TextTone::Danger).into_element());
-    }
-    if let Some(review) = package_review(model, theme, enabled) {
-        body = body.push(review);
     }
     if let Some(id) = &catalog.remove {
         let name = catalog
@@ -158,106 +155,156 @@ pub(super) fn management<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'
     body.into()
 }
 
-// The review of a package chosen for install or update.
-fn package_review<'a>(
-    model: &'a Model,
-    theme: &'a EnzTheme,
-    enabled: bool,
-) -> Option<Element<'a, Msg>> {
+// The title of the page that reviews a package chosen for install or update,
+// when there is one.
+pub(crate) fn package_review_title(model: &Model) -> Option<&'static str> {
     let catalog = &model.shared.extensions;
-    let package = catalog.pending.as_ref()?;
-    let m = &package.manifest;
-    let update = catalog.entries.iter().find(|e| e.id == m.id);
-    let label = if update.is_some() {
-        crate::i18n::tr("Update extension")
+    let id = &catalog.pending.as_ref()?.manifest.id;
+    Some(if catalog.entries.iter().any(|e| e.id == *id) {
+        crate::i18n::tr("Extension update")
     } else {
-        crate::i18n::tr("Install extension")
-    };
-    let mut review = column![
+        crate::i18n::tr("New extension")
+    })
+}
+
+// The review of a package chosen for install or update: what the extension
+// does, what it may use and where it is from. The first part has the answers
+// and stays above the second, which scrolls.
+pub(crate) fn package_review<'a>(
+    model: &'a Model,
+    package: &'a Prepared,
+) -> (Element<'a, Msg>, Element<'a, Msg>) {
+    const ICON: f32 = 56.0;
+    let catalog = &model.shared.extensions;
+    let m = &package.manifest;
+    let installed = catalog.entries.iter().find(|e| e.id == m.id);
+    let incompatible = m.compatibility();
+    let text_scale = enzui_theme::text_scale::effective();
+
+    let icon = enz_surface(
+        iced::widget::container(
+            enz_icon("puzzle")
+                .size(ICON / 2.0)
+                .tint_theme_tone(IconTone::Accent)
+                .into_element(),
+        )
+        .center(ICON),
+    )
+    .tone(SurfaceTone::AccentSoft)
+    .radius(ICON / 2.0)
+    .into_element();
+    let name = column![
+        enz_text(&m.name)
+            .size(TextSize::Title3)
+            .weight_rung(enzui_theme::WeightRung::Semibold)
+            .heading(HeadingLevel::Section),
         enz_text(crate::i18n::format(
-            "files-review-408b5f87",
-            &[("arg0", m.name.clone())]
-        ))
-        .size(TextSize::Body)
-        .into_element(),
-        enz_text(crate::i18n::format(
-            "files-extension-author-version",
-            &[("author", m.author.clone()), ("version", m.version.clone())]
+            "files-extension-version-author",
+            &[("version", m.version.clone()), ("author", m.author.clone())],
         ))
         .size(TextSize::Caption)
-        .into_element(),
-        enz_text(&m.description)
-            .size(TextSize::Caption)
-            .into_element()
+        .tone(TextTone::Muted),
     ]
-    .spacing(theme.spacing.sm())
+    .spacing(SpaceToken::Xs.px() / 2.0)
     .width(Length::Fill);
-    if let Some(old) = update.and_then(|e| e.manifest.as_ref()) {
-        review = review.push(
-            enz_text(crate::i18n::format(
-                "files-replaces-version-by-the-update-starts-572a249c",
-                &[
-                    ("arg0", (old.version).clone()),
-                    ("arg1", (old.author).clone()),
-                ],
-            ))
-            .size(TextSize::Caption)
-            .into_element(),
-        );
-    }
-    if matches!(m.worker, Worker::Native { .. }) {
-        review = review.push(enz_text(crate::i18n::tr("Native extensions run with your account’s permissions. Install only extensions from authors you trust.")).size(TextSize::Caption).into_element());
-    }
-    if !m.permissions.is_empty() {
-        review = review.push(
-            enz_text(crate::i18n::format(
-                "files-host-access-5b6cba8d",
-                &[(
-                    "arg0",
-                    (m.permissions
-                        .iter()
-                        .map(|p| match p {
-                            crate::extensions::Permission::Clipboard => {
-                                crate::i18n::tr("copy text to clipboard")
-                            }
-                            crate::extensions::Permission::Navigate => {
-                                crate::i18n::tr("open local folders")
-                            }
-                        })
-                        .collect::<Vec<_>>()
-                        .join(", ")),
-                )],
-            ))
-            .size(TextSize::Caption)
-            .into_element(),
-        );
-    }
-    if let Some(reason) = m.compatibility() {
-        review = review.push(
-            enz_text(reason)
-                .size(TextSize::Caption)
-                .tone(TextTone::Danger)
-                .into_element(),
-        );
-    }
-    review = review.push(
-        row![
-            enz_button(label, Msg::ConfirmInstallExtension)
-                .kind(ButtonKind::Accent)
-                .enabled(enabled)
-                .into_element(),
-            enz_button(crate::i18n::tr("Cancel"), Msg::CancelExtensionReview)
-                .kind(ButtonKind::Quiet)
-                .enabled(!catalog.busy)
-                .into_element()
-        ]
-        .mirrored(crate::i18n::rtl())
-        .spacing(theme.spacing.sm()),
+    let answers = row![
+        enz_button(crate::i18n::tr("Cancel"), Msg::CancelExtensionReview)
+            .kind(ButtonKind::Quiet)
+            .enabled(!catalog.busy),
+        enz_button(
+            crate::i18n::tr(if installed.is_some() {
+                "Update"
+            } else {
+                "Install"
+            }),
+            Msg::ConfirmInstallExtension,
+        )
+        .kind(ButtonKind::Accent)
+        .enabled(!catalog.busy && catalog.root.is_some() && incompatible.is_none()),
+    ]
+    .mirrored(crate::i18n::rtl())
+    .spacing(SpaceToken::Sm.px());
+    let head = reflow_pair(
+        row![icon, name]
+            .mirrored(crate::i18n::rtl())
+            .spacing(SpaceToken::Md.px())
+            .align_y(Alignment::Center),
+        answers,
+        text_scale.apply_px(400.0),
+        PairArm {
+            spacing: SpaceToken::Md.px(),
+            align: Alignment::Center,
+            leading_width: Length::Fill,
+            ..PairArm::default()
+        },
+        PairArm {
+            spacing: SpaceToken::Md.px(),
+            align: Alignment::End,
+            ..PairArm::default()
+        },
     );
-    Some(
-        enz_preferences_group(review)
-            .title(crate::i18n::tr("Package review"))
+
+    let mut about = column![enz_text(&m.description)].spacing(SpaceToken::Sm.px());
+    if let Some(reason) = incompatible {
+        about = about.push(enz_text(reason).tone(TextTone::Danger));
+    }
+
+    let labels: Vec<_> = m.actions.iter().map(|a| a.label.as_str()).collect();
+    let mut abilities = vec![
+        enz_preferences_row(crate::i18n::tr("Add to the right-click menu"))
+            .icon("square-menu")
+            .subtitle(labels.join(" · "))
+            .subtitle_wrap(true)
             .into_element(),
+    ];
+    abilities.extend(m.permissions.iter().map(|permission| {
+        let (icon, label) = match permission {
+            Permission::Clipboard => ("clipboard", crate::i18n::tr("Copy text to the clipboard")),
+            Permission::Navigate => ("folder-open", crate::i18n::tr("Open folders")),
+        };
+        enz_preferences_row(label).icon(icon).into_element()
+    }));
+    let mut can = enz_row_section(enz_row_card(abilities.into_iter().enumerate()))
+        .title(crate::i18n::tr("It can"));
+    if matches!(m.worker, Worker::Native { .. }) {
+        can = can.note(crate::i18n::tr(
+            "It runs with your account’s rights, so it can also reach your files. Install it only if you trust the author.",
+        ));
+    }
+
+    let mut facts = vec![
+        (crate::i18n::tr("Author"), m.author.clone()),
+        (crate::i18n::tr("Version"), m.version.clone()),
+    ];
+    if let Some(old) = installed.and_then(|e| e.manifest.as_ref()) {
+        facts.push((
+            crate::i18n::tr("Installed now"),
+            crate::i18n::format(
+                "files-extension-version-author",
+                &[
+                    ("version", old.version.clone()),
+                    ("author", old.author.clone()),
+                ],
+            ),
+        ));
+    }
+    facts.push((crate::i18n::tr("File"), package.file_name.clone()));
+    let details = enz_row_section(enz_row_card(
+        facts
+            .into_iter()
+            .map(|(label, value)| enz_labeled_content(label).value(value).into_element())
+            .enumerate(),
+    ))
+    .title(crate::i18n::tr("Details"))
+    .note(crate::i18n::tr(if installed.is_some() {
+        "The update is off until you turn it on in Extensions."
+    } else {
+        "It is off until you turn it on in Extensions."
+    }));
+
+    (
+        head.into(),
+        enz_row_page([about.into(), can.into(), details.into()]),
     )
 }
 

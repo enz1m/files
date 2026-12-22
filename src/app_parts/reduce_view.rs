@@ -484,6 +484,9 @@ impl App {
             unreachable!("misrouted message in view_view_settings_exit_settled");
         };
         settings_surface::finish_exit(self, key);
+        if !self.model.view_settings_open {
+            self.model.shared.extensions.pending = None;
+        }
         Task::none()
     }
 
@@ -538,6 +541,7 @@ impl App {
     // recording.
     fn close_settings_subpages(&mut self) {
         self.close_extension_settings();
+        self.model.shared.extensions.pending = None;
         self.model.shortcut_capture = None;
         self.model.shortcut_feedback = None;
     }

@@ -76,6 +76,15 @@ impl App {
             {
                 Task::none()
             }
+            // Escape leaves the page that reviews an extension before Settings.
+            Msg::DialogEvent(ModalHostEvent::Dismissed(
+                enzui_core::modal::DismissCause::Escape,
+            )) if dialog_before == Some(ActiveGenericDialog::ViewSettings)
+                && self.model.reviews_extension() =>
+            {
+                self.model.shared.extensions.pending = None;
+                Task::none()
+            }
             Msg::DialogEvent(ModalHostEvent::Dismissed(cause)) if !self.dialogs.is_empty() => {
                 let key = self.dialogs.topmost().cloned().expect("open stack");
                 let (closed, focus) = self.dialogs.dismiss(&key, cause);

@@ -130,6 +130,7 @@ fn delete_warning(count: usize) -> &'static str {
 mod extensions;
 pub(crate) use extensions::{
     DOWNLOADS_SETTINGS, downloads_settings, extension_settings, extension_settings_invoker_id,
+    package_review, package_review_title,
 };
 #[path = "dialog/history_dialogs.rs"]
 mod history_dialogs;

@@ -519,6 +519,12 @@ impl Model {
             })
     }
 
+    // Whether Settings shows the page that reviews a package before installing.
+    pub(crate) fn reviews_extension(&self) -> bool {
+        self.settings_page == crate::model::SettingsSection::Extensions
+            && self.shared.extensions.pending.is_some()
+    }
+
     pub(crate) fn close_properties(&mut self) {
         self.properties = None;
     }

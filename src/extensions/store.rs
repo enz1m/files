@@ -10,6 +10,8 @@ pub(crate) const PACKAGE_LIMIT: u64 = 64 * 1024 * 1024;
 pub(crate) struct Prepared {
     pub(crate) manifest: Manifest,
     pub(crate) files: BTreeMap<String, Vec<u8>>,
+    // The name of the package file, without the folder it is in.
+    pub(crate) file_name: String,
 }
 
 fn read_file(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
@@ -42,6 +44,9 @@ impl Prepared {
         let out = Self {
             manifest: Manifest::parse(files.get("manifest.json").ok_or("Missing manifest.json")?)?,
             files,
+            file_name: path
+                .file_name()
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
         };
         if let Worker::Native { program, .. } = &out.manifest.worker
             && !out.files.contains_key(program)
