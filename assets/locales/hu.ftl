@@ -103,7 +103,7 @@ files-browse-position = { "Verzió: " }{ $index }{ " / " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Korábbi verziók böngészése" }
 files-browse-previous-versions-d094a6fc = { "Korábbi verziók böngészése…" }
 files-browse-your-network-0bd10815 = { "Hálózat böngészése" }
-files-built-for-target-install-a-version-4085577e = { "Erre készült: " }{ $target }{ "; telepítsen ehhez való verziót: " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Ez a verzió ehhez készült: { $target }. Ennek a számítógépnek ilyen kell: { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Beépített funkciók" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; a visszagörgetés sikertelen (" }{ $rollback }{ "). A forrás megőrizve itt: " }{ $stage }{ "; kézi helyreállítás szükséges." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "Összes kijelölése" }
 files-label-d4711af71922 = { "Már van fájl ezzel a névvel" }
 files-label-d534be829e32 = { "Videó" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Végrehajtás" }
+files-label-eae47ccdd51f = { "Futtatás" }
 files-label-f740959c0805 = { "Hálózati megosztások felderítése, csatlakoztatása, csatolása és leválasztása a GVfs segítségével." }
 files-label-f74ea13e1359 = { "Mindig ez az alkalmazás" }
 files-label-f8b32f4e92bd = { "Telepítve" }
@@ -1049,6 +1049,20 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " a Kukába helyezve, " }{ $f }{ " sikertelen" }
 files-moved-name-to-trash-4d5d36b2 = { "A(z) " }{ $name }{ " a Kukába helyezve" }
+files-stopped-nothing-moved = Leállítva. Semmi sem lett áthelyezve.
+files-stopped-nothing-copied = Leállítva. Semmi sem lett átmásolva.
+files-stopped-moved = { $done ->
+    [one] Leállítva. { $total } elemből { $done } áthelyezve.
+   *[other] Leállítva. { $total } elemből { $done } áthelyezve.
+}
+files-stopped-copied = { $done ->
+    [one] Leállítva. { $total } elemből { $done } átmásolva.
+   *[other] Leállítva. { $total } elemből { $done } átmásolva.
+}
+files-stopped-partly-moved = Leállítva. A mappa néhány fájlja át lett helyezve.
+files-stopped-partly-copied = Leállítva. A mappa néhány fájlja át lett másolva.
+files-copy-name = { $name } másolása
+files-name-has-slash = A név nem tartalmazhat „/” jelet
 files-replace-name = { "A(z) " }{ $name }{ " cseréje" }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] { $count } elem áthelyezése a Kukába
@@ -1860,6 +1874,7 @@ files-filesystem-read-only = { "A fájlrendszer csak olvasható" }
 files-not-enough-disk-space = { "Nincs elég lemezterület" }
 files-drives = { "Meghajtók" }
 files-compress = { "Tömörítés" }
+files-last-folder-is-gone-showing-home = „{ $folder }” már nem létezik. Helyette a saját mappa látható.
 files-conflict-replace = { "Lecseréli ezt: „" }{ $name }{ "”?" }
 files-conflict-merge = { "Egyesíti ezt: „" }{ $name }{ "”?" }
 files-conflict-already-in = { "Már itt van: " }{ $folder }
@@ -1874,3 +1889,42 @@ files-properties-location = { "Hely" }
 files-downloads-limit-unit = { "KiB/s, 0 = korlátlan" }
 files-downloads-at-once = { "Egyidejű letöltések" }
 files-downloads-at-once-range = { "1–16" }
+files-blocked-rename-back = { $name } nem nevezhető vissza erre: { $to }
+files-blocked-rename-again = { $name } nem nevezhető át újra erre: { $to }
+files-blocked-bring-back = { $name } nem hozható vissza
+files-blocked-trash-again = { $name } nem helyezhető újra a Kukába
+files-blocked-move-back = { $name } nem helyezhető vissza
+files-blocked-move-again = { $name } nem helyezhető át újra
+files-blocked-remove-copy = A másolat nem távolítható el: { $name }
+files-blocked-unreplace = A lecserélt fájl nem hozható vissza: { $name }
+files-blocked-replace-again = { $name } nem cserélhető le újra
+files-conflict-gone = { $name } már nincs itt: { $folder }.
+files-conflict-other-file = { $name } itt: { $folder } azóta módosult vagy lecserélődött.
+files-conflict-name-taken = Már van { $name } itt: { $folder }.
+files-conflict-folder-gone = A(z) { $folder } mappa már nem létezik.
+files-conflict-not-in-trash = Már nincs a Kukában.
+files-conflict-changed-meanwhile = Valami más egyszerre módosította a fájlokat. Keresse ezt: { $name }, itt: { $folder }.
+files-conflict-trash-record-stuck = A Kukát nem sikerült frissíteni, ezért még mindig a Kukában van.
+files-conflict-trash-record-changed = A Kukában lévő bejegyzése megváltozott, ezért még mindig a Kukában van.
+files-conflict-trash-still-listed = Visszakerült a mappájába, de lehet, hogy a Kukában is látszik még.
+files-conflict-trash-record-taken = Egy másik elem útban van a Kukában, ezért a mappájában marad.
+files-conflict-trash-not-writable = A Kukát nem sikerült frissíteni, ezért a mappájában marad.
+files-conflict-trash-not-listed = A Kukában van, de lehet, hogy ott nem látszik.
+files-rename-files = { $count ->
+    [one] { $count } fájl átnevezése
+   *[other] { $count } fájl átnevezése
+}
+files-rename-items = { $count ->
+    [one] { $count } elem átnevezése
+   *[other] { $count } elem átnevezése
+}
+files-rename-some-change = { $total } névből { $count } változik.
+files-open-with-title = { $name } megnyitása ezzel
+files-open-with-files = { $count } fájl
+files-open-with-looking = Alkalmazások keresése ehhez: { $kind }.
+files-open-with-none = Egyik alkalmazás sem jelzi, hogy megnyitja ezt: { $kind }. Ezek bármelyikét kipróbálhatja.
+files-open-with-one = Egy alkalmazás nyitja meg ezt: { $kind }. Keressen, ha másikat szeretne.
+files-open-with-many = { $count } alkalmazás nyitja meg ezt: { $kind }. Keressen, ha másikat szeretne.
+files-open-with-always = Mindig ez az alkalmazás ehhez: { $kind }
+files-open-with-used = { $days } napja használta
+files-extension-version-author = { $version } verzió · { $author }

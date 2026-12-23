@@ -103,7 +103,7 @@ files-browse-position = { "Version " }{ $index }{ " sur " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Parcourir les versions précédentes" }
 files-browse-previous-versions-d094a6fc = { "Parcourir les versions précédentes…" }
 files-browse-your-network-0bd10815 = { "Parcourir votre réseau" }
-files-built-for-target-install-a-version-4085577e = { "Compilé pour " }{ $target }{ " ; installez une version pour " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Cette version est pour { $target }. Cet ordinateur en nécessite une pour { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Fonctionnalités intégrées" }
 files-bulk-rename-failure-details = { $summary }{ " : " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ " ; l’annulation a échoué (" }{ $rollback }{ "). Source conservée dans " }{ $stage }{ " ; récupération manuelle nécessaire." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "Tout sélectionner" }
 files-label-d4711af71922 = { "Un fichier porte déjà ce nom" }
 files-label-d534be829e32 = { "Vidéo" }
 files-label-detail = { $title } : { $detail }
-files-label-eae47ccdd51f = { "Exécution" }
+files-label-eae47ccdd51f = { "Exécuter" }
 files-label-f740959c0805 = { "Découvrir, connecter, monter et démonter des partages réseau via GVfs." }
 files-label-f74ea13e1359 = { "Toujours cette application" }
 files-label-f8b32f4e92bd = { "Installées" }
@@ -1049,6 +1049,20 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " mis à la corbeille, " }{ $f }{ " en échec" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " mis à la corbeille" }
+files-stopped-nothing-moved = Arrêté. Rien n’a été déplacé.
+files-stopped-nothing-copied = Arrêté. Rien n’a été copié.
+files-stopped-moved = { $done ->
+    [one] Arrêté. { $done } élément sur { $total } a été déplacé.
+   *[other] Arrêté. { $done } éléments sur { $total } ont été déplacés.
+}
+files-stopped-copied = { $done ->
+    [one] Arrêté. { $done } élément sur { $total } a été copié.
+   *[other] Arrêté. { $done } éléments sur { $total } ont été copiés.
+}
+files-stopped-partly-moved = Arrêté. Certains fichiers du dossier ont été déplacés.
+files-stopped-partly-copied = Arrêté. Certains fichiers du dossier ont été copiés.
+files-copy-name = Copier { $name }
+files-name-has-slash = Un nom ne peut pas contenir « / »
 files-replace-name = { "Remplacer " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Mise à la corbeille de { $count } élément
@@ -1860,6 +1874,7 @@ files-filesystem-read-only = { "Le système de fichiers est en lecture seule" }
 files-not-enough-disk-space = { "Espace disque insuffisant" }
 files-drives = { "Disques" }
 files-compress = { "Compresser" }
+files-last-folder-is-gone-showing-home = « { $folder } » n’existe plus. Le dossier personnel est affiché à la place.
 files-conflict-replace = { "Remplacer « " }{ $name }{ " » ?" }
 files-conflict-merge = { "Fusionner « " }{ $name }{ " » ?" }
 files-conflict-already-in = { "Déjà dans " }{ $folder }
@@ -1874,3 +1889,42 @@ files-properties-location = { "Emplacement" }
 files-downloads-limit-unit = { "Kio/s, 0 = illimitée" }
 files-downloads-at-once = { "Téléchargements simultanés" }
 files-downloads-at-once-range = { "De 1 à 16" }
+files-blocked-rename-back = Impossible de redonner à { $name } le nom { $to }
+files-blocked-rename-again = Impossible de renommer à nouveau { $name } en { $to }
+files-blocked-bring-back = Impossible de récupérer { $name }
+files-blocked-trash-again = Impossible de remettre { $name } à la corbeille
+files-blocked-move-back = Impossible de remettre { $name } à sa place
+files-blocked-move-again = Impossible de déplacer à nouveau { $name }
+files-blocked-remove-copy = Impossible de supprimer la copie { $name }
+files-blocked-unreplace = Impossible de récupérer { $name }, qui a été remplacé
+files-blocked-replace-again = Impossible de remplacer à nouveau { $name }
+files-conflict-gone = { $name } n’est plus dans { $folder }.
+files-conflict-other-file = { $name } dans { $folder } a été modifié ou remplacé depuis.
+files-conflict-name-taken = Il y a déjà un élément { $name } dans { $folder }.
+files-conflict-folder-gone = Le dossier { $folder } n’existe plus.
+files-conflict-not-in-trash = Il n’est plus dans la corbeille.
+files-conflict-changed-meanwhile = Autre chose a modifié les fichiers en même temps. Cherchez { $name } dans { $folder }.
+files-conflict-trash-record-stuck = La corbeille n’a pas pu être mise à jour ; l’élément y est donc encore.
+files-conflict-trash-record-changed = Son entrée dans la corbeille a été modifiée ; l’élément y est donc encore.
+files-conflict-trash-still-listed = Il est de retour dans son dossier, mais peut encore apparaître dans la corbeille.
+files-conflict-trash-record-taken = Un autre élément de la corbeille gêne ; il reste donc dans son dossier.
+files-conflict-trash-not-writable = La corbeille n’a pas pu être mise à jour ; il reste donc dans son dossier.
+files-conflict-trash-not-listed = Il est dans la corbeille, mais peut ne pas y apparaître.
+files-rename-files = { $count ->
+    [one] Renommer { $count } fichier
+   *[other] Renommer { $count } fichiers
+}
+files-rename-items = { $count ->
+    [one] Renommer { $count } élément
+   *[other] Renommer { $count } éléments
+}
+files-rename-some-change = { $count } noms sur { $total } changent.
+files-open-with-title = Ouvrir { $name } avec
+files-open-with-files = { $count } fichiers
+files-open-with-looking = Recherche d’applications qui ouvrent { $kind }.
+files-open-with-none = Aucune application n’indique ouvrir { $kind }. Vous pouvez essayer l’une de celles-ci.
+files-open-with-one = Une application ouvre { $kind }. Recherchez pour en trouver d’autres.
+files-open-with-many = { $count } applications ouvrent { $kind }. Recherchez pour en trouver d’autres.
+files-open-with-always = Toujours utiliser cette application pour { $kind }
+files-open-with-used = Utilisée il y a { $days } jours
+files-extension-version-author = Version { $version } · { $author }

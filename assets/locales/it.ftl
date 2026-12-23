@@ -103,7 +103,7 @@ files-browse-position = { "Versione " }{ $index }{ " di " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Sfoglia le versioni precedenti" }
 files-browse-previous-versions-d094a6fc = { "Sfoglia le versioni precedenti…" }
 files-browse-your-network-0bd10815 = { "Sfoglia la rete" }
-files-built-for-target-install-a-version-4085577e = { "Compilato per " }{ $target }{ "; installa una versione per " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Questa versione è per { $target }. Questo computer ne richiede una per { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Funzionalità integrate" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; ripristino non riuscito (" }{ $rollback }{ "). Origine conservata in " }{ $stage }{ "; è necessario un recupero manuale." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "Seleziona tutto" }
 files-label-d4711af71922 = { "Un file ha già questo nome" }
 files-label-d534be829e32 = { "Video" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Esecuzione" }
+files-label-eae47ccdd51f = { "Esegui" }
 files-label-f740959c0805 = { "Rileva, connetti, monta e smonta condivisioni di rete tramite GVfs." }
 files-label-f74ea13e1359 = { "Sempre questa app" }
 files-label-f8b32f4e92bd = { "Installate" }
@@ -1049,6 +1049,20 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Spostati " }{ $n }{ " nel Cestino, " }{ $f }{ " non riusciti" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " spostato nel Cestino" }
+files-stopped-nothing-moved = Interrotto. Non è stato spostato nulla.
+files-stopped-nothing-copied = Interrotto. Non è stato copiato nulla.
+files-stopped-moved = { $done ->
+    [one] Interrotto. È stato spostato { $done } elemento su { $total }.
+   *[other] Interrotto. Sono stati spostati { $done } elementi su { $total }.
+}
+files-stopped-copied = { $done ->
+    [one] Interrotto. È stato copiato { $done } elemento su { $total }.
+   *[other] Interrotto. Sono stati copiati { $done } elementi su { $total }.
+}
+files-stopped-partly-moved = Interrotto. Alcuni file della cartella sono stati spostati.
+files-stopped-partly-copied = Interrotto. Alcuni file della cartella sono stati copiati.
+files-copy-name = Copia { $name }
+files-name-has-slash = Un nome non può contenere “/”
 files-replace-name = { "Sostituisci " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Spostamento di { $count } elemento nel Cestino
@@ -1860,6 +1874,7 @@ files-filesystem-read-only = { "Il file system è di sola lettura" }
 files-not-enough-disk-space = { "Spazio su disco insufficiente" }
 files-drives = { "Unità" }
 files-compress = { "Comprimi" }
+files-last-folder-is-gone-showing-home = “{ $folder }” non esiste più. Viene mostrata la cartella personale.
 files-conflict-replace = { "Sostituire “" }{ $name }{ "”?" }
 files-conflict-merge = { "Unire “" }{ $name }{ "”?" }
 files-conflict-already-in = { "Già in " }{ $folder }
@@ -1874,3 +1889,42 @@ files-properties-location = { "Posizione" }
 files-downloads-limit-unit = { "KiB/s, 0 = illimitato" }
 files-downloads-at-once = { "Download simultanei" }
 files-downloads-at-once-range = { "Da 1 a 16" }
+files-blocked-rename-back = Impossibile ridare a { $name } il nome { $to }
+files-blocked-rename-again = Impossibile rinominare di nuovo { $name } in { $to }
+files-blocked-bring-back = Impossibile recuperare { $name }
+files-blocked-trash-again = Impossibile spostare di nuovo { $name } nel Cestino
+files-blocked-move-back = Impossibile riportare { $name } al suo posto
+files-blocked-move-again = Impossibile spostare di nuovo { $name }
+files-blocked-remove-copy = Impossibile rimuovere la copia { $name }
+files-blocked-unreplace = Impossibile recuperare { $name }, che è stato sostituito
+files-blocked-replace-again = Impossibile sostituire di nuovo { $name }
+files-conflict-gone = { $name } non è più in { $folder }.
+files-conflict-other-file = { $name } in { $folder } è stato modificato o sostituito nel frattempo.
+files-conflict-name-taken = In { $folder } c’è già { $name }.
+files-conflict-folder-gone = La cartella { $folder } non esiste più.
+files-conflict-not-in-trash = Non è più nel Cestino.
+files-conflict-changed-meanwhile = Qualcos’altro ha modificato i file nello stesso momento. Cerca { $name } in { $folder }.
+files-conflict-trash-record-stuck = Non è stato possibile aggiornare il Cestino, quindi è ancora nel Cestino.
+files-conflict-trash-record-changed = La sua voce nel Cestino è stata modificata, quindi è ancora nel Cestino.
+files-conflict-trash-still-listed = È tornato nella sua cartella, ma potrebbe comparire ancora nel Cestino.
+files-conflict-trash-record-taken = Un altro elemento nel Cestino è d’intralcio, quindi resta nella sua cartella.
+files-conflict-trash-not-writable = Non è stato possibile aggiornare il Cestino, quindi resta nella sua cartella.
+files-conflict-trash-not-listed = È nel Cestino, ma potrebbe non comparire nell’elenco.
+files-rename-files = { $count ->
+    [one] Rinomina { $count } file
+   *[other] Rinomina { $count } file
+}
+files-rename-items = { $count ->
+    [one] Rinomina { $count } elemento
+   *[other] Rinomina { $count } elementi
+}
+files-rename-some-change = Cambiano { $count } nomi su { $total }.
+files-open-with-title = Apri { $name } con
+files-open-with-files = { $count } file
+files-open-with-looking = Ricerca di app che aprono { $kind }.
+files-open-with-none = Nessuna app dichiara di aprire { $kind }. Puoi provare una di queste.
+files-open-with-one = Un’app apre { $kind }. Cerca per trovarne altre.
+files-open-with-many = { $count } app aprono { $kind }. Cerca per trovarne altre.
+files-open-with-always = Usa sempre questa app per { $kind }
+files-open-with-used = Usata { $days } giorni fa
+files-extension-version-author = Versione { $version } · { $author }

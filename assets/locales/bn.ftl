@@ -103,7 +103,7 @@ files-browse-position = { "Version " }{ $index }{ " of " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Browse Previous Versions" }
 files-browse-previous-versions-d094a6fc = { "Browse Previous Versions…" }
 files-browse-your-network-0bd10815 = { "Browse your network" }
-files-built-for-target-install-a-version-4085577e = { "Built for " }{ $target }{ "; install a version for " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = এই সংস্করণ { $target }-এর জন্য। এই কম্পিউটারের { $arg0 }-{ $arg1 }-এর সংস্করণ দরকার।
 files-built-in-features-a28d0972 = { "Built-in features" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; rollback failed (" }{ $rollback }{ "). Source retained at " }{ $stage }{ "; manual recovery required." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "Select All" }
 files-label-d4711af71922 = { "A file already has this name" }
 files-label-d534be829e32 = { "Video" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Exec" }
+files-label-eae47ccdd51f = { "চালান" }
 files-label-f740959c0805 = { "Discover, connect to, mount, and unmount network shares through GVfs." }
 files-label-f74ea13e1359 = { "Always this app" }
 files-label-f8b32f4e92bd = { "Installed" }
@@ -1049,6 +1049,20 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Moved " }{ $n }{ " to Trash, " }{ $f }{ " failed" }
 files-moved-name-to-trash-4d5d36b2 = { "Moved " }{ $name }{ " to Trash" }
+files-stopped-nothing-moved = থামানো হয়েছে। কিছুই সরানো হয়নি।
+files-stopped-nothing-copied = থামানো হয়েছে। কিছুই কপি করা হয়নি।
+files-stopped-moved = { $done ->
+    [one] থামানো হয়েছে। { $total }টির মধ্যে { $done }টি আইটেম সরানো হয়েছে।
+   *[other] থামানো হয়েছে। { $total }টির মধ্যে { $done }টি আইটেম সরানো হয়েছে।
+}
+files-stopped-copied = { $done ->
+    [one] থামানো হয়েছে। { $total }টির মধ্যে { $done }টি আইটেম কপি হয়েছে।
+   *[other] থামানো হয়েছে। { $total }টির মধ্যে { $done }টি আইটেম কপি হয়েছে।
+}
+files-stopped-partly-moved = থামানো হয়েছে। ফোল্ডারের কিছু ফাইল সরানো হয়েছে।
+files-stopped-partly-copied = থামানো হয়েছে। ফোল্ডারের কিছু ফাইল কপি হয়েছে।
+files-copy-name = { $name } কপি করুন
+files-name-has-slash = নামে “/” থাকতে পারে না
 files-replace-name = { "Replace " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
         [one]{ $count } আইটেমটি ট্র্যাশে সরানো হচ্ছে
@@ -1862,6 +1876,7 @@ files-filesystem-read-only = { "ফাইল সিস্টেমটি শু�
 files-not-enough-disk-space = { "পর্যাপ্ত ডিস্ক স্পেস নেই" }
 files-drives = { "ড্রাইভ" }
 files-compress = { "সংকুচিত করুন" }
+files-last-folder-is-gone-showing-home = “{ $folder }” আর নেই। এর বদলে হোম দেখানো হচ্ছে।
 files-conflict-replace = { "“" }{ $name }{ "” প্রতিস্থাপন করবেন?" }
 files-conflict-merge = { "“" }{ $name }{ "” একত্র করবেন?" }
 files-conflict-already-in = { $folder }{ "-এ আগে থেকেই আছে" }
@@ -1876,3 +1891,42 @@ files-properties-location = { "অবস্থান" }
 files-downloads-limit-unit = { "KiB/s, 0 = সীমাহীন" }
 files-downloads-at-once = { "একসঙ্গে ডাউনলোড" }
 files-downloads-at-once-range = { "১ থেকে ১৬" }
+files-blocked-rename-back = { $name }-এর নাম আবার আগের { $to } করা যায়নি
+files-blocked-rename-again = { $name }-এর নাম আবার { $to } করা যায়নি
+files-blocked-bring-back = { $name } ফিরিয়ে আনা যায়নি
+files-blocked-trash-again = { $name } আবার ট্র্যাশে সরানো যায়নি
+files-blocked-move-back = { $name } আগের জায়গায় ফেরানো যায়নি
+files-blocked-move-again = { $name } আবার সরানো যায়নি
+files-blocked-remove-copy = কপি { $name } মুছে ফেলা যায়নি
+files-blocked-unreplace = প্রতিস্থাপিত { $name } ফিরিয়ে আনা যায়নি
+files-blocked-replace-again = { $name } আবার প্রতিস্থাপন করা যায়নি
+files-conflict-gone = { $name } আর { $folder }-এ নেই।
+files-conflict-other-file = { $folder }-এর { $name } এরপর বদলানো বা প্রতিস্থাপন করা হয়েছে।
+files-conflict-name-taken = { $folder }-এ আগে থেকেই { $name } আছে।
+files-conflict-folder-gone = { $folder } ফোল্ডারটি আর নেই।
+files-conflict-not-in-trash = এটি আর ট্র্যাশে নেই।
+files-conflict-changed-meanwhile = অন্য কিছু একই সময়ে ফাইলগুলো বদলেছে। { $folder }-এ { $name } খুঁজুন।
+files-conflict-trash-record-stuck = ট্র্যাশ আপডেট করা যায়নি, তাই এটি এখনও ট্র্যাশে আছে।
+files-conflict-trash-record-changed = ট্র্যাশে এর তথ্য বদলে গেছে, তাই এটি এখনও ট্র্যাশে আছে।
+files-conflict-trash-still-listed = এটি তার ফোল্ডারে ফিরে গেছে, তবে এখনও ট্র্যাশে দেখা যেতে পারে।
+files-conflict-trash-record-taken = ট্র্যাশের আরেকটি আইটেম বাধা দিচ্ছে, তাই এটি তার ফোল্ডারেই থাকছে।
+files-conflict-trash-not-writable = ট্র্যাশ আপডেট করা যায়নি, তাই এটি তার ফোল্ডারেই থাকছে।
+files-conflict-trash-not-listed = এটি ট্র্যাশে আছে, তবে সেখানে নাও দেখা যেতে পারে।
+files-rename-files = { $count ->
+    [one] { $count }টি ফাইলের নাম বদলান
+   *[other] { $count }টি ফাইলের নাম বদলান
+}
+files-rename-items = { $count ->
+    [one] { $count }টি আইটেমের নাম বদলান
+   *[other] { $count }টি আইটেমের নাম বদলান
+}
+files-rename-some-change = { $total }টির মধ্যে { $count }টি নাম বদলাবে।
+files-open-with-title = { $name } খুলুন এটি দিয়ে
+files-open-with-files = { $count }টি ফাইল
+files-open-with-looking = { $kind } খোলে এমন অ্যাপ খোঁজা হচ্ছে।
+files-open-with-none = কোনো অ্যাপ জানায় না যে এটি { $kind } খোলে। এগুলোর একটি চেষ্টা করতে পারেন।
+files-open-with-one = একটি অ্যাপ { $kind } খোলে। অন্যগুলো পেতে খুঁজুন।
+files-open-with-many = { $count }টি অ্যাপ { $kind } খোলে। অন্যগুলো পেতে খুঁজুন।
+files-open-with-always = { $kind }-এর জন্য সব সময় এই অ্যাপ ব্যবহার করুন
+files-open-with-used = { $days } দিন আগে ব্যবহৃত
+files-extension-version-author = সংস্করণ { $version } · { $author }

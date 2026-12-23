@@ -206,7 +206,7 @@ files-browse-position = { "Version " }{ $index }{ " von " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Frühere Versionen durchsuchen" }
 files-browse-previous-versions-d094a6fc = { "Frühere Versionen durchsuchen …" }
 files-browse-your-network-0bd10815 = { "Ihr Netzwerk durchsuchen" }
-files-built-for-target-install-a-version-4085577e = { "Erstellt für " }{ $target }{ "; installieren Sie eine Version für " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Diese Version ist für { $target }. Dieser Computer braucht eine für { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Integrierte Funktionen" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; Zurücksetzen fehlgeschlagen (" }{ $rollback }{ "). Quelle unter " }{ $stage }{ " beibehalten; manuelle Wiederherstellung erforderlich." }
@@ -1052,6 +1052,20 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " in den Papierkorb verschoben, " }{ $f }{ " fehlgeschlagen" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " in den Papierkorb verschoben" }
+files-stopped-nothing-moved = Gestoppt. Es wurde nichts verschoben.
+files-stopped-nothing-copied = Gestoppt. Es wurde nichts kopiert.
+files-stopped-moved = { $done ->
+    [one] Gestoppt. { $done } von { $total } Objekten wurde verschoben.
+   *[other] Gestoppt. { $done } von { $total } Objekten wurden verschoben.
+}
+files-stopped-copied = { $done ->
+    [one] Gestoppt. { $done } von { $total } Objekten wurde kopiert.
+   *[other] Gestoppt. { $done } von { $total } Objekten wurden kopiert.
+}
+files-stopped-partly-moved = Gestoppt. Einige Dateien im Ordner wurden verschoben.
+files-stopped-partly-copied = Gestoppt. Einige Dateien im Ordner wurden kopiert.
+files-copy-name = { $name } kopieren
+files-name-has-slash = Ein Name darf kein „/“ enthalten
 files-replace-name = { $name }{ " ersetzen" }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] { $count } Element wird in den Papierkorb verschoben
@@ -1865,6 +1879,7 @@ files-filesystem-read-only = { "Das Dateisystem ist schreibgeschützt" }
 files-not-enough-disk-space = { "Nicht genügend Speicherplatz" }
 files-drives = { "Laufwerke" }
 files-compress = { "Komprimieren" }
+files-last-folder-is-gone-showing-home = „{ $folder }“ gibt es nicht mehr. Stattdessen wird der persönliche Ordner angezeigt.
 files-conflict-replace = { "„" }{ $name }{ "“ ersetzen?" }
 files-conflict-merge = { "„" }{ $name }{ "“ zusammenführen?" }
 files-conflict-already-in = { "Bereits in " }{ $folder }
@@ -1879,3 +1894,42 @@ files-properties-location = { "Speicherort" }
 files-downloads-limit-unit = { "KiB/s, 0 = unbegrenzt" }
 files-downloads-at-once = { "Gleichzeitige Downloads" }
 files-downloads-at-once-range = { "1 bis 16" }
+files-blocked-rename-back = { $name } kann nicht wieder in { $to } umbenannt werden
+files-blocked-rename-again = { $name } kann nicht erneut in { $to } umbenannt werden
+files-blocked-bring-back = { $name } kann nicht zurückgeholt werden
+files-blocked-trash-again = { $name } kann nicht erneut in den Papierkorb verschoben werden
+files-blocked-move-back = { $name } kann nicht zurückverschoben werden
+files-blocked-move-again = { $name } kann nicht erneut verschoben werden
+files-blocked-remove-copy = Die Kopie { $name } kann nicht entfernt werden
+files-blocked-unreplace = Die ersetzte Datei { $name } kann nicht zurückgeholt werden
+files-blocked-replace-again = { $name } kann nicht erneut ersetzt werden
+files-conflict-gone = { $name } ist nicht mehr in { $folder }.
+files-conflict-other-file = { $name } in { $folder } wurde seitdem geändert oder ersetzt.
+files-conflict-name-taken = In { $folder } gibt es bereits { $name }.
+files-conflict-folder-gone = Den Ordner { $folder } gibt es nicht mehr.
+files-conflict-not-in-trash = Es ist nicht mehr im Papierkorb.
+files-conflict-changed-meanwhile = Etwas anderes hat die Dateien gleichzeitig geändert. Suchen Sie { $name } in { $folder }.
+files-conflict-trash-record-stuck = Der Papierkorb konnte nicht aktualisiert werden, daher ist es noch im Papierkorb.
+files-conflict-trash-record-changed = Der Eintrag im Papierkorb wurde geändert, daher ist es noch im Papierkorb.
+files-conflict-trash-still-listed = Es ist wieder in seinem Ordner, wird aber vielleicht noch im Papierkorb angezeigt.
+files-conflict-trash-record-taken = Ein anderes Objekt im Papierkorb ist im Weg, daher bleibt es in seinem Ordner.
+files-conflict-trash-not-writable = Der Papierkorb konnte nicht aktualisiert werden, daher bleibt es in seinem Ordner.
+files-conflict-trash-not-listed = Es ist im Papierkorb, wird dort aber vielleicht nicht angezeigt.
+files-rename-files = { $count ->
+    [one] { $count } Datei umbenennen
+   *[other] { $count } Dateien umbenennen
+}
+files-rename-items = { $count ->
+    [one] { $count } Objekt umbenennen
+   *[other] { $count } Objekte umbenennen
+}
+files-rename-some-change = { $count } von { $total } Namen ändern sich.
+files-open-with-title = { $name } öffnen mit
+files-open-with-files = { $count } Dateien
+files-open-with-looking = Apps werden gesucht, die { $kind } öffnen.
+files-open-with-none = Keine App gibt an, { $kind } zu öffnen. Sie können eine von diesen ausprobieren.
+files-open-with-one = Eine App öffnet { $kind }. Suchen Sie, um andere zu finden.
+files-open-with-many = { $count } Apps öffnen { $kind }. Suchen Sie, um andere zu finden.
+files-open-with-always = Diese App immer für { $kind } verwenden
+files-open-with-used = Vor { $days } Tagen verwendet
+files-extension-version-author = Version { $version } · { $author }

@@ -103,7 +103,7 @@ files-browse-position = { "Versão " }{ $index }{ " de " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Navegar pelas versões anteriores" }
 files-browse-previous-versions-d094a6fc = { "Navegar pelas versões anteriores…" }
 files-browse-your-network-0bd10815 = { "Navegar pela sua rede" }
-files-built-for-target-install-a-version-4085577e = { "Compilado para " }{ $target }{ "; instale uma versão para " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Esta versão é para { $target }. Este computador precisa de uma para { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Recursos integrados" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; a reversão falhou (" }{ $rollback }{ "). Origem mantida em " }{ $stage }{ "; recuperação manual necessária." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "Selecionar tudo" }
 files-label-d4711af71922 = { "Já existe um arquivo com este nome" }
 files-label-d534be829e32 = { "Vídeo" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Execução" }
+files-label-eae47ccdd51f = { "Executar" }
 files-label-f740959c0805 = { "Descubra, conecte, monte e desmonte compartilhamentos de rede pelo GVfs." }
 files-label-f74ea13e1359 = { "Sempre este app" }
 files-label-f8b32f4e92bd = { "Instalada" }
@@ -1049,6 +1049,20 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " movidos para a Lixeira, " }{ $f }{ " com falha" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " movido para a Lixeira" }
+files-stopped-nothing-moved = Interrompido. Nada foi movido.
+files-stopped-nothing-copied = Interrompido. Nada foi copiado.
+files-stopped-moved = { $done ->
+    [one] Interrompido. { $done } de { $total } itens foi movido.
+   *[other] Interrompido. { $done } de { $total } itens foram movidos.
+}
+files-stopped-copied = { $done ->
+    [one] Interrompido. { $done } de { $total } itens foi copiado.
+   *[other] Interrompido. { $done } de { $total } itens foram copiados.
+}
+files-stopped-partly-moved = Interrompido. Alguns arquivos da pasta foram movidos.
+files-stopped-partly-copied = Interrompido. Alguns arquivos da pasta foram copiados.
+files-copy-name = Copiar { $name }
+files-name-has-slash = Um nome não pode ter “/”
 files-replace-name = { "Substituir " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Movendo { $count } item para a Lixeira
@@ -1860,6 +1874,7 @@ files-filesystem-read-only = { "O sistema de arquivos é somente leitura" }
 files-not-enough-disk-space = { "Espaço em disco insuficiente" }
 files-drives = { "Unidades" }
 files-compress = { "Compactar" }
+files-last-folder-is-gone-showing-home = “{ $folder }” não existe mais. Mostrando a pasta pessoal.
 files-conflict-replace = { "Substituir “" }{ $name }{ "”?" }
 files-conflict-merge = { "Mesclar “" }{ $name }{ "”?" }
 files-conflict-already-in = { "Já em " }{ $folder }
@@ -1874,3 +1889,42 @@ files-properties-location = { "Local" }
 files-downloads-limit-unit = { "KiB/s, 0 = ilimitado" }
 files-downloads-at-once = { "Downloads simultâneos" }
 files-downloads-at-once-range = { "De 1 a 16" }
+files-blocked-rename-back = Não foi possível renomear { $name } de volta para { $to }
+files-blocked-rename-again = Não foi possível renomear { $name } para { $to } de novo
+files-blocked-bring-back = Não foi possível recuperar { $name }
+files-blocked-trash-again = Não foi possível mover { $name } para a Lixeira de novo
+files-blocked-move-back = Não foi possível mover { $name } de volta
+files-blocked-move-again = Não foi possível mover { $name } de novo
+files-blocked-remove-copy = Não foi possível remover a cópia { $name }
+files-blocked-unreplace = Não foi possível recuperar { $name }, que foi substituído
+files-blocked-replace-again = Não foi possível substituir { $name } de novo
+files-conflict-gone = { $name } não está mais em { $folder }.
+files-conflict-other-file = { $name } em { $folder } foi alterado ou substituído desde então.
+files-conflict-name-taken = Já existe { $name } em { $folder }.
+files-conflict-folder-gone = A pasta { $folder } não existe mais.
+files-conflict-not-in-trash = Não está mais na Lixeira.
+files-conflict-changed-meanwhile = Outra coisa alterou os arquivos ao mesmo tempo. Procure { $name } em { $folder }.
+files-conflict-trash-record-stuck = Não foi possível atualizar a Lixeira, então o item ainda está nela.
+files-conflict-trash-record-changed = O registro na Lixeira foi alterado, então o item ainda está nela.
+files-conflict-trash-still-listed = Está de volta à pasta, mas ainda pode aparecer na Lixeira.
+files-conflict-trash-record-taken = Outro item na Lixeira está no caminho, então este fica na pasta.
+files-conflict-trash-not-writable = Não foi possível atualizar a Lixeira, então o item fica na pasta.
+files-conflict-trash-not-listed = Está na Lixeira, mas talvez não apareça lá.
+files-rename-files = { $count ->
+    [one] Renomear { $count } arquivo
+   *[other] Renomear { $count } arquivos
+}
+files-rename-items = { $count ->
+    [one] Renomear { $count } item
+   *[other] Renomear { $count } itens
+}
+files-rename-some-change = { $count } de { $total } nomes mudam.
+files-open-with-title = Abrir { $name } com
+files-open-with-files = { $count } arquivos
+files-open-with-looking = Procurando apps que abrem { $kind }.
+files-open-with-none = Nenhum app informa que abre { $kind }. Você pode tentar um destes.
+files-open-with-one = Um app abre { $kind }. Busque para encontrar outros.
+files-open-with-many = { $count } apps abrem { $kind }. Busque para encontrar outros.
+files-open-with-always = Sempre usar este app para { $kind }
+files-open-with-used = Usado há { $days } dias
+files-extension-version-author = Versão { $version } · { $author }

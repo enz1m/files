@@ -103,7 +103,7 @@ files-browse-position = { "Version " }{ $index }{ " of " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Browse Previous Versions" }
 files-browse-previous-versions-d094a6fc = { "Browse Previous Versions…" }
 files-browse-your-network-0bd10815 = { "Browse your network" }
-files-built-for-target-install-a-version-4085577e = { "Built for " }{ $target }{ "; install a version for " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Versi ini untuk { $target }. Komputer ini memerlukan versi untuk { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Built-in features" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; rollback failed (" }{ $rollback }{ "). Source retained at " }{ $stage }{ "; manual recovery required." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "Select All" }
 files-label-d4711af71922 = { "A file already has this name" }
 files-label-d534be829e32 = { "Video" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Exec" }
+files-label-eae47ccdd51f = { "Jalankan" }
 files-label-f740959c0805 = { "Discover, connect to, mount, and unmount network shares through GVfs." }
 files-label-f74ea13e1359 = { "Always this app" }
 files-label-f8b32f4e92bd = { "Installed" }
@@ -1049,6 +1049,18 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Moved " }{ $n }{ " to Trash, " }{ $f }{ " failed" }
 files-moved-name-to-trash-4d5d36b2 = { "Moved " }{ $name }{ " to Trash" }
+files-stopped-nothing-moved = Dihentikan. Tidak ada yang dipindahkan.
+files-stopped-nothing-copied = Dihentikan. Tidak ada yang disalin.
+files-stopped-moved = { $done ->
+   *[other] Dihentikan. { $done } dari { $total } item dipindahkan.
+}
+files-stopped-copied = { $done ->
+   *[other] Dihentikan. { $done } dari { $total } item disalin.
+}
+files-stopped-partly-moved = Dihentikan. Sebagian file dalam folder sudah dipindahkan.
+files-stopped-partly-copied = Dihentikan. Sebagian file dalam folder sudah disalin.
+files-copy-name = Salin { $name }
+files-name-has-slash = Nama tidak boleh berisi “/”
 files-replace-name = { "Replace " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
         [one]Memindahkan item { $count } ke Sampah
@@ -1862,6 +1874,7 @@ files-filesystem-read-only = { "Sistem file hanya-baca" }
 files-not-enough-disk-space = { "Ruang disk tidak cukup" }
 files-drives = { "Drive" }
 files-compress = { "Kompres" }
+files-last-folder-is-gone-showing-home = “{ $folder }” sudah tidak ada. Menampilkan folder beranda sebagai gantinya.
 files-conflict-replace = { "Ganti “" }{ $name }{ "”?" }
 files-conflict-merge = { "Gabungkan “" }{ $name }{ "”?" }
 files-conflict-already-in = { "Sudah ada di " }{ $folder }
@@ -1876,3 +1889,40 @@ files-properties-location = { "Lokasi" }
 files-downloads-limit-unit = { "KiB/s, 0 = tanpa batas" }
 files-downloads-at-once = { "Unduhan sekaligus" }
 files-downloads-at-once-range = { "1 hingga 16" }
+files-blocked-rename-back = Tidak dapat mengembalikan nama { $name } menjadi { $to }
+files-blocked-rename-again = Tidak dapat mengganti nama { $name } menjadi { $to } lagi
+files-blocked-bring-back = Tidak dapat mengembalikan { $name }
+files-blocked-trash-again = Tidak dapat memindahkan { $name } ke Tempat Sampah lagi
+files-blocked-move-back = Tidak dapat memindahkan { $name } kembali
+files-blocked-move-again = Tidak dapat memindahkan { $name } lagi
+files-blocked-remove-copy = Tidak dapat menghapus salinan { $name }
+files-blocked-unreplace = Tidak dapat mengembalikan { $name } yang diganti
+files-blocked-replace-again = Tidak dapat mengganti { $name } lagi
+files-conflict-gone = { $name } sudah tidak ada di { $folder }.
+files-conflict-other-file = { $name } di { $folder } sudah diubah atau diganti sejak itu.
+files-conflict-name-taken = Sudah ada { $name } di { $folder }.
+files-conflict-folder-gone = Folder { $folder } sudah tidak ada.
+files-conflict-not-in-trash = Sudah tidak ada di Tempat Sampah.
+files-conflict-changed-meanwhile = Sesuatu yang lain mengubah file pada saat yang sama. Cari { $name } di { $folder }.
+files-conflict-trash-record-stuck = Tempat Sampah tidak dapat diperbarui, jadi item masih ada di Tempat Sampah.
+files-conflict-trash-record-changed = Catatannya di Tempat Sampah berubah, jadi item masih ada di Tempat Sampah.
+files-conflict-trash-still-listed = Item sudah kembali ke foldernya tetapi mungkin masih tampil di Tempat Sampah.
+files-conflict-trash-record-taken = Item lain di Tempat Sampah menghalangi, jadi item ini tetap di foldernya.
+files-conflict-trash-not-writable = Tempat Sampah tidak dapat diperbarui, jadi item tetap di foldernya.
+files-conflict-trash-not-listed = Item ada di Tempat Sampah tetapi mungkin tidak tampil di sana.
+files-rename-files = { $count ->
+   *[other] Ganti nama { $count } file
+}
+files-rename-items = { $count ->
+   *[other] Ganti nama { $count } item
+}
+files-rename-some-change = { $count } dari { $total } nama berubah.
+files-open-with-title = Buka { $name } dengan
+files-open-with-files = { $count } file
+files-open-with-looking = Mencari aplikasi yang membuka { $kind }.
+files-open-with-none = Tidak ada aplikasi yang menyatakan dapat membuka { $kind }. Anda dapat mencoba salah satu dari ini.
+files-open-with-one = Satu aplikasi membuka { $kind }. Cari untuk menemukan yang lain.
+files-open-with-many = { $count } aplikasi membuka { $kind }. Cari untuk menemukan yang lain.
+files-open-with-always = Selalu gunakan aplikasi ini untuk { $kind }
+files-open-with-used = Digunakan { $days } hari lalu
+files-extension-version-author = Versi { $version } · { $author }

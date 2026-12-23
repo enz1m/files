@@ -103,7 +103,7 @@ files-browse-position = { "Wersja " }{ $index }{ " z " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Przeglądaj poprzednie wersje" }
 files-browse-previous-versions-d094a6fc = { "Przeglądaj poprzednie wersje…" }
 files-browse-your-network-0bd10815 = { "Przeglądaj sieć" }
-files-built-for-target-install-a-version-4085577e = { "Skompilowano dla " }{ $target }{ "; zainstaluj wersję dla " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Ta wersja jest dla { $target }. Ten komputer potrzebuje wersji dla { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Funkcje wbudowane" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; wycofanie nie powiodło się (" }{ $rollback }{ "). Źródło zachowano w " }{ $stage }{ "; wymagane ręczne odzyskiwanie." }
@@ -709,7 +709,7 @@ files-label-d1ec69e64b96 = { "Zaznacz wszystko" }
 files-label-d4711af71922 = { "Istnieje już plik o tej nazwie" }
 files-label-d534be829e32 = { "Wideo" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Uruchamianie" }
+files-label-eae47ccdd51f = { "Uruchom" }
 files-label-f740959c0805 = { "Wykrywanie, łączenie, montowanie i odmontowywanie zasobów sieciowych przez GVfs." }
 files-label-f74ea13e1359 = { "Zawsze ta aplikacja" }
 files-label-f8b32f4e92bd = { "Zainstalowane" }
@@ -1085,6 +1085,24 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Przeniesiono do kosza: " }{ $n }{ ", niepowodzenia: " }{ $f }
 files-moved-name-to-trash-4d5d36b2 = { "Przeniesiono " }{ $name }{ " do kosza" }
+files-stopped-nothing-moved = Zatrzymano. Niczego nie przeniesiono.
+files-stopped-nothing-copied = Zatrzymano. Niczego nie skopiowano.
+files-stopped-moved = { $done ->
+    [one] Zatrzymano. Przeniesiono { $done } z { $total } elementów.
+    [few] Zatrzymano. Przeniesiono { $done } z { $total } elementów.
+    [many] Zatrzymano. Przeniesiono { $done } z { $total } elementów.
+   *[other] Zatrzymano. Przeniesiono { $done } z { $total } elementów.
+}
+files-stopped-copied = { $done ->
+    [one] Zatrzymano. Skopiowano { $done } z { $total } elementów.
+    [few] Zatrzymano. Skopiowano { $done } z { $total } elementów.
+    [many] Zatrzymano. Skopiowano { $done } z { $total } elementów.
+   *[other] Zatrzymano. Skopiowano { $done } z { $total } elementów.
+}
+files-stopped-partly-moved = Zatrzymano. Przeniesiono część plików z folderu.
+files-stopped-partly-copied = Zatrzymano. Skopiowano część plików z folderu.
+files-copy-name = Kopiuj { $name }
+files-name-has-slash = Nazwa nie może zawierać „/”
 files-replace-name = { "Zastąp " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Przenoszenie { $count } elementu do kosza
@@ -1918,6 +1936,7 @@ files-filesystem-read-only = { "System plików jest tylko do odczytu" }
 files-not-enough-disk-space = { "Za mało miejsca na dysku" }
 files-drives = { "Dyski" }
 files-compress = { "Kompresuj" }
+files-last-folder-is-gone-showing-home = Folder „{ $folder }” już nie istnieje. Zamiast niego pokazano folder domowy.
 files-conflict-replace = { "Zastąpić „" }{ $name }{ "”?" }
 files-conflict-merge = { "Scalić „" }{ $name }{ "”?" }
 files-conflict-already-in = { "Już w " }{ $folder }
@@ -1932,3 +1951,46 @@ files-properties-location = { "Położenie" }
 files-downloads-limit-unit = { "KiB/s, 0 = bez limitu" }
 files-downloads-at-once = { "Pobierania naraz" }
 files-downloads-at-once-range = { "Od 1 do 16" }
+files-blocked-rename-back = Nie można przywrócić nazwy { $to } elementowi { $name }
+files-blocked-rename-again = Nie można ponownie zmienić nazwy { $name } na { $to }
+files-blocked-bring-back = Nie można odzyskać { $name }
+files-blocked-trash-again = Nie można ponownie przenieść { $name } do Kosza
+files-blocked-move-back = Nie można przenieść { $name } z powrotem
+files-blocked-move-again = Nie można ponownie przenieść { $name }
+files-blocked-remove-copy = Nie można usunąć kopii { $name }
+files-blocked-unreplace = Nie można odzyskać zastąpionego elementu { $name }
+files-blocked-replace-again = Nie można ponownie zastąpić { $name }
+files-conflict-gone = { $name } nie ma już w { $folder }.
+files-conflict-other-file = { $name } w { $folder } zmieniono lub zastąpiono od tamtej pory.
+files-conflict-name-taken = { $name } już jest w { $folder }.
+files-conflict-folder-gone = Folder { $folder } już nie istnieje.
+files-conflict-not-in-trash = Nie ma tego już w Koszu.
+files-conflict-changed-meanwhile = Coś innego zmieniło pliki w tym samym czasie. Poszukaj { $name } w { $folder }.
+files-conflict-trash-record-stuck = Nie udało się zaktualizować Kosza, więc element nadal jest w Koszu.
+files-conflict-trash-record-changed = Wpis w Koszu się zmienił, więc element nadal jest w Koszu.
+files-conflict-trash-still-listed = Element wrócił do swojego folderu, ale może być nadal widoczny w Koszu.
+files-conflict-trash-record-taken = Przeszkadza inny element w Koszu, więc ten zostaje w swoim folderze.
+files-conflict-trash-not-writable = Nie udało się zaktualizować Kosza, więc element zostaje w swoim folderze.
+files-conflict-trash-not-listed = Element jest w Koszu, ale może nie być tam widoczny.
+files-rename-files = { $count ->
+    [one] Zmień nazwę { $count } pliku
+    [few] Zmień nazwy { $count } plików
+    [many] Zmień nazwy { $count } plików
+   *[other] Zmień nazwy { $count } pliku
+}
+files-rename-items = { $count ->
+    [one] Zmień nazwę { $count } elementu
+    [few] Zmień nazwy { $count } elementów
+    [many] Zmień nazwy { $count } elementów
+   *[other] Zmień nazwy { $count } elementu
+}
+files-rename-some-change = Zmieni się { $count } z { $total } nazw.
+files-open-with-title = Otwórz { $name } w
+files-open-with-files = Pliki: { $count }
+files-open-with-looking = Szukanie aplikacji, które otwierają { $kind }.
+files-open-with-none = Żadna aplikacja nie podaje, że otwiera { $kind }. Możesz wypróbować jedną z tych.
+files-open-with-one = Jedna aplikacja otwiera { $kind }. Wyszukaj, aby znaleźć inne.
+files-open-with-many = Aplikacje, które otwierają { $kind }: { $count }. Wyszukaj, aby znaleźć inne.
+files-open-with-always = Zawsze używaj tej aplikacji, by otwierać { $kind }
+files-open-with-used = Używano { $days } dni temu
+files-extension-version-author = Wersja { $version } · { $author }

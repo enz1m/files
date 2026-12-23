@@ -103,7 +103,7 @@ files-browse-position = { "Version " }{ $index }{ " av " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Bläddra bland tidigare versioner" }
 files-browse-previous-versions-d094a6fc = { "Bläddra bland tidigare versioner…" }
 files-browse-your-network-0bd10815 = { "Bläddra i ditt nätverk" }
-files-built-for-target-install-a-version-4085577e = { "Byggd för " }{ $target }{ "; installera en version för " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Den här versionen är för { $target }. Den här datorn behöver en för { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Inbyggda funktioner" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; återställningen misslyckades (" }{ $rollback }{ "). Källan finns kvar på " }{ $stage }{ "; manuell återställning krävs." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "Markera alla" }
 files-label-d4711af71922 = { "En fil har redan det här namnet" }
 files-label-d534be829e32 = { "Video" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Köra" }
+files-label-eae47ccdd51f = { "Kör" }
 files-label-f740959c0805 = { "Upptäck, anslut till, montera och avmontera nätverksresurser via GVfs." }
 files-label-f74ea13e1359 = { "Alltid den här appen" }
 files-label-f8b32f4e92bd = { "Installerat" }
@@ -1049,6 +1049,20 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Flyttade " }{ $n }{ " till papperskorgen, " }{ $f }{ " misslyckades" }
 files-moved-name-to-trash-4d5d36b2 = { "Flyttade " }{ $name }{ " till papperskorgen" }
+files-stopped-nothing-moved = Stoppat. Inget flyttades.
+files-stopped-nothing-copied = Stoppat. Inget kopierades.
+files-stopped-moved = { $done ->
+    [one] Stoppat. { $done } av { $total } objekt flyttades.
+   *[other] Stoppat. { $done } av { $total } objekt flyttades.
+}
+files-stopped-copied = { $done ->
+    [one] Stoppat. { $done } av { $total } objekt kopierades.
+   *[other] Stoppat. { $done } av { $total } objekt kopierades.
+}
+files-stopped-partly-moved = Stoppat. Några av filerna i mappen flyttades.
+files-stopped-partly-copied = Stoppat. Några av filerna i mappen kopierades.
+files-copy-name = Kopiera { $name }
+files-name-has-slash = Ett namn får inte innehålla ”/”
 files-replace-name = { "Ersätt " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Flyttar { $count } objekt till papperskorgen
@@ -1860,6 +1874,7 @@ files-filesystem-read-only = { "Filsystemet är skrivskyddat" }
 files-not-enough-disk-space = { "Otillräckligt diskutrymme" }
 files-drives = { "Enheter" }
 files-compress = { "Komprimera" }
+files-last-folder-is-gone-showing-home = ”{ $folder }” finns inte längre. Visar hemmappen i stället.
 files-conflict-replace = { "Ersätta ”" }{ $name }{ "”?" }
 files-conflict-merge = { "Slå samman ”" }{ $name }{ "”?" }
 files-conflict-already-in = { "Finns redan i " }{ $folder }
@@ -1874,3 +1889,42 @@ files-properties-location = { "Plats" }
 files-downloads-limit-unit = { "KiB/s, 0 = obegränsat" }
 files-downloads-at-once = { "Samtidiga nedladdningar" }
 files-downloads-at-once-range = { "1 till 16" }
+files-blocked-rename-back = Det gick inte att byta tillbaka namnet på { $name } till { $to }
+files-blocked-rename-again = Det gick inte att byta namn på { $name } till { $to } igen
+files-blocked-bring-back = Det gick inte att hämta tillbaka { $name }
+files-blocked-trash-again = Det gick inte att flytta { $name } till Papperskorgen igen
+files-blocked-move-back = Det gick inte att flytta tillbaka { $name }
+files-blocked-move-again = Det gick inte att flytta { $name } igen
+files-blocked-remove-copy = Det gick inte att ta bort kopian { $name }
+files-blocked-unreplace = Det gick inte att hämta tillbaka { $name } som ersattes
+files-blocked-replace-again = Det gick inte att ersätta { $name } igen
+files-conflict-gone = { $name } finns inte längre i { $folder }.
+files-conflict-other-file = { $name } i { $folder } har ändrats eller ersatts sedan dess.
+files-conflict-name-taken = Det finns redan { $name } i { $folder }.
+files-conflict-folder-gone = Mappen { $folder } finns inte längre.
+files-conflict-not-in-trash = Den finns inte längre i Papperskorgen.
+files-conflict-changed-meanwhile = Något annat ändrade filerna samtidigt. Leta efter { $name } i { $folder }.
+files-conflict-trash-record-stuck = Papperskorgen kunde inte uppdateras, så den ligger kvar i Papperskorgen.
+files-conflict-trash-record-changed = Dess post i Papperskorgen har ändrats, så den ligger kvar i Papperskorgen.
+files-conflict-trash-still-listed = Den är tillbaka i sin mapp men kan fortfarande visas i Papperskorgen.
+files-conflict-trash-record-taken = Ett annat objekt i Papperskorgen är i vägen, så den stannar i sin mapp.
+files-conflict-trash-not-writable = Papperskorgen kunde inte uppdateras, så den stannar i sin mapp.
+files-conflict-trash-not-listed = Den ligger i Papperskorgen men kanske inte visas där.
+files-rename-files = { $count ->
+    [one] Byt namn på { $count } fil
+   *[other] Byt namn på { $count } filer
+}
+files-rename-items = { $count ->
+    [one] Byt namn på { $count } objekt
+   *[other] Byt namn på { $count } objekt
+}
+files-rename-some-change = { $count } av { $total } namn ändras.
+files-open-with-title = Öppna { $name } med
+files-open-with-files = { $count } filer
+files-open-with-looking = Letar efter appar som öppnar { $kind }.
+files-open-with-none = Ingen app anger att den öppnar { $kind }. Du kan prova en av de här.
+files-open-with-one = En app öppnar { $kind }. Sök för att hitta andra.
+files-open-with-many = { $count } appar öppnar { $kind }. Sök för att hitta andra.
+files-open-with-always = Använd alltid den här appen för { $kind }
+files-open-with-used = Användes för { $days } dagar sedan
+files-extension-version-author = Version { $version } · { $author }

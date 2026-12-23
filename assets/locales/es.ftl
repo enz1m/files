@@ -103,7 +103,7 @@ files-browse-position = { "Versión " }{ $index }{ " de " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Explorar versiones anteriores" }
 files-browse-previous-versions-d094a6fc = { "Explorar versiones anteriores…" }
 files-browse-your-network-0bd10815 = { "Explorar tu red" }
-files-built-for-target-install-a-version-4085577e = { "Compilado para " }{ $target }{ "; instala una versión para " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Esta versión es para { $target }. Este ordenador necesita una para { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Funciones integradas" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; falló la reversión (" }{ $rollback }{ "). Origen conservado en " }{ $stage }{ "; se requiere recuperación manual." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "Seleccionar todo" }
 files-label-d4711af71922 = { "Ya hay un archivo con este nombre" }
 files-label-d534be829e32 = { "Vídeo" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Ejecución" }
+files-label-eae47ccdd51f = { "Ejecutar" }
 files-label-f740959c0805 = { "Descubre, conecta, monta y desmonta recursos compartidos de red mediante GVfs." }
 files-label-f74ea13e1359 = { "Siempre esta app" }
 files-label-f8b32f4e92bd = { "Instaladas" }
@@ -1049,6 +1049,20 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Movidos a la papelera: " }{ $n }{ "; con errores: " }{ $f }
 files-moved-name-to-trash-4d5d36b2 = { "Se movió " }{ $name }{ " a la papelera" }
+files-stopped-nothing-moved = Detenido. No se movió nada.
+files-stopped-nothing-copied = Detenido. No se copió nada.
+files-stopped-moved = { $done ->
+    [one] Detenido. Se movió { $done } de { $total } elementos.
+   *[other] Detenido. Se movieron { $done } de { $total } elementos.
+}
+files-stopped-copied = { $done ->
+    [one] Detenido. Se copió { $done } de { $total } elementos.
+   *[other] Detenido. Se copiaron { $done } de { $total } elementos.
+}
+files-stopped-partly-moved = Detenido. Se movieron algunos archivos de la carpeta.
+files-stopped-partly-copied = Detenido. Se copiaron algunos archivos de la carpeta.
+files-copy-name = Copiar { $name }
+files-name-has-slash = Un nombre no puede contener «/»
 files-replace-name = { "Reemplazar " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Moviendo { $count } elemento a la papelera
@@ -1860,6 +1874,7 @@ files-filesystem-read-only = { "El sistema de archivos es de solo lectura" }
 files-not-enough-disk-space = { "No hay suficiente espacio en disco" }
 files-drives = { "Unidades" }
 files-compress = { "Comprimir" }
+files-last-folder-is-gone-showing-home = «{ $folder }» ya no existe. Se muestra la carpeta personal.
 files-conflict-replace = { "¿Reemplazar «" }{ $name }{ "»?" }
 files-conflict-merge = { "¿Combinar «" }{ $name }{ "»?" }
 files-conflict-already-in = { "Ya en " }{ $folder }
@@ -1874,3 +1889,42 @@ files-properties-location = { "Ubicación" }
 files-downloads-limit-unit = { "KiB/s, 0 = sin límite" }
 files-downloads-at-once = { "Descargas simultáneas" }
 files-downloads-at-once-range = { "De 1 a 16" }
+files-blocked-rename-back = No se puede volver a llamar { $to } a { $name }
+files-blocked-rename-again = No se puede cambiar otra vez el nombre de { $name } a { $to }
+files-blocked-bring-back = No se puede recuperar { $name }
+files-blocked-trash-again = No se puede mover { $name } otra vez a la papelera
+files-blocked-move-back = No se puede devolver { $name } a su sitio
+files-blocked-move-again = No se puede mover { $name } otra vez
+files-blocked-remove-copy = No se puede eliminar la copia { $name }
+files-blocked-unreplace = No se puede recuperar el { $name } reemplazado
+files-blocked-replace-again = No se puede reemplazar { $name } otra vez
+files-conflict-gone = { $name } ya no está en { $folder }.
+files-conflict-other-file = { $name }, en { $folder }, se cambió o se reemplazó después.
+files-conflict-name-taken = Ya hay un { $name } en { $folder }.
+files-conflict-folder-gone = La carpeta { $folder } ya no existe.
+files-conflict-not-in-trash = Ya no está en la papelera.
+files-conflict-changed-meanwhile = Otra cosa cambió los archivos al mismo tiempo. Busca { $name } en { $folder }.
+files-conflict-trash-record-stuck = No se pudo actualizar la papelera, así que sigue en ella.
+files-conflict-trash-record-changed = Su entrada en la papelera cambió, así que sigue en ella.
+files-conflict-trash-still-listed = Ha vuelto a su carpeta, pero puede que siga apareciendo en la papelera.
+files-conflict-trash-record-taken = Otro elemento de la papelera estorba, así que se queda en su carpeta.
+files-conflict-trash-not-writable = No se pudo actualizar la papelera, así que se queda en su carpeta.
+files-conflict-trash-not-listed = Está en la papelera, pero puede que no aparezca allí.
+files-rename-files = { $count ->
+    [one] Cambiar el nombre de { $count } archivo
+   *[other] Cambiar el nombre de { $count } archivos
+}
+files-rename-items = { $count ->
+    [one] Cambiar el nombre de { $count } elemento
+   *[other] Cambiar el nombre de { $count } elementos
+}
+files-rename-some-change = Cambian { $count } de { $total } nombres.
+files-open-with-title = Abrir { $name } con
+files-open-with-files = { $count } archivos
+files-open-with-looking = Buscando aplicaciones que abran { $kind }.
+files-open-with-none = Ninguna aplicación indica que abra { $kind }. Puedes probar con una de estas.
+files-open-with-one = Una aplicación abre { $kind }. Busca para encontrar otras.
+files-open-with-many = { $count } aplicaciones abren { $kind }. Busca para encontrar otras.
+files-open-with-always = Usar siempre esta aplicación para { $kind }
+files-open-with-used = Usada hace { $days } días
+files-extension-version-author = Versión { $version } · { $author }

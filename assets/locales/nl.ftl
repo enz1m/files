@@ -103,7 +103,7 @@ files-browse-position = { "Versie " }{ $index }{ " van " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Eerdere versies bekijken" }
 files-browse-previous-versions-d094a6fc = { "Eerdere versies bekijken…" }
 files-browse-your-network-0bd10815 = { "Uw netwerk verkennen" }
-files-built-for-target-install-a-version-4085577e = { "Gebouwd voor " }{ $target }{ "; installeer een versie voor " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Deze versie is voor { $target }. Deze computer heeft er een nodig voor { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Ingebouwde functies" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; terugdraaien mislukt (" }{ $rollback }{ "). Bron bewaard op " }{ $stage }{ "; handmatig herstel vereist." }
@@ -1049,6 +1049,20 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { $n }{ " naar de prullenbak verplaatst, " }{ $f }{ " mislukt" }
 files-moved-name-to-trash-4d5d36b2 = { $name }{ " naar de prullenbak verplaatst" }
+files-stopped-nothing-moved = Gestopt. Er is niets verplaatst.
+files-stopped-nothing-copied = Gestopt. Er is niets gekopieerd.
+files-stopped-moved = { $done ->
+    [one] Gestopt. { $done } van { $total } items is verplaatst.
+   *[other] Gestopt. { $done } van { $total } items zijn verplaatst.
+}
+files-stopped-copied = { $done ->
+    [one] Gestopt. { $done } van { $total } items is gekopieerd.
+   *[other] Gestopt. { $done } van { $total } items zijn gekopieerd.
+}
+files-stopped-partly-moved = Gestopt. Een deel van de bestanden in de map is verplaatst.
+files-stopped-partly-copied = Gestopt. Een deel van de bestanden in de map is gekopieerd.
+files-copy-name = { $name } kopiëren
+files-name-has-slash = Een naam mag geen “/” bevatten
 files-replace-name = { $name }{ " vervangen" }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] { $count } item naar de prullenbak verplaatsen
@@ -1860,6 +1874,7 @@ files-filesystem-read-only = { "Het bestandssysteem is alleen-lezen" }
 files-not-enough-disk-space = { "Onvoldoende schijfruimte" }
 files-drives = { "Schijven" }
 files-compress = { "Comprimeren" }
+files-last-folder-is-gone-showing-home = “{ $folder }” bestaat niet meer. In plaats daarvan wordt de persoonlijke map getoond.
 files-conflict-replace = { "‘" }{ $name }{ "’ vervangen?" }
 files-conflict-merge = { "‘" }{ $name }{ "’ samenvoegen?" }
 files-conflict-already-in = { "Al in " }{ $folder }
@@ -1874,3 +1889,42 @@ files-properties-location = { "Locatie" }
 files-downloads-limit-unit = { "KiB/s, 0 = onbeperkt" }
 files-downloads-at-once = { "Gelijktijdige downloads" }
 files-downloads-at-once-range = { "1 tot 16" }
+files-blocked-rename-back = Kan { $name } niet weer { $to } noemen
+files-blocked-rename-again = Kan de naam van { $name } niet opnieuw wijzigen in { $to }
+files-blocked-bring-back = Kan { $name } niet terughalen
+files-blocked-trash-again = Kan { $name } niet opnieuw naar de prullenbak verplaatsen
+files-blocked-move-back = Kan { $name } niet terugzetten
+files-blocked-move-again = Kan { $name } niet opnieuw verplaatsen
+files-blocked-remove-copy = Kan de kopie { $name } niet verwijderen
+files-blocked-unreplace = Kan de vervangen { $name } niet terughalen
+files-blocked-replace-again = Kan { $name } niet opnieuw vervangen
+files-conflict-gone = { $name } staat niet meer in { $folder }.
+files-conflict-other-file = { $name } in { $folder } is sindsdien gewijzigd of vervangen.
+files-conflict-name-taken = Er staat al een { $name } in { $folder }.
+files-conflict-folder-gone = De map { $folder } bestaat niet meer.
+files-conflict-not-in-trash = Het staat niet meer in de prullenbak.
+files-conflict-changed-meanwhile = Iets anders heeft de bestanden tegelijk gewijzigd. Zoek { $name } in { $folder }.
+files-conflict-trash-record-stuck = De prullenbak kon niet worden bijgewerkt, dus het staat nog in de prullenbak.
+files-conflict-trash-record-changed = De vermelding in de prullenbak is gewijzigd, dus het staat nog in de prullenbak.
+files-conflict-trash-still-listed = Het staat weer in zijn map, maar is mogelijk nog in de prullenbak te zien.
+files-conflict-trash-record-taken = Een ander item in de prullenbak zit in de weg, dus het blijft in zijn map.
+files-conflict-trash-not-writable = De prullenbak kon niet worden bijgewerkt, dus het blijft in zijn map.
+files-conflict-trash-not-listed = Het staat in de prullenbak, maar is daar mogelijk niet te zien.
+files-rename-files = { $count ->
+    [one] Naam van { $count } bestand wijzigen
+   *[other] Namen van { $count } bestanden wijzigen
+}
+files-rename-items = { $count ->
+    [one] Naam van { $count } item wijzigen
+   *[other] Namen van { $count } items wijzigen
+}
+files-rename-some-change = { $count } van { $total } namen veranderen.
+files-open-with-title = { $name } openen met
+files-open-with-files = { $count } bestanden
+files-open-with-looking = Apps zoeken die { $kind } openen.
+files-open-with-none = Geen app geeft aan { $kind } te openen. U kunt een van deze proberen.
+files-open-with-one = Eén app opent { $kind }. Zoek om andere te vinden.
+files-open-with-many = { $count } apps openen { $kind }. Zoek om andere te vinden.
+files-open-with-always = Deze app altijd gebruiken voor { $kind }
+files-open-with-used = { $days } dagen geleden gebruikt
+files-extension-version-author = Versie { $version } · { $author }

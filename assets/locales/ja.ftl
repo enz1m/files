@@ -103,7 +103,7 @@ files-browse-position = { "Version " }{ $index }{ " of " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Browse Previous Versions" }
 files-browse-previous-versions-d094a6fc = { "Browse Previous Versions…" }
 files-browse-your-network-0bd10815 = { "Browse your network" }
-files-built-for-target-install-a-version-4085577e = { "Built for " }{ $target }{ "; install a version for " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = このバージョンは{ $target }用です。このコンピューターには{ $arg0 }-{ $arg1 }用が必要です。
 files-built-in-features-a28d0972 = { "Built-in features" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; rollback failed (" }{ $rollback }{ "). Source retained at " }{ $stage }{ "; manual recovery required." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "Select All" }
 files-label-d4711af71922 = { "A file already has this name" }
 files-label-d534be829e32 = { "Video" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Exec" }
+files-label-eae47ccdd51f = { "実行" }
 files-label-f740959c0805 = { "Discover, connect to, mount, and unmount network shares through GVfs." }
 files-label-f74ea13e1359 = { "Always this app" }
 files-label-f8b32f4e92bd = { "Installed" }
@@ -1049,6 +1049,18 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Moved " }{ $n }{ " to Trash, " }{ $f }{ " failed" }
 files-moved-name-to-trash-4d5d36b2 = { "Moved " }{ $name }{ " to Trash" }
+files-stopped-nothing-moved = 停止しました。何も移動していません。
+files-stopped-nothing-copied = 停止しました。何もコピーしていません。
+files-stopped-moved = { $done ->
+   *[other] 停止しました。{ $total }個中{ $done }個を移動しました。
+}
+files-stopped-copied = { $done ->
+   *[other] 停止しました。{ $total }個中{ $done }個をコピーしました。
+}
+files-stopped-partly-moved = 停止しました。フォルダー内の一部のファイルは移動済みです。
+files-stopped-partly-copied = 停止しました。フォルダー内の一部のファイルはコピー済みです。
+files-copy-name = { $name }をコピー
+files-name-has-slash = 名前に「/」は使えません
 files-replace-name = { "Replace " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
         [one]{ $count } アイテムをゴミ箱に移動しています
@@ -1862,6 +1874,7 @@ files-filesystem-read-only = { "ファイルシステムは読み取り専用で
 files-not-enough-disk-space = { "ディスクの空き容量が不足しています" }
 files-drives = { "ドライブ" }
 files-compress = { "圧縮" }
+files-last-folder-is-gone-showing-home = 「{ $folder }」はもう存在しません。代わりにホームを表示しています。
 files-conflict-replace = { "「" }{ $name }{ "」を置き換えますか？" }
 files-conflict-merge = { "「" }{ $name }{ "」を結合しますか？" }
 files-conflict-already-in = { $folder }{ "にある項目" }
@@ -1876,3 +1889,40 @@ files-properties-location = { "場所" }
 files-downloads-limit-unit = { "KiB/s、0 = 無制限" }
 files-downloads-at-once = { "同時ダウンロード数" }
 files-downloads-at-once-range = { "1～16" }
+files-blocked-rename-back = { $name }の名前を{ $to }に戻せませんでした
+files-blocked-rename-again = { $name }の名前をもう一度{ $to }に変更できませんでした
+files-blocked-bring-back = { $name }を元に戻せませんでした
+files-blocked-trash-again = { $name }をもう一度ゴミ箱に移動できませんでした
+files-blocked-move-back = { $name }を元の場所に移動できませんでした
+files-blocked-move-again = { $name }をもう一度移動できませんでした
+files-blocked-remove-copy = コピー{ $name }を削除できませんでした
+files-blocked-unreplace = 置き換えられた{ $name }を元に戻せませんでした
+files-blocked-replace-again = { $name }をもう一度置き換えられませんでした
+files-conflict-gone = { $name }はもう{ $folder }にありません。
+files-conflict-other-file = { $folder }の{ $name }は、その後変更または置き換えられました。
+files-conflict-name-taken = { $folder }にはすでに{ $name }があります。
+files-conflict-folder-gone = フォルダー{ $folder }はもう存在しません。
+files-conflict-not-in-trash = もうゴミ箱にありません。
+files-conflict-changed-meanwhile = ほかの何かが同時にファイルを変更しました。{ $folder }で{ $name }を探してください。
+files-conflict-trash-record-stuck = ゴミ箱を更新できなかったため、まだゴミ箱にあります。
+files-conflict-trash-record-changed = ゴミ箱内の記録が変更されたため、まだゴミ箱にあります。
+files-conflict-trash-still-listed = 元のフォルダーに戻りましたが、まだゴミ箱に表示されることがあります。
+files-conflict-trash-record-taken = ゴミ箱内の別の項目が妨げになっているため、元のフォルダーに残ります。
+files-conflict-trash-not-writable = ゴミ箱を更新できなかったため、元のフォルダーに残ります。
+files-conflict-trash-not-listed = ゴミ箱にありますが、表示されないことがあります。
+files-rename-files = { $count ->
+   *[other] { $count }個のファイルの名前を変更
+}
+files-rename-items = { $count ->
+   *[other] { $count }個の項目の名前を変更
+}
+files-rename-some-change = { $total }個中{ $count }個の名前が変わります。
+files-open-with-title = { $name }を開くアプリ
+files-open-with-files = { $count }個のファイル
+files-open-with-looking = { $kind }を開けるアプリを探しています。
+files-open-with-none = { $kind }を開けると示しているアプリはありません。これらのいずれかを試せます。
+files-open-with-one = 1つのアプリが{ $kind }を開けます。ほかのアプリは検索で見つけられます。
+files-open-with-many = { $count }個のアプリが{ $kind }を開けます。ほかのアプリは検索で見つけられます。
+files-open-with-always = { $kind }には常にこのアプリを使う
+files-open-with-used = { $days }日前に使用
+files-extension-version-author = バージョン{ $version } · { $author }

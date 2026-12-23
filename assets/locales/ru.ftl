@@ -103,7 +103,7 @@ files-browse-position = { "Version " }{ $index }{ " of " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Browse Previous Versions" }
 files-browse-previous-versions-d094a6fc = { "Browse Previous Versions…" }
 files-browse-your-network-0bd10815 = { "Browse your network" }
-files-built-for-target-install-a-version-4085577e = { "Built for " }{ $target }{ "; install a version for " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Эта версия для { $target }. Этому компьютеру нужна версия для { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Built-in features" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; rollback failed (" }{ $rollback }{ "). Source retained at " }{ $stage }{ "; manual recovery required." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "Select All" }
 files-label-d4711af71922 = { "A file already has this name" }
 files-label-d534be829e32 = { "Video" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Exec" }
+files-label-eae47ccdd51f = { "Запустить" }
 files-label-f740959c0805 = { "Discover, connect to, mount, and unmount network shares through GVfs." }
 files-label-f74ea13e1359 = { "Always this app" }
 files-label-f8b32f4e92bd = { "Installed" }
@@ -1049,6 +1049,24 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Moved " }{ $n }{ " to Trash, " }{ $f }{ " failed" }
 files-moved-name-to-trash-4d5d36b2 = { "Moved " }{ $name }{ " to Trash" }
+files-stopped-nothing-moved = Остановлено. Ничего не перемещено.
+files-stopped-nothing-copied = Остановлено. Ничего не скопировано.
+files-stopped-moved = { $done ->
+    [one] Остановлено. Перемещено { $done } из { $total }.
+    [few] Остановлено. Перемещено { $done } из { $total }.
+    [many] Остановлено. Перемещено { $done } из { $total }.
+   *[other] Остановлено. Перемещено { $done } из { $total }.
+}
+files-stopped-copied = { $done ->
+    [one] Остановлено. Скопировано { $done } из { $total }.
+    [few] Остановлено. Скопировано { $done } из { $total }.
+    [many] Остановлено. Скопировано { $done } из { $total }.
+   *[other] Остановлено. Скопировано { $done } из { $total }.
+}
+files-stopped-partly-moved = Остановлено. Часть файлов папки перемещена.
+files-stopped-partly-copied = Остановлено. Часть файлов папки скопирована.
+files-copy-name = Копировать { $name }
+files-name-has-slash = Имя не может содержать «/»
 files-replace-name = { "Replace " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
         [one]Перемещение объекта { $count } в корзину.
@@ -1862,6 +1880,7 @@ files-filesystem-read-only = { "Файловая система доступна
 files-not-enough-disk-space = { "Недостаточно места на диске" }
 files-drives = { "Диски" }
 files-compress = { "Сжать" }
+files-last-folder-is-gone-showing-home = Папки «{ $folder }» больше нет. Вместо неё показана домашняя папка.
 files-conflict-replace = { "Заменить «" }{ $name }{ "»?" }
 files-conflict-merge = { "Объединить «" }{ $name }{ "»?" }
 files-conflict-already-in = { "Уже в папке " }{ $folder }
@@ -1876,3 +1895,46 @@ files-properties-location = { "Расположение" }
 files-downloads-limit-unit = { "КиБ/с, 0 — без ограничений" }
 files-downloads-at-once = { "Одновременные загрузки" }
 files-downloads-at-once-range = { "От 1 до 16" }
+files-blocked-rename-back = Не удалось вернуть { $name } имя { $to }
+files-blocked-rename-again = Не удалось снова переименовать { $name } в { $to }
+files-blocked-bring-back = Не удалось вернуть { $name }
+files-blocked-trash-again = Не удалось снова переместить { $name } в Корзину
+files-blocked-move-back = Не удалось переместить { $name } обратно
+files-blocked-move-again = Не удалось снова переместить { $name }
+files-blocked-remove-copy = Не удалось удалить копию { $name }
+files-blocked-unreplace = Не удалось вернуть заменённый { $name }
+files-blocked-replace-again = Не удалось снова заменить { $name }
+files-conflict-gone = { $name } больше нет в { $folder }.
+files-conflict-other-file = { $name } в { $folder } с тех пор изменён или заменён.
+files-conflict-name-taken = { $name } уже есть в { $folder }.
+files-conflict-folder-gone = Папки { $folder } больше нет.
+files-conflict-not-in-trash = Этого больше нет в Корзине.
+files-conflict-changed-meanwhile = Что-то ещё одновременно изменило файлы. Поищите { $name } в { $folder }.
+files-conflict-trash-record-stuck = Не удалось обновить Корзину, поэтому объект всё ещё в Корзине.
+files-conflict-trash-record-changed = Запись в Корзине изменилась, поэтому объект всё ещё в Корзине.
+files-conflict-trash-still-listed = Объект снова в своей папке, но может ещё показываться в Корзине.
+files-conflict-trash-record-taken = Мешает другой объект в Корзине, поэтому этот остаётся в своей папке.
+files-conflict-trash-not-writable = Не удалось обновить Корзину, поэтому объект остаётся в своей папке.
+files-conflict-trash-not-listed = Объект в Корзине, но может там не показываться.
+files-rename-files = { $count ->
+    [one] Переименовать { $count } файл
+    [few] Переименовать { $count } файла
+    [many] Переименовать { $count } файлов
+   *[other] Переименовать { $count } файла
+}
+files-rename-items = { $count ->
+    [one] Переименовать { $count } объект
+    [few] Переименовать { $count } объекта
+    [many] Переименовать { $count } объектов
+   *[other] Переименовать { $count } объекта
+}
+files-rename-some-change = Изменятся имена: { $count } из { $total }.
+files-open-with-title = Открыть { $name } с помощью
+files-open-with-files = Файлов: { $count }
+files-open-with-looking = Поиск приложений, которые открывают { $kind }.
+files-open-with-none = Ни одно приложение не сообщает, что открывает { $kind }. Можно попробовать одно из этих.
+files-open-with-one = Одно приложение открывает { $kind }. Воспользуйтесь поиском, чтобы найти другие.
+files-open-with-many = Приложений, которые открывают { $kind }: { $count }. Воспользуйтесь поиском, чтобы найти другие.
+files-open-with-always = Всегда открывать этим приложением { $kind }
+files-open-with-used = Использовалось { $days } дн. назад
+files-extension-version-author = Версия { $version } · { $author }

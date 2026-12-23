@@ -103,7 +103,7 @@ files-browse-position = { "版本" }{ $index }{ " / " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "浏览以前的版本" }
 files-browse-previous-versions-d094a6fc = { "浏览以前的版本…" }
 files-browse-your-network-0bd10815 = { "浏览您的网络" }
-files-built-for-target-install-a-version-4085577e = { "专为" }{ $target }{ ";安装一个版本" }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = 此版本适用于 { $target }。此电脑需要适用于 { $arg0 }-{ $arg1 } 的版本。
 files-built-in-features-a28d0972 = { "内置功能" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ ";回滚失败（" }{ $rollback }{ "）。来源保留于" }{ $stage }{ ";需要手动恢复。" }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "选择全部" }
 files-label-d4711af71922 = { "文件已具有此名称" }
 files-label-d534be829e32 = { "视频" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "执行者" }
+files-label-eae47ccdd51f = { "运行" }
 files-label-f740959c0805 = { "通过 GVfs 发现、连接、挂载和卸载网络共享。" }
 files-label-f74ea13e1359 = { "一直都是这个应用" }
 files-label-f8b32f4e92bd = { "已安装" }
@@ -1049,6 +1049,18 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "搬家了" }{ $n }{ "到垃圾箱，" }{ $f }{ " 失败" }
 files-moved-name-to-trash-4d5d36b2 = { "搬家了" }{ $name }{ "到垃圾箱" }
+files-stopped-nothing-moved = 已停止。没有移动任何内容。
+files-stopped-nothing-copied = 已停止。没有复制任何内容。
+files-stopped-moved = { $done ->
+   *[other] 已停止。已移动 { $total } 个项目中的 { $done } 个。
+}
+files-stopped-copied = { $done ->
+   *[other] 已停止。已复制 { $total } 个项目中的 { $done } 个。
+}
+files-stopped-partly-moved = 已停止。文件夹中的部分文件已移动。
+files-stopped-partly-copied = 已停止。文件夹中的部分文件已复制。
+files-copy-name = 复制 { $name }
+files-name-has-slash = 名称中不能包含“/”
 files-replace-name = { "代替" }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
         [one]将 { $count } 项目移至垃圾箱
@@ -1862,6 +1874,7 @@ files-filesystem-read-only = { "文件系统为只读" }
 files-not-enough-disk-space = { "磁盘空间不足" }
 files-drives = { "驱动器" }
 files-compress = { "压缩" }
+files-last-folder-is-gone-showing-home = “{ $folder }”已不存在。改为显示主文件夹。
 files-conflict-replace = { "替换“" }{ $name }{ "”？" }
 files-conflict-merge = { "合并“" }{ $name }{ "”？" }
 files-conflict-already-in = { "已在" }{ $folder }{ "中" }
@@ -1876,3 +1889,40 @@ files-properties-location = { "位置" }
 files-downloads-limit-unit = { "KiB/s，0 = 无限制" }
 files-downloads-at-once = { "同时下载数" }
 files-downloads-at-once-range = { "1 到 16" }
+files-blocked-rename-back = 无法将 { $name } 重新命名回 { $to }
+files-blocked-rename-again = 无法再次将 { $name } 重命名为 { $to }
+files-blocked-bring-back = 无法找回 { $name }
+files-blocked-trash-again = 无法再次将 { $name } 移到回收站
+files-blocked-move-back = 无法将 { $name } 移回
+files-blocked-move-again = 无法再次移动 { $name }
+files-blocked-remove-copy = 无法移除副本 { $name }
+files-blocked-unreplace = 无法找回被替换的 { $name }
+files-blocked-replace-again = 无法再次替换 { $name }
+files-conflict-gone = { $name } 已不在 { $folder } 中。
+files-conflict-other-file = { $folder } 中的 { $name } 之后已被更改或替换。
+files-conflict-name-taken = { $folder } 中已有 { $name }。
+files-conflict-folder-gone = 文件夹 { $folder } 已不存在。
+files-conflict-not-in-trash = 它已不在回收站中。
+files-conflict-changed-meanwhile = 其他程序同时更改了文件。请在 { $folder } 中查找 { $name }。
+files-conflict-trash-record-stuck = 无法更新回收站，因此它仍在回收站中。
+files-conflict-trash-record-changed = 它在回收站中的记录已更改，因此它仍在回收站中。
+files-conflict-trash-still-listed = 它已回到原文件夹，但可能仍显示在回收站中。
+files-conflict-trash-record-taken = 回收站中的另一个项目造成冲突，因此它留在原文件夹中。
+files-conflict-trash-not-writable = 无法更新回收站，因此它留在原文件夹中。
+files-conflict-trash-not-listed = 它在回收站中，但可能不会显示。
+files-rename-files = { $count ->
+   *[other] 重命名 { $count } 个文件
+}
+files-rename-items = { $count ->
+   *[other] 重命名 { $count } 个项目
+}
+files-rename-some-change = { $total } 个名称中有 { $count } 个会更改。
+files-open-with-title = 打开 { $name } 的方式
+files-open-with-files = { $count } 个文件
+files-open-with-looking = 正在查找可打开{ $kind }的应用。
+files-open-with-none = 没有应用表明可以打开{ $kind }。您可以尝试以下应用。
+files-open-with-one = 有 1 个应用可打开{ $kind }。可通过搜索查找其他应用。
+files-open-with-many = 有 { $count } 个应用可打开{ $kind }。可通过搜索查找其他应用。
+files-open-with-always = 始终使用此应用打开{ $kind }
+files-open-with-used = { $days } 天前使用过
+files-extension-version-author = 版本 { $version } · { $author }

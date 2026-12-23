@@ -103,7 +103,7 @@ files-browse-position = { "संस्करण" }{ $index }{ " of " }{ $count 
 files-browse-previous-versions-cd9f7185 = { "पिछले संस्करण ब्राउज़ करें" }
 files-browse-previous-versions-d094a6fc = { "पिछले संस्करण ब्राउज़ करें..." }
 files-browse-your-network-0bd10815 = { "अपना नेटवर्क ब्राउज़ करें" }
-files-built-for-target-install-a-version-4085577e = { "के लिए बनाया गया" }{ $target }{ "; के लिए एक संस्करण स्थापित करें" }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = यह संस्करण { $target } के लिए है। इस कंप्यूटर को { $arg0 }-{ $arg1 } वाला संस्करण चाहिए।
 files-built-in-features-a28d0972 = { "अंतर्निहित सुविधाएँ" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; रोलबैक विफल (" }{ $rollback }{ "). स्रोत यहां रखा गया है" }{ $stage }{ "; मैन्युअल पुनर्प्राप्ति की आवश्यकता है." }
@@ -677,7 +677,7 @@ files-label-d1ec69e64b96 = { "सबका चयन करें" }
 files-label-d4711af71922 = { "किसी फ़ाइल में पहले से ही यह नाम है" }
 files-label-d534be829e32 = { "वीडियो" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "कार्यकारी" }
+files-label-eae47ccdd51f = { "चलाएँ" }
 files-label-f740959c0805 = { "GVfs के माध्यम से नेटवर्क शेयर खोजें, कनेक्ट करें, माउंट करें और अनमाउंट करें।" }
 files-label-f74ea13e1359 = { "हमेशा यह ऐप" }
 files-label-f8b32f4e92bd = { "स्थापित" }
@@ -1049,6 +1049,20 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "ले जाया गया" }{ $n }{ "कचरा फेकने के लिए," }{ $f }{ " विफल" }
 files-moved-name-to-trash-4d5d36b2 = { "ले जाया गया" }{ $name }{ "कचरा फेकने के लिए" }
+files-stopped-nothing-moved = रोक दिया गया। कुछ भी स्थानांतरित नहीं हुआ।
+files-stopped-nothing-copied = रोक दिया गया। कुछ भी कॉपी नहीं हुआ।
+files-stopped-moved = { $done ->
+    [one] रोक दिया गया। { $total } में से { $done } आइटम स्थानांतरित हुआ।
+   *[other] रोक दिया गया। { $total } में से { $done } आइटम स्थानांतरित हुए।
+}
+files-stopped-copied = { $done ->
+    [one] रोक दिया गया। { $total } में से { $done } आइटम कॉपी हुआ।
+   *[other] रोक दिया गया। { $total } में से { $done } आइटम कॉपी हुए।
+}
+files-stopped-partly-moved = रोक दिया गया। फ़ोल्डर की कुछ फ़ाइलें स्थानांतरित हो गईं।
+files-stopped-partly-copied = रोक दिया गया। फ़ोल्डर की कुछ फ़ाइलें कॉपी हो गईं।
+files-copy-name = { $name } कॉपी करें
+files-name-has-slash = नाम में “/” नहीं हो सकता
 files-replace-name = { "प्रतिस्थापित करें" }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
         [one]{ $count } आइटम को ट्रैश में ले जाना
@@ -1862,6 +1876,7 @@ files-filesystem-read-only = { "फ़ाइल सिस्टम केवल-
 files-not-enough-disk-space = { "पर्याप्त डिस्क स्थान नहीं है" }
 files-drives = { "ड्राइव" }
 files-compress = { "संपीड़ित करें" }
+files-last-folder-is-gone-showing-home = “{ $folder }” अब मौजूद नहीं है। इसकी जगह होम दिखाया जा रहा है।
 files-conflict-replace = { "“" }{ $name }{ "” को बदलें?" }
 files-conflict-merge = { "“" }{ $name }{ "” को मिलाएं?" }
 files-conflict-already-in = { $folder }{ " में पहले से मौजूद" }
@@ -1876,3 +1891,42 @@ files-properties-location = { "स्थान" }
 files-downloads-limit-unit = { "KiB/s, 0 = असीमित" }
 files-downloads-at-once = { "एक साथ डाउनलोड" }
 files-downloads-at-once-range = { "1 से 16" }
+files-blocked-rename-back = { $name } का नाम वापस { $to } नहीं किया जा सका
+files-blocked-rename-again = { $name } का नाम फिर से { $to } नहीं किया जा सका
+files-blocked-bring-back = { $name } वापस नहीं लाया जा सका
+files-blocked-trash-again = { $name } को फिर से ट्रैश में नहीं डाला जा सका
+files-blocked-move-back = { $name } को वापस नहीं ले जाया जा सका
+files-blocked-move-again = { $name } को फिर से स्थानांतरित नहीं किया जा सका
+files-blocked-remove-copy = कॉपी { $name } हटाई नहीं जा सकी
+files-blocked-unreplace = बदला गया { $name } वापस नहीं लाया जा सका
+files-blocked-replace-again = { $name } को फिर से बदला नहीं जा सका
+files-conflict-gone = { $name } अब { $folder } में नहीं है।
+files-conflict-other-file = { $folder } में { $name } तब से बदल गया है या उसकी जगह कुछ और आ गया है।
+files-conflict-name-taken = { $folder } में { $name } पहले से मौजूद है।
+files-conflict-folder-gone = फ़ोल्डर { $folder } अब मौजूद नहीं है।
+files-conflict-not-in-trash = यह अब ट्रैश में नहीं है।
+files-conflict-changed-meanwhile = किसी और चीज़ ने उसी समय फ़ाइलें बदलीं। { $folder } में { $name } ढूँढें।
+files-conflict-trash-record-stuck = ट्रैश अपडेट नहीं हो सका, इसलिए यह अब भी ट्रैश में है।
+files-conflict-trash-record-changed = ट्रैश में इसकी प्रविष्टि बदल गई, इसलिए यह अब भी ट्रैश में है।
+files-conflict-trash-still-listed = यह अपने फ़ोल्डर में वापस आ गया है लेकिन ट्रैश में अब भी दिख सकता है।
+files-conflict-trash-record-taken = ट्रैश में कोई दूसरा आइटम आड़े आ रहा है, इसलिए यह अपने फ़ोल्डर में ही रहेगा।
+files-conflict-trash-not-writable = ट्रैश अपडेट नहीं हो सका, इसलिए यह अपने फ़ोल्डर में ही रहेगा।
+files-conflict-trash-not-listed = यह ट्रैश में है लेकिन हो सकता है वहाँ न दिखे।
+files-rename-files = { $count ->
+    [one] { $count } फ़ाइल का नाम बदलें
+   *[other] { $count } फ़ाइलों के नाम बदलें
+}
+files-rename-items = { $count ->
+    [one] { $count } आइटम का नाम बदलें
+   *[other] { $count } आइटम के नाम बदलें
+}
+files-rename-some-change = { $total } में से { $count } नाम बदलेंगे।
+files-open-with-title = { $name } को इससे खोलें
+files-open-with-files = { $count } फ़ाइलें
+files-open-with-looking = { $kind } खोलने वाले ऐप ढूँढे जा रहे हैं।
+files-open-with-none = कोई ऐप नहीं बताता कि वह { $kind } खोलता है। आप इनमें से कोई आज़मा सकते हैं।
+files-open-with-one = एक ऐप { $kind } खोलता है। दूसरे ढूँढने के लिए खोजें।
+files-open-with-many = { $count } ऐप { $kind } खोलते हैं। दूसरे ढूँढने के लिए खोजें।
+files-open-with-always = { $kind } के लिए हमेशा यही ऐप उपयोग करें
+files-open-with-used = { $days } दिन पहले उपयोग किया गया
+files-extension-version-author = संस्करण { $version } · { $author }
