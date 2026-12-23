@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.41 — 2026-12-23
+
+- Open With lets you search every installed app.
+- Properties and the dialog for files that already exist have a new, clearer layout.
+- If you stop a move, the finished files stay in place and no original is lost.
+- Undo takes back every file of an operation at once, and says plainly why when it can't.
+- Files you open appear in Recent files.
+- Renaming in place shows whole letters, and a refused name says why.
+- Settings has a sidebar with its pages.
+- Everything in the app grows with the text size you choose in Settings.
+- Menus are calmer and wide enough for their text, and tooltips appear only where an icon needs explaining.
+- The new texts are available in all supported languages.
+
 ## Unreleased
 
 - Settings has its pages in a sidebar, and every setting has an icon and a row of its own.
