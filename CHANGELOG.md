@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Settings has its pages in a sidebar, and every setting has an icon and a row of its own.
+- The places in the sidebar are as far apart as the locations below them.
 
 ## 0.1.40 — 2026-12-22
 
