@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.42 — 2026-12-24
+
+- Shares of a paired enzimOS Server appear in the sidebar, with how each one is protected.
+
 ## 0.1.41 — 2026-12-23
 
 - Open With lets you search every installed app.
