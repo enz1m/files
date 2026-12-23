@@ -140,6 +140,7 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
     let mut sections: Vec<Element<'a, Msg>> = vec![folders.into(), utilities.into()];
     for title in [
         crate::i18n::tr("Drives"),
+        crate::i18n::tr("Servers"),
         crate::i18n::tr("Cloud and network"),
         crate::i18n::tr("Phones and cameras"),
     ] {

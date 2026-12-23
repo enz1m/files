@@ -208,6 +208,10 @@ pub(crate) fn properties<'a>(
     info: &PropertiesInfo,
     dirty: bool,
     backup: Option<BackupInfo>,
+    server: Option<(
+        &'a crate::server_link::ServerSnapshot,
+        &'a crate::server_link::ShareProtection,
+    )>,
     window: iced::Size,
 ) -> Element<'a, Msg> {
     let is_dir = info.icon == "folder";
@@ -236,6 +240,13 @@ pub(crate) fn properties<'a>(
     );
     if let Some(backup) = backup {
         dialog = dialog.page("backups", crate::i18n::tr("Backups"), backups_page(backup));
+    }
+    if let Some((server, share)) = server {
+        dialog = dialog.page(
+            "server",
+            crate::i18n::tr("Server protection"),
+            crate::view::server_strip::properties_page(server, share),
+        );
     }
     dialog
         .selected(model.properties_page)

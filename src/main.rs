@@ -37,6 +37,7 @@ mod mime_query;
 mod model;
 mod mount_service;
 mod native_drop;
+mod server_link;
 
 mod network;
 mod open_with;

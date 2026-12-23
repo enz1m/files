@@ -608,5 +608,9 @@
   },
   "Permanently delete items that have been in the Trash for more than 30 days.": {
     "de": "Objekte, die seit mehr als 30 Tagen im Papierkorb liegen, endgültig löschen."
+  },
+  "Servers": {
+    "de": "Server",
+    "ar": "الخوادم"
   }
 }

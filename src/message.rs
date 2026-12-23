@@ -331,6 +331,7 @@ pub(crate) enum Msg {
     },
 
     StorageLoaded(Result<crate::storage::Inventory, String>),
+    ServerSharesLoaded(Vec<crate::server_link::ServerSnapshot>),
     MountDiskImage(PathBuf),
     OpenStorage(String),
     UnmountStorage(String),

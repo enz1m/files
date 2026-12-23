@@ -122,6 +122,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::DeviceActionFinished { .. } => "DeviceActionFinished",
 
             Self::StorageLoaded(..) => "StorageLoaded",
+            Self::ServerSharesLoaded(..) => "ServerSharesLoaded",
             Self::MountDiskImage(..) => "MountDiskImage",
             Self::OpenStorage(..) => "OpenStorage",
             Self::UnmountStorage(..) => "UnmountStorage",

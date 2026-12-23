@@ -86,3 +86,21 @@ fn format_requires_the_original_medium_and_matching_secrets() {
     assert!(request.passphrase.is_some());
     assert!(!format!("{request:?}").contains("first"));
 }
+
+#[test]
+fn a_paired_servers_shares_are_listed_under_servers() {
+    let snapshot = r#"{"items":[
+        {"id":"net:1","kind":"network","label":"Photos","state":"mounted","mount_path":"/run/user/1000/net/photos","group":"tower"},
+        {"id":"net:2","kind":"network","label":"NAS","state":"unmounted"},
+        {"id":"usb:1","kind":"usb","label":"Stick","state":"unmounted","group":"tower"}
+    ]}"#;
+    let locations = super::locations(snapshot).unwrap();
+    let section = |label: &str| {
+        let location = locations.iter().find(|l| l.name == label).unwrap();
+        crate::view::storage::section(location)
+    };
+    assert_eq!(section("Photos"), crate::i18n::tr("Servers"));
+    assert_eq!(section("NAS"), crate::i18n::tr("Cloud and network"));
+    // Only network locations belong to a server.
+    assert_eq!(section("Stick"), crate::i18n::tr("Drives"));
+}

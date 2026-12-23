@@ -125,6 +125,7 @@ impl Model {
             format: None,
             cloud: None,
             cloud_providers: Vec::new(),
+            server_shares: Vec::new(),
             focus_after_load: None,
             conflicts: None,
             pending_copy_folders: Vec::new(),

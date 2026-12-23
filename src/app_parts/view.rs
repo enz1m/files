@@ -197,6 +197,11 @@ impl App {
                     dir: info.size_text == "\u{2014}",
                     exclusion: crate::history::exclusion(&self.model.history_excluded, &info.path),
                 }),
+                crate::server_link::for_path(
+                    &self.model.server_shares,
+                    &self.model.storage_locations,
+                    &info.path,
+                ),
                 window,
             )
         } else if let Some(ow) = &self.model.open_with {
@@ -319,6 +324,7 @@ impl App {
         subscriptions.push(self.dir_watch.arm_subscription());
         if !self.model.storage_capture {
             subscriptions.push(crate::storage::subscription().map(Msg::StorageLoaded));
+            subscriptions.push(crate::server_link::subscription().map(Msg::ServerSharesLoaded));
         }
         if self.archive_work.has_active() {
             subscriptions.push(

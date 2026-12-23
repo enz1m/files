@@ -9,6 +9,7 @@ pub(crate) mod list;
 pub(crate) mod network;
 pub(crate) mod preview;
 pub(crate) mod project_strip;
+pub(crate) mod server_strip;
 pub(crate) mod shell;
 pub(crate) mod sidebar;
 pub(crate) mod storage;

@@ -461,6 +461,10 @@ impl App {
             Msg::CancelDeviceAction => self.reduce_cancel_device_action(message),
             Msg::DeviceActionFinished { .. } => self.reduce_device_action_finished(message),
             Msg::StorageLoaded(..) => self.reduce_storage_loaded(message),
+            Msg::ServerSharesLoaded(shares) => {
+                self.model.server_shares = shares;
+                Task::none()
+            }
             Msg::MountDiskImage(path) => self.reduce_mount_disk_image(path),
             Msg::OpenStorage(..) | Msg::UnmountStorage(..) => {
                 self.reduce_storage_operation(message)
