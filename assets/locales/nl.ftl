@@ -1986,3 +1986,4 @@ files-server-super-safe-1 = { "Extra veilig: overleeft 1 schijfstoring" }
 files-server-super-safe-survives-n = Extra veilig: overleeft { $count } schijfstoringen
 files-server-fast-mirror = { "Snelle spiegel" }
 files-server-fast-mirror-survives-n = Snelle spiegel: overleeft { $count } schijfstoringen
+files-extract-not-kept = het station heeft { $name } niet bewaard

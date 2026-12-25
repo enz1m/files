@@ -1987,3 +1987,4 @@ files-server-super-safe-1 = { "अति सुरक्षित: 1 डिस�
 files-server-super-safe-survives-n = अति सुरक्षित: { $count } डिस्क विफलता सह सकता है
 files-server-fast-mirror = { "फास्ट मिरर" }
 files-server-fast-mirror-survives-n = फास्ट मिरर: { $count } डिस्क विफलता सह सकता है
+files-extract-not-kept = ड्राइव ने { $name } को सुरक्षित नहीं रखा

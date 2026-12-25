@@ -1983,3 +1983,4 @@ files-server-super-safe-1 = { "超高保护：可承受 1 块硬盘故障" }
 files-server-super-safe-survives-n = 超高保护：可承受 { $count } 块硬盘故障
 files-server-fast-mirror = { "高速镜像" }
 files-server-fast-mirror-survives-n = 高速镜像：可承受 { $count } 块硬盘故障
+files-extract-not-kept = 驱动器未保留 { $name }

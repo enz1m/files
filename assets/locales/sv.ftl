@@ -1986,3 +1986,4 @@ files-server-super-safe-1 = { "Extra skyddad: klarar 1 diskfel" }
 files-server-super-safe-survives-n = Extra skyddad: klarar { $count } diskfel
 files-server-fast-mirror = { "Snabb spegling" }
 files-server-fast-mirror-survives-n = Snabb spegling: klarar { $count } diskfel
+files-extract-not-kept = enheten behöll inte { $name }

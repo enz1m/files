@@ -1991,3 +1991,4 @@ files-server-super-safe-1 = { "Sehr sicher: übersteht 1 Festplattenausfall" }
 files-server-super-safe-survives-n = Sehr sicher: übersteht { $count } Festplattenausfälle
 files-server-fast-mirror = { "Schneller Spiegel" }
 files-server-fast-mirror-survives-n = Schneller Spiegel: übersteht { $count } Festplattenausfälle
+files-extract-not-kept = das Laufwerk hat { $name } nicht behalten

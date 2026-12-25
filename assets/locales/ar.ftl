@@ -2046,3 +2046,4 @@ files-server-super-safe-1 = { "فائق الأمان: يتحمل تعطل قرص
 files-server-super-safe-survives-n = فائق الأمان: يتحمل تعطل { $count } أقراص
 files-server-fast-mirror = { "مرآة سريعة" }
 files-server-fast-mirror-survives-n = مرآة سريعة: تتحمل تعطل { $count } أقراص
+files-extract-not-kept = لم يحتفظ محرك الأقراص بـ { $name }

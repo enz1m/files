@@ -1986,3 +1986,4 @@ files-server-super-safe-1 = { "Extra biztonságos: 1 lemez meghibásodását tú
 files-server-super-safe-survives-n = Extra biztonságos: { $count } lemez meghibásodását túléli
 files-server-fast-mirror = { "Gyors tükör" }
 files-server-fast-mirror-survives-n = Gyors tükör: { $count } lemez meghibásodását túléli
+files-extract-not-kept = a meghajtó nem őrizte meg ezt: { $name }

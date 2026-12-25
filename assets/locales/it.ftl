@@ -1986,3 +1986,4 @@ files-server-super-safe-1 = { "Molto sicuro: resiste al guasto di 1 disco" }
 files-server-super-safe-survives-n = Molto sicuro: resiste al guasto di { $count } dischi
 files-server-fast-mirror = { "Mirror veloce" }
 files-server-fast-mirror-survives-n = Mirror veloce: resiste al guasto di { $count } dischi
+files-extract-not-kept = l’unità non ha conservato { $name }

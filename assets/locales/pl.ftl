@@ -2052,3 +2052,4 @@ files-server-super-safe-1 = { "Bardzo bezpieczne: przetrwa awarię 1 dysku" }
 files-server-super-safe-survives-n = Bardzo bezpieczne: przetrwa awarię { $count } dysków
 files-server-fast-mirror = { "Szybkie lustro" }
 files-server-fast-mirror-survives-n = Szybkie lustro: przetrwa awarię { $count } dysków
+files-extract-not-kept = dysk nie zachował { $name }

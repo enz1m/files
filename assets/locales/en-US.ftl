@@ -1988,3 +1988,4 @@ files-server-super-safe-1 = { "Super safe: survives 1 disk failure" }
 files-server-super-safe-survives-n = Super safe: survives { $count } disk failures
 files-server-fast-mirror = { "Fast mirror" }
 files-server-fast-mirror-survives-n = Fast mirror: survives { $count } disk failures
+files-extract-not-kept = the drive did not keep { $name }

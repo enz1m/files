@@ -1983,3 +1983,4 @@ files-server-super-safe-1 = { "Sangat aman: tahan 1 kegagalan disk" }
 files-server-super-safe-survives-n = Sangat aman: tahan { $count } kegagalan disk
 files-server-fast-mirror = { "Cermin cepat" }
 files-server-fast-mirror-survives-n = Cermin cepat: tahan { $count } kegagalan disk
+files-extract-not-kept = drive tidak menyimpan { $name }

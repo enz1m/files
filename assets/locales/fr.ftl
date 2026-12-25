@@ -1986,3 +1986,4 @@ files-server-super-safe-1 = { "Très sûr : résiste à la panne d’un disque" 
 files-server-super-safe-survives-n = Très sûr : résiste à la panne de { $count } disques
 files-server-fast-mirror = { "Miroir rapide" }
 files-server-fast-mirror-survives-n = Miroir rapide : résiste à la panne de { $count } disques
+files-extract-not-kept = le lecteur n’a pas conservé { $name }

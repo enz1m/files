@@ -1995,3 +1995,4 @@ files-server-super-safe-1 = { "Максимальная защита: выдер
 files-server-super-safe-survives-n = Максимальная защита: выдерживает отказ { $count } дисков
 files-server-fast-mirror = { "Быстрое зеркало" }
 files-server-fast-mirror-survives-n = Быстрое зеркало: выдерживает отказ { $count } дисков
+files-extract-not-kept = диск не сохранил { $name }
