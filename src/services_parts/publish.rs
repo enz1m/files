@@ -480,7 +480,7 @@ fn copy_tree_entries(
         } else if ft.is_dir() {
             create_private_dir(&child_dst).map_err(failed)?;
             copy_tree_entries(&child_src, &child_dst, progress, copied, links)?;
-            finish_copied_dir(&md, &child_dst).map_err(failed)?;
+            finish_copied_dir(&child_src, &md, &child_dst).map_err(failed)?;
             copied.record(&child_src, &md);
         } else if ft.is_file() {
             let read = copy_file_with_links(&child_src, &child_dst, progress, Some(links))
@@ -568,7 +568,7 @@ fn copied_times(metadata: &std::fs::Metadata) -> std::fs::FileTimes {
 }
 
 // Copies a regular file to a new `dst`, keeping its permission bits and
-// access/modification times. The file is created with the source's mode, so
+// access/modification times. The file is created with a private mode, so
 // a private file is never readable by others mid-copy, and the data is
 // synced before returning. Returns the source metadata read before the copy.
 pub(crate) fn copy_file_preserving(
@@ -585,7 +585,7 @@ fn copy_file_with_links(
     progress: &CopyProgress<'_>,
     links: Option<&mut HashMap<EntryIdentity, PathBuf>>,
 ) -> io::Result<std::fs::Metadata> {
-    use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 
     let mut src_file = std::fs::OpenOptions::new()
         .read(true)
@@ -613,11 +613,10 @@ fn copy_file_with_links(
             Err(error) => return Err(error),
         }
     }
-    let mode = copied_mode(&metadata);
     let mut dst_file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
-        .mode(mode & 0o777)
+        .mode(0o600)
         .open(dst)?;
     let result = (|| {
         if metadata.len() > u64::from(u32::MAX)
@@ -627,8 +626,7 @@ fn copy_file_with_links(
             return Err(io::Error::from_raw_os_error(libc::EFBIG));
         }
         copy_file_data(&mut src_file, &mut dst_file, metadata.len(), progress)?;
-        // The umask narrowed the creation mode; set the exact bits.
-        dst_file.set_permissions(std::fs::Permissions::from_mode(mode))?;
+        copy_access(&src_file, &dst_file, &metadata)?;
         dst_file.set_times(copied_times(&metadata))?;
         dst_file.sync_all()?;
         Ok::<(), io::Error>(())
@@ -746,10 +744,85 @@ pub(crate) fn create_private_dir(path: &Path) -> io::Result<()> {
 // Gives a copied folder its source's times and permission bits, after its
 // contents are in place (adding entries would move the times, and a
 // read-only source mode would refuse them).
-pub(crate) fn finish_copied_dir(source: &std::fs::Metadata, dst: &Path) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::File::open(dst)?.set_times(copied_times(source))?;
-    std::fs::set_permissions(dst, std::fs::Permissions::from_mode(copied_mode(source)))
+pub(crate) fn finish_copied_dir(
+    src: &Path,
+    source: &std::fs::Metadata,
+    dst: &Path,
+) -> io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let original = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(src)?;
+    let target = std::fs::File::open(dst)?;
+    target.set_times(copied_times(source))?;
+    copy_access(&original, &target, source)
+}
+
+fn copy_access(
+    source: &std::fs::File,
+    target: &std::fs::File,
+    metadata: &std::fs::Metadata,
+) -> io::Result<()> {
+    use rustix::fs::{XattrFlags, fgetxattr, flistxattr, fremovexattr, fsetxattr};
+    use rustix::io::Errno;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt, fchown};
+
+    const ACCESS: &[u8] = b"system.posix_acl_access";
+    const DEFAULT: &[u8] = b"system.posix_acl_default";
+    let mut mode = copied_mode(metadata);
+    let mut names = vec![0; 65536];
+    let length = match flistxattr(source, &mut names[..]) {
+        Ok(length) => length,
+        Err(Errno::OPNOTSUPP) => 0,
+        Err(error) => return Err(error.into()),
+    };
+    let attributes = names[..length].split(|byte| *byte == 0);
+    let has_acl = attributes
+        .clone()
+        .any(|name| name == ACCESS || name == DEFAULT);
+    let target_meta = target.metadata()?;
+    let mut keep_acl = metadata.uid() == target_meta.uid();
+    if metadata.gid() != target_meta.gid()
+        && (has_acl || (mode >> 3) & 7 != mode & 7)
+        && fchown(target, None, Some(metadata.gid())).is_err()
+    {
+        keep_acl = false;
+        let shared = (mode >> 3) & mode & 7;
+        mode = (mode & !0o77) | (shared << 3) | shared;
+    }
+    // A destination can inherit access rules from its parent even with a private creation mode.
+    for name in [ACCESS, DEFAULT] {
+        if name == ACCESS || metadata.is_dir() {
+            match fremovexattr(target, name) {
+                Ok(()) | Err(Errno::NODATA | Errno::OPNOTSUPP) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+    }
+    let mut value = vec![0; 65536];
+    for name in attributes {
+        let user = name.starts_with(b"user.");
+        if !user && (!keep_acl || (name != ACCESS && name != DEFAULT)) {
+            continue;
+        }
+        let count = fgetxattr(source, name, &mut value[..])?;
+        match fsetxattr(target, name, &value[..count], XattrFlags::empty()) {
+            Ok(()) => {}
+            Err(Errno::OPNOTSUPP) => {
+                if !user {
+                    keep_acl = false;
+                }
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+    // The group bits of an ACL are a mask. A named user can also have fewer
+    // rights than "other", so neither set of bits is safe without the ACL.
+    if has_acl && !keep_acl {
+        mode &= 0o700;
+    }
+    target.set_permissions(std::fs::Permissions::from_mode(mode))
 }
 
 // A per-process counter in `staging_name` and `backup_name`, so concurrent moves
@@ -1333,6 +1406,41 @@ pub(crate) fn perform_conflict_choice_with_progress(
 mod paste_failure_tests {
     use super::*;
     use crate::conflict::{ClipMode, ConflictQueue, ItemOutcome, PastePlan};
+
+    #[test]
+    fn copied_files_keep_named_access_rules_and_user_attributes() {
+        use rustix::fs::{XattrFlags, fgetxattr, fsetxattr};
+        let root = tempfile::tempdir().unwrap();
+        let src = root.path().join("source");
+        let dst = root.path().join("copy");
+        let original = std::fs::File::create(&src).unwrap();
+        let mut acl = 2u32.to_le_bytes().to_vec();
+        for (tag, bits, id) in [
+            (1u16, 6u16, u32::MAX),
+            (2, 4, 12345),
+            (4, 0, u32::MAX),
+            (16, 4, u32::MAX),
+            (32, 0, u32::MAX),
+        ] {
+            acl.extend(tag.to_le_bytes());
+            acl.extend(bits.to_le_bytes());
+            acl.extend(id.to_le_bytes());
+        }
+        let attrs = [
+            ("system.posix_acl_access", acl.as_slice()),
+            ("user.note", b"private"),
+        ];
+        for (name, value) in attrs {
+            fsetxattr(&original, name, value, XattrFlags::empty()).unwrap();
+        }
+        copy_file_preserving(&src, &dst, &CopyProgress::new(None, &mut || {})).unwrap();
+        let copy = std::fs::File::open(dst).unwrap();
+        for (name, value) in attrs {
+            let mut buf = [0; 128];
+            let size = fgetxattr(&copy, name, &mut buf[..]).unwrap();
+            assert_eq!(&buf[..size], value);
+        }
+    }
 
     #[test]
     fn a_failed_folder_copy_names_the_item() {

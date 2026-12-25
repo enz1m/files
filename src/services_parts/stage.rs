@@ -417,7 +417,7 @@ fn reserve_and_copy_dir(
     let result = copy_tree_into(src, staged, progress, copied)
         .map_err(io::Error::other)
         .and_then(|()| progress.check())
-        .and_then(|()| super::publish::finish_copied_dir(&md, staged));
+        .and_then(|()| super::publish::finish_copied_dir(src, &md, staged));
     if let Err(err) = result {
         let cleanup = remove_copied_stage_report(staged);
         return Err(io::Error::other(format!("{err}{cleanup}")));
