@@ -101,6 +101,9 @@ impl App {
     // Error and warning toasts announce as alerts; identical messages coalesce.
     pub(crate) fn post_status(&mut self, text: impl Into<String>, tone: ToastTone) {
         let text = self.note_status(text);
+        if self.unattended() && matches!(tone, ToastTone::Error | ToastTone::Warning) {
+            self.notice(text.clone());
+        }
         let mut spec = ToastSpec::new(text.clone()).tone(tone).coalesce_key(text);
         if tone == ToastTone::Error {
             spec = spec.duration(std::time::Duration::from_secs(6));

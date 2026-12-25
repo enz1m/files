@@ -107,6 +107,9 @@ impl App {
             journal::InverseResult::Failed(message) => message,
         };
         self.finish_file_activity(activity, applied, TerminalOutcome::Failed, detail.clone());
+        if self.unattended() {
+            self.notice(detail.clone());
+        }
         if let Some((entry_id, entry_generation, headline)) = blocked {
             self.publish_journal_prompt(journal::JournalPrompt {
                 entry_id,

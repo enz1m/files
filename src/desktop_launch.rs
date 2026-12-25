@@ -1,7 +1,7 @@
 // Ordinary desktop launches use the same application identity as the window.
 
 use crate::{App, Msg};
-use enzui_core::activation::ApplicationIntent;
+use enzui_core::activation::{ApplicationIntent, dbus::ApplicationCall};
 use enzui_widgets::single_instance::SingleInstance;
 use iced::Task;
 use std::time::Instant;
@@ -70,6 +70,9 @@ fn claim_with_result(
 impl App {
     pub(crate) fn desktop_launch_wake(&mut self) -> Task<Msg> {
         // Keep queued intents and activation contexts in the shared service until a target exists.
+        if self.shared.background_jobs.window.is_some() {
+            return self.launched_after_closing();
+        }
         let Some(window) = self.main_window else {
             return Task::none();
         };
@@ -84,14 +87,27 @@ impl App {
         Task::batch(tasks)
     }
 
-    pub(crate) fn route_desktop_calls(
-        &mut self,
-        calls: Vec<enzui_core::activation::dbus::ApplicationCall>,
-    ) -> Task<Msg> {
+    fn launched_after_closing(&mut self) -> Task<Msg> {
+        let Some(owner) = self.shared.desktop_launch.as_mut() else {
+            return Task::none();
+        };
+        let (intents, raise) = owner.drain(None);
+        self.shared
+            .pending_launches
+            .extend(intents.into_iter().map(|intent| ApplicationCall {
+                intent,
+                parameters: Vec::new(),
+                context: None,
+                context_error: None,
+            }));
+        raise
+    }
+
+    pub(crate) fn route_desktop_calls(&mut self, calls: Vec<ApplicationCall>) -> Task<Msg> {
         if self.shared.close_pending.is_some() {
             return Task::none();
         }
-        if self.main_window.is_none() {
+        if self.main_window.is_none() || self.shared.background_jobs.window.is_some() {
             let available = enzui_core::activation::dbus::APPLICATION_CALL_CAPACITY
                 .saturating_sub(self.shared.pending_launches.len());
             self.shared
@@ -161,7 +177,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use enzui_core::activation::dbus::ApplicationCall;
 
     fn call(intent: ApplicationIntent) -> ApplicationCall {
         ApplicationCall {

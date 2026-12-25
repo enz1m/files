@@ -402,6 +402,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::Refresh => "Refresh",
             Self::TreeWatch(..) => "TreeWatch",
             Self::WatchArmed { .. } => "WatchArmed",
+            Self::NoticeSent => "NoticeSent",
             Self::Noop => "Noop",
         }
     }

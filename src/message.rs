@@ -1074,6 +1074,7 @@ pub(crate) enum Msg {
         choice: crate::journal::JournalConflictChoice,
     },
 
+    NoticeSent,
     Noop,
 }
 

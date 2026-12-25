@@ -646,6 +646,7 @@ impl App {
             );
             return Task::none();
         }
+        self.shared.background_jobs.creating += 1;
         Task::perform(
             crate::shell_work::run(move || {
                 let mut created = Vec::new();
@@ -687,6 +688,8 @@ impl App {
         else {
             unreachable!("misrouted message in reduce_created_batch");
         };
+        let creating = &mut self.shared.background_jobs.creating;
+        *creating = creating.saturating_sub(1);
         let done = match (verb, created.as_slice()) {
             (_, []) => None,
             (CreateVerb::Duplicate, [one]) => Some(crate::i18n::format(

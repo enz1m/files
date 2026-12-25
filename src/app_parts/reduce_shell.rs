@@ -340,34 +340,51 @@ impl App {
                 return iced::window::close(id);
             }
         }
-        if self.main_window == Some(id) && self.shared.close_pending.is_none() {
-            #[cfg(feature = "center")]
-            {
-                self.shutdown_center();
-                self.shared.agent.release_application();
+        if self.main_window == Some(id)
+            && self.shared.close_pending.is_none()
+            && self.shared.background_jobs.window.is_none()
+        {
+            // An answered question's item is still being copied; let it finish.
+            let conflict = if self.model.conflicts.is_some() && !self.model.conflicts_busy {
+                self.reduce_cancel_conflicts(Msg::CancelConflicts)
+            } else {
+                Task::none()
+            };
+            if self.has_file_jobs() {
+                self.shared.background_jobs.window = Some(id);
+                return Task::batch([conflict, iced::window::close(id)]);
             }
-            self.shared.desktop_launch = None;
-            self.shared.pending_launches.clear();
-            self.model.shared.downloads.cancel_all();
-            self.model.shared.downloads.close_cleanup_admission();
-            self.shared.close_pending = Some(id);
-            self.shared.close_deadline =
-                Some(std::time::Instant::now() + std::time::Duration::from_secs(8));
-            let mut debt_tasks = self.model.shared.downloads.retry_publication_debts();
-            debt_tasks.extend(self.model.shared.downloads.retry_cleanup_debts());
-            if self.extension_cancel.is_none()
-                && !self.model.shared.downloads.has_cleanup_debt()
-                && self.model.shared.downloads.cleanup_idle()
-            {
-                debt_tasks.push(self.update(Msg::CleanupDrainComplete));
-            }
-            debt_tasks.push(iced::window::close(id));
-            return Task::batch(debt_tasks);
+            return Task::batch([conflict, self.begin_shutdown(id), iced::window::close(id)]);
         }
         if self.main_window != Some(id) {
             return iced::window::close(id);
         }
         Task::none()
+    }
+
+    // Retires the process behind `window`, which is closing or closed.
+    pub(crate) fn begin_shutdown(&mut self, window: iced::window::Id) -> Task<Msg> {
+        #[cfg(feature = "center")]
+        {
+            self.shutdown_center();
+            self.shared.agent.release_application();
+        }
+        self.shared.desktop_launch = None;
+        self.shared.pending_launches.clear();
+        self.model.shared.downloads.cancel_all();
+        self.model.shared.downloads.close_cleanup_admission();
+        self.shared.close_pending = Some(window);
+        self.shared.close_deadline =
+            Some(std::time::Instant::now() + std::time::Duration::from_secs(8));
+        let mut debt_tasks = self.model.shared.downloads.retry_publication_debts();
+        debt_tasks.extend(self.model.shared.downloads.retry_cleanup_debts());
+        if self.extension_cancel.is_none()
+            && !self.model.shared.downloads.has_cleanup_debt()
+            && self.model.shared.downloads.cleanup_idle()
+        {
+            debt_tasks.push(self.update(Msg::CleanupDrainComplete));
+        }
+        Task::batch(debt_tasks)
     }
 
     pub(crate) fn reduce_cleanup_drain_complete(&mut self, message: Msg) -> Task<Msg> {
@@ -468,7 +485,7 @@ impl App {
             self.flush_view_settings_blocking();
         }
 
-        if self.detaching_window || self.shared.close_pending.is_some() {
+        if self.unattended() || self.shared.close_pending.is_some() {
             // Keep the runtime alive for owned retirement after the native windows close.
             return match action {
                 enzui_core::window_lifecycle::LifecycleAction::CloseThenExit(ids) => {

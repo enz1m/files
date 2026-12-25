@@ -504,6 +504,7 @@ impl App {
             download_dialog_owner: 0,
             primary_slot: 0,
             primary_session: None,
+            background_jobs: Default::default(),
             close_pending: None,
             close_deadline: None,
             shutdown_helper: None,

@@ -24,6 +24,8 @@ impl App {
             }
             other => other,
         };
+        // Closing the window over an open question answers it.
+        let closing = matches!(&message, Msg::CloseRequested(_) | Msg::Window(_));
         let dialog_before = self.active_generic_dialog();
         let opening_invoker = self.generic_dialog_invoker(&message);
         let dismissal_event = match &message {
@@ -104,11 +106,19 @@ impl App {
         };
         // A transfer can encounter another conflict after its window starts
         // closing. Settle the decision through the usual cancel path.
-        let task = if self.detaching_window && self.model.conflicts.is_some() {
-            Task::batch([task, self.reduce_cancel_conflicts(Msg::CancelConflicts)])
-        } else {
-            task
-        };
+        let task =
+            if self.unattended() && self.model.conflicts.is_some() && !self.model.conflicts_busy {
+                let cancel = self.reduce_cancel_conflicts(Msg::CancelConflicts);
+                if !closing
+                    && self.model.conflicts.is_none()
+                    && let Some(summary) = self.model.status_message.clone()
+                {
+                    self.notice(summary);
+                }
+                Task::batch([task, cancel])
+            } else {
+                task
+            };
         // A message that ended the search (navigation, closing the field,
         // narrowing it to the folder) also stops its walk.
         if !self.model.search_walking
@@ -247,8 +257,10 @@ impl App {
         let graceful_stop = self.reconcile_graceful_stop();
         #[cfg(not(feature = "center"))]
         let graceful_stop = Task::none();
+        let background_jobs = self.reconcile_background_jobs();
         Task::batch([
             a11y_pending,
+            background_jobs,
             task,
             focus_task,
             projection,
@@ -885,6 +897,10 @@ impl App {
             Msg::JournalAttemptFinished { .. } => self.tail_journal_attempt_finished(message),
             Msg::ResolveJournalConflict { .. } => self.tail_resolve_journal_conflict(message),
 
+            Msg::NoticeSent => {
+                self.notice_sent();
+                Task::none()
+            }
             Msg::NewWindow(_) | Msg::Noop => Task::none(),
         }
     }

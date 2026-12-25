@@ -13,6 +13,7 @@
     "--filesystem=xdg-run/enzui:ro",
     "--filesystem=~/.local/state/enzui/apps/dev.enzim.Files.credential.json:ro",
     "--talk-name=org.a11y.Bus",
+    "--talk-name=org.freedesktop.Notifications",
     "--talk-name=dev.enzim.Scanner1",
     "--talk-name=dev.enzim.AI1",
     "--device=dri",

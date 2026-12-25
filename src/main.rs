@@ -545,6 +545,7 @@ pub(crate) struct SharedApp {
     // A windowless worker finished an accepted stop and exits.
     #[cfg(feature = "center")]
     stop_exit: bool,
+    background_jobs: background_jobs::BackgroundJobs,
     // The closing window whose background retirement still owns the runtime.
     close_pending: Option<iced::window::Id>,
     close_deadline: Option<std::time::Instant>,
@@ -631,6 +632,8 @@ struct AttachDispatch {
 
 #[path = "app_parts/assist.rs"]
 mod assist;
+#[path = "app_parts/background_jobs.rs"]
+mod background_jobs;
 #[path = "app_parts/boot.rs"]
 mod boot;
 #[path = "app_parts/fixtures.rs"]
