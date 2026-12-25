@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::io;
+use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 
 // Which side holds bytes when a trash publication fails after the payload
@@ -896,7 +897,7 @@ pub(crate) fn permanent_delete_batch(sources: &[PathBuf]) -> PermanentDeleteOutc
 
 // Permanently deletes Trash entries through the root fds retained at boot.
 //
-// Each unlink is `unlinkat` narrowed to the inode identity captured through
+// Each removal is `unlinkat` narrowed to the inode identity captured through
 // the retained fd. An entry without a retained root, whose root fails
 // revalidation, or whose identity changed is refused and left untouched, so
 // a path substitution under `<trash>` cannot redirect the delete.
@@ -962,7 +963,19 @@ pub(crate) fn permanent_delete_batch_descriptor_bound(
                 continue;
             }
         };
-        match files_root.unlink_entry_if_identity(payload_name, payload_ident) {
+        let removed = match files_root.unlink_entry_if_identity(payload_name, payload_ident) {
+            Err(err) if err.kind() == io::ErrorKind::IsADirectory => {
+                files_root.ordinary_directory().and_then(|directory| {
+                    remove_tree::remove_tree_if_identity(
+                        directory.as_fd(),
+                        payload_name,
+                        payload_ident,
+                    )
+                })
+            }
+            outcome => outcome,
+        };
+        match removed {
             Ok(true) => {
                 // Best effort: an orphan info surfaces as `refused_metadata`.
                 let _ = info_root.unlink_entry(info_name);
@@ -994,6 +1007,8 @@ mod listing;
 #[path = "trash/migrate.rs"]
 mod migrate;
 pub(crate) use migrate::migrate_private_trash;
+#[path = "trash/remove_tree.rs"]
+mod remove_tree;
 #[path = "trash/restore.rs"]
 mod restore;
 

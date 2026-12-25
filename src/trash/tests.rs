@@ -445,3 +445,29 @@ fn automatic_emptying_removes_only_items_older_than_the_limit() {
     assert!(!info.join("old.txt.trashinfo").exists());
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn deleting_a_trashed_folder_removes_all_of_it_and_nothing_a_link_names() {
+    use std::os::unix::fs::PermissionsExt;
+    let (root, home_data) = workspace("delete-folder");
+    let kept = root.join("kept");
+    fs::create_dir(&kept).unwrap();
+    fs::write(kept.join("document"), b"x").unwrap();
+
+    let folder = root.join("folder");
+    fs::create_dir_all(folder.join("a/".repeat(100))).unwrap();
+    std::os::unix::fs::symlink(&kept, folder.join("link")).unwrap();
+    let locked = folder.join("locked");
+    fs::create_dir(&locked).unwrap();
+    fs::write(locked.join("file"), b"x").unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+
+    let trashed = move_to_trash_with(&folder, &home_data).unwrap();
+    let outcome = delete_trash_entries(&list_trash(&home_data));
+
+    assert!(outcome.failed.is_empty(), "{outcome:?}");
+    assert!(!trashed.exists());
+    assert!(list_trash(&home_data).is_empty());
+    assert_eq!(fs::read(kept.join("document")).unwrap(), b"x");
+    let _ = fs::remove_dir_all(root);
+}
