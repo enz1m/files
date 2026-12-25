@@ -204,10 +204,6 @@ fn finish_fast_path_move(src: &Path, dst: &Path, seams: &MoveSeams) -> Result<()
 
 // Renames `src` to `dst`, which must not exist: a racing sibling yields
 // `EEXIST` instead of being overwritten.
-//
-// Where `RENAME_NOREPLACE` is missing (some FUSE and network filesystems) this
-// checks, then renames. The check is racy, but only on filesystems that offer
-// nothing better.
 pub(crate) fn rename_paths_no_replace(src: &Path, dst: &Path) -> io::Result<()> {
     use rustix::fs::CWD;
     rename_no_replace_at(CWD, src, CWD, dst).map_err(io::Error::from)
@@ -219,17 +215,13 @@ pub(crate) fn rename_no_replace_at(
     dst_dir: BorrowedFd<'_>,
     dst: &Path,
 ) -> Result<(), Errno> {
-    use rustix::fs::{AtFlags, RenameFlags};
-    match rustix::fs::renameat_with(src_dir, src, dst_dir, dst, RenameFlags::NOREPLACE) {
-        Err(Errno::INVAL | Errno::NOSYS | Errno::OPNOTSUPP) => {
-            match rustix::fs::statat(dst_dir, dst, AtFlags::SYMLINK_NOFOLLOW) {
-                Ok(_) => Err(Errno::EXIST),
-                Err(Errno::NOENT) => rustix::fs::renameat(src_dir, src, dst_dir, dst),
-                Err(error) => Err(error),
-            }
-        }
-        other => other,
-    }
+    rustix::fs::renameat_with(
+        src_dir,
+        src,
+        dst_dir,
+        dst,
+        rustix::fs::RenameFlags::NOREPLACE,
+    )
 }
 
 // Decided on the raw errno, not a localised message.
