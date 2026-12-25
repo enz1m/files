@@ -24,6 +24,8 @@ const ID_PREFIX: &str = "mount1:";
 // The service answers within about 45 s, plus any polkit prompt; the API
 // asks clients to wait at least 180 s.
 const METHOD_TIMEOUT: Duration = Duration::from_secs(300);
+// These answer when a drive has everything written, which can take longer.
+const UNLIMITED: [&str; 3] = ["Unmount", "Eject", "SafelyRemove"];
 // The largest secret the service accepts, in bytes.
 const SECRET_LIMIT: usize = 4096;
 // Characters of a service message shown to the user.
@@ -329,7 +331,7 @@ async fn watch_once(
     backoff: &mut u64,
 ) -> Result<(), WatchError> {
     let unavailable = |_| Failed(crate::i18n::tr("The mount service is not available").to_owned());
-    let proxy = proxy().await.map_err(unavailable)?;
+    let proxy = proxy(Some(METHOD_TIMEOUT)).await.map_err(unavailable)?;
     // Subscribe before listing so no change falls between the two.
     let mut changes = proxy.receive_signal("Changed").await.map_err(unavailable)?;
     let first: String = proxy.call("List", &()).await.map_err(unavailable)?;
@@ -349,11 +351,12 @@ async fn watch_once(
     Ok(())
 }
 
-async fn proxy() -> zbus::Result<zbus::Proxy<'static>> {
-    let connection = zbus::connection::Builder::session()?
-        .method_timeout(METHOD_TIMEOUT)
-        .build()
-        .await?;
+async fn proxy(limit: Option<Duration>) -> zbus::Result<zbus::Proxy<'static>> {
+    let mut connection = zbus::connection::Builder::session()?;
+    if let Some(limit) = limit {
+        connection = connection.method_timeout(limit);
+    }
+    let connection = connection.build().await?;
     zbus::proxy::Builder::new(&connection)
         .destination(NAME)?
         .path(PATH)?
@@ -533,7 +536,8 @@ where
     B: serde::Serialize + zbus::zvariant::DynamicType,
     R: for<'d> zbus::zvariant::DynamicDeserialize<'d>,
 {
-    let proxy = proxy().await.map_err(classify)?;
+    let limit = (!UNLIMITED.contains(&method)).then_some(METHOD_TIMEOUT);
+    let proxy = proxy(limit).await.map_err(classify)?;
     proxy.call(method, body).await.map_err(classify)
 }
 
