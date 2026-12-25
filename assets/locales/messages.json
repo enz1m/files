@@ -834,10 +834,10 @@
     "pattern": "{ \"Cleanup could not complete.\" }"
   },
   {
-    "source": " [cleanup incomplete: residue at {} could not be removed: {e}]",
+    "source": " Leftover files could not be removed: {}",
     "kind": "format",
     "id": "files-cleanup-incomplete-residue-at-could-not-abac9d1d",
-    "pattern": "{ \" [cleanup incomplete: residue at \" }{ $arg0 }{ \" could not be removed: \" }{ $e }{ \"]\" }",
+    "pattern": "{ \" Leftover files could not be removed: \" }{ $arg0 }",
     "numeric": []
   },
   {

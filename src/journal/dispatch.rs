@@ -153,10 +153,10 @@ fn undo_replace_dispatch(
     }
     match parked {
         Parked::Aside(aside) => {
-            if let Err(e) = retire_parked_copy(&aside, dst) {
+            if retire_parked_copy(&aside, dst).is_err() {
                 return InverseResult::Failed(crate::i18n::format(
                     "files-cleanup-incomplete-residue-at-could-not-abac9d1d",
-                    &[("arg0", aside.display().to_string()), ("e", e)],
+                    &[("arg0", aside.display().to_string())],
                 ));
             }
             if let Err(e) = (hooks.sync_parent_impl)(dst) {
@@ -179,10 +179,10 @@ fn remove_copy_dispatch(dst: &Path, expected: &InodeIdent, hooks: InverseHooks) 
         Ok(Parked::Source | Parked::SourceCopied) => return InverseResult::Applied,
         Err(result) => return result,
     };
-    if let Err(e) = retire_parked_copy(&aside, dst) {
+    if retire_parked_copy(&aside, dst).is_err() {
         return InverseResult::Failed(crate::i18n::format(
             "files-cleanup-incomplete-residue-at-could-not-abac9d1d",
-            &[("arg0", aside.display().to_string()), ("e", e)],
+            &[("arg0", aside.display().to_string())],
         ));
     }
     match (hooks.sync_parent_impl)(dst) {

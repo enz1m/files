@@ -322,8 +322,8 @@ pub(crate) fn source_kept(dst: &Path, kept: &Path) -> String {
 
 // Removes a staging or backup residue and reports what remains.
 //
-// Returns an empty string when the path is gone, otherwise a `" [...]"`-prefixed
-// sentence naming the surviving path for the caller's error message.
+// Returns an empty string when nothing is left for the person to remove, otherwise
+// a sentence naming the surviving path for the caller's error message.
 pub(crate) fn remove_stage_residue_report(path: &Path) -> String {
     residue_cleanup_report(path, remove_stage_residue_fallible(path))
 }
@@ -331,12 +331,11 @@ pub(crate) fn remove_stage_residue_report(path: &Path) -> String {
 fn residue_cleanup_report(path: &Path, result: io::Result<()>) -> String {
     match result {
         Ok(()) => String::new(),
-        Err(e) => crate::i18n::format(
+        // The next start removes an unfinished copy from its own hidden folder.
+        Err(_) if super::copy_stage::is_stage_path(path) => String::new(),
+        Err(_) => crate::i18n::format(
             "files-cleanup-incomplete-residue-at-could-not-abac9d1d",
-            &[
-                ("arg0", (path.display()).to_string()),
-                ("e", (e).to_string()),
-            ],
+            &[("arg0", (path.display()).to_string())],
         ),
     }
 }
