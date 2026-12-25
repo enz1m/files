@@ -148,7 +148,12 @@
   <url type="bugtracker">https://github.com/enz1m/files/issues</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/enz1m/files/63b962ed7333b8723efa45a91fdb000188258cdf/docs/screenshots/basic-dark.png</image>
+      <caption>Files showing a folder of pictures</caption>
+      <image>https://raw.githubusercontent.com/enz1m/files/cfcac58b970d56dd096c1bdea4e7178c0a2a0e4f/docs/screenshots/window-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Files in dark mode</caption>
+      <image>https://raw.githubusercontent.com/enz1m/files/cfcac58b970d56dd096c1bdea4e7178c0a2a0e4f/docs/screenshots/window-dark.png</image>
     </screenshot>
   </screenshots>
 </component>
