@@ -481,9 +481,11 @@ impl App {
         }
         self.publish_file_activity_items(activity, &queue);
         if queue.is_open() {
-            self.set_file_activity_phase(activity, LivePhase::Waiting);
-            self.conflict_activity = Some(activity);
-            self.model.conflicts = Some(*queue);
+            self.ask_conflicts(conflict::WaitingConflict {
+                activity,
+                queue: *queue,
+                restore: None,
+            });
             return if refresh_published_folders {
                 self.reload()
             } else {
@@ -548,35 +550,60 @@ impl App {
         if self.model.conflicts_busy {
             return Task::none();
         }
-        let restoring = self.model.pending_trash_restore.take().is_some();
-        let summary = self.model.conflicts.as_mut().map(|q| {
-            q.cancel();
-            if restoring {
-                crate::i18n::tr("Restore cancelled").to_owned()
-            } else {
-                q.summary()
-            }
-        });
-        if let Some(activity) = self.conflict_activity.take() {
-            let completed = self
-                .model
-                .conflicts
-                .as_ref()
-                .map_or(0, super::conflict::ConflictQueue::completed_items);
-            self.finish_file_activity(
+        let restore = self.model.pending_trash_restore.take();
+        let activity = self.conflict_activity.take();
+        match (activity, self.model.conflicts.take()) {
+            (Some(activity), Some(queue)) => self.cancel_conflict(conflict::WaitingConflict {
                 activity,
-                completed,
-                TerminalOutcome::Cancelled,
-                summary
-                    .clone()
-                    .unwrap_or_else(|| crate::i18n::tr("Operation cancelled").into()),
-            );
+                queue,
+                restore,
+            }),
+            _ => Task::none(),
         }
-        let queue = self.model.conflicts.take();
-        if let Some(summary) = summary {
-            self.post_status(summary, ToastTone::Info);
+    }
+
+    // Opens the conflict dialog, or lines up behind the question it shows.
+    pub(crate) fn ask_conflicts(&mut self, waiting: conflict::WaitingConflict) {
+        self.set_file_activity_phase(waiting.activity, LivePhase::Waiting);
+        self.waiting_conflicts.push_back(waiting);
+        let _first = self.show_next_conflict();
+    }
+
+    // Moves the next waiting question into a free dialog.
+    pub(crate) fn show_next_conflict(&mut self) -> bool {
+        if self.model.conflicts.is_some() {
+            return false;
         }
-        if let Some(queue) = queue.filter(|_| !restoring) {
+        let Some(next) = self.waiting_conflicts.pop_front() else {
+            return false;
+        };
+        self.conflict_activity = Some(next.activity);
+        self.model.conflicts = Some(next.queue);
+        self.model.pending_trash_restore = next.restore;
+        true
+    }
+
+    // Stops an operation at its unanswered question.
+    pub(crate) fn cancel_conflict(&mut self, waiting: conflict::WaitingConflict) -> Task<Msg> {
+        let conflict::WaitingConflict {
+            activity,
+            mut queue,
+            restore,
+        } = waiting;
+        queue.cancel();
+        let summary = if restore.is_some() {
+            crate::i18n::tr("Restore cancelled").to_owned()
+        } else {
+            queue.summary()
+        };
+        self.finish_file_activity(
+            activity,
+            queue.completed_items(),
+            TerminalOutcome::Cancelled,
+            summary.clone(),
+        );
+        self.post_status(summary, ToastTone::Info);
+        if restore.is_none() {
             self.admit_moves_from_queue(&queue);
             if queue.changed_anything() {
                 return self.reload();

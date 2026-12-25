@@ -556,3 +556,24 @@ fn enter_in_a_new_conflict_keeps_both_files() {
         .collect();
     assert_eq!(choices, [ConflictChoice::KeepBoth]);
 }
+
+#[test]
+fn questions_of_overlapping_pastes_wait_for_each_other() {
+    let fx = Fixture::new("overlap");
+    let first = fx.write_src("first.txt", "NEW");
+    let second = fx.write_src("second.txt", "NEW");
+    fx.write_dst("first.txt", "OLD");
+    fx.write_dst("second.txt", "OLD");
+    let mut app = fx.app();
+
+    let _ = fx.paste(&mut app, &[first], true);
+    let _ = fx.paste(&mut app, &[second], true);
+    assert_eq!(fx.current(&app).dst, fx.dst.join("first.txt"));
+    fx.resolve(&mut app, ConflictChoice::KeepBoth);
+    assert_eq!(fx.current(&app).dst, fx.dst.join("second.txt"));
+    fx.resolve(&mut app, ConflictChoice::KeepBoth);
+
+    assert!(app.model.conflicts.is_none());
+    assert!(fx.dst.join("first (2).txt").exists());
+    assert!(fx.dst.join("second (2).txt").exists());
+}

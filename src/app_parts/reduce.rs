@@ -106,19 +106,18 @@ impl App {
         };
         // A transfer can encounter another conflict after its window starts
         // closing. Settle the decision through the usual cancel path.
-        let task =
-            if self.unattended() && self.model.conflicts.is_some() && !self.model.conflicts_busy {
-                let cancel = self.reduce_cancel_conflicts(Msg::CancelConflicts);
-                if !closing
-                    && self.model.conflicts.is_none()
-                    && let Some(summary) = self.model.status_message.clone()
-                {
-                    self.notice(summary);
-                }
-                Task::batch([task, cancel])
-            } else {
-                task
-            };
+        let mut tasks = vec![task];
+        if self.show_next_conflict() {
+            tasks.push(iced::widget::operation::focus(dialog::keep_both_id()));
+        }
+        while self.unattended() && self.model.conflicts.is_some() && !self.model.conflicts_busy {
+            tasks.push(self.reduce_cancel_conflicts(Msg::CancelConflicts));
+            if !closing && let Some(summary) = self.model.status_message.clone() {
+                self.notice(summary);
+            }
+            self.show_next_conflict();
+        }
+        let task = Task::batch(tasks);
         // A message that ended the search (navigation, closing the field,
         // narrowing it to the folder) also stops its walk.
         if !self.model.search_walking

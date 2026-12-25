@@ -245,14 +245,15 @@ impl App {
                 .original_path
                 .parent()
                 .map_or_else(|| self.model.home.clone(), Path::to_path_buf);
-            self.model.pending_trash_restore = Some(entry);
-            self.set_file_activity_phase(activity, LivePhase::Waiting);
-            self.conflict_activity = Some(activity);
-            self.model.conflicts = Some(conflict::ConflictQueue::new(
-                parent,
-                conflict::ClipMode::Cut,
-                plan.conflicts,
-            ));
+            self.ask_conflicts(conflict::WaitingConflict {
+                activity,
+                queue: conflict::ConflictQueue::new(
+                    parent,
+                    conflict::ClipMode::Cut,
+                    plan.conflicts,
+                ),
+                restore: Some(entry),
+            });
             return Task::none();
         }
         Task::perform(restore_trash_entry(entry.clone()), move |result| {

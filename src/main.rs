@@ -463,6 +463,8 @@ struct App {
     restored_folder: Option<PathBuf>,
     // The file operation currently blocked in the conflict dialog.
     conflict_activity: Option<activity::FileActivity>,
+    // Operations whose questions wait for the one in the conflict dialog.
+    waiting_conflicts: std::collections::VecDeque<conflict::WaitingConflict>,
     copy_cancellations:
         std::collections::BTreeMap<enzui_core::operation_activity::ActivityKey, CancelToken>,
     // The bounded owner for archive work and each operation's cancel handle.

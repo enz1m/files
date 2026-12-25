@@ -653,6 +653,7 @@ impl App {
             startup_directory_requested,
             restored_folder: None,
             conflict_activity: None,
+            waiting_conflicts: Default::default(),
             copy_cancellations: Default::default(),
             archive_work: archive::ArchiveWork::new(),
             extension_cancel: None,

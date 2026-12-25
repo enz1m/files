@@ -219,6 +219,14 @@ impl Conflict {
     }
 }
 
+// An operation stopped at a question the person has not answered.
+pub(crate) struct WaitingConflict {
+    pub(crate) activity: crate::activity::FileActivity,
+    pub(crate) queue: ConflictQueue,
+    // The Trash entry being put back, for a restore.
+    pub(crate) restore: Option<crate::trash::TrashEntry>,
+}
+
 // A waiting paste: the conflict currently on screen plus everything behind it.
 #[derive(Clone, Debug)]
 pub(crate) struct ConflictQueue {
