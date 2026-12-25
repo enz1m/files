@@ -473,7 +473,7 @@ pub(crate) mod publish_fault {
     }
 }
 
-// Links `bytes` at `info_path` without overwriting, via a held inode, so the name
+// Puts `bytes` at `info_path` without overwriting, via a held inode, so the name
 // either holds exactly `bytes` or [`PublishError`] is returned. A foreign inode at
 // `info_path` is never removed.
 pub(crate) fn publish_metadata_twin(info_path: &Path, bytes: &[u8]) -> Result<(), PublishError> {
@@ -481,8 +481,9 @@ pub(crate) fn publish_metadata_twin(info_path: &Path, bytes: &[u8]) -> Result<()
     use enzui_security::durable;
 
     // Two-phase: [`TempStage::commit`] syncs and renames to a private sibling (the
-    // only path that fires `fault::arm_sync`), then `linkat` publishes the held
-    // inode at `info_path` without replacing an occupied slot.
+    // only path that fires `fault::arm_sync`), then a second rename moves it to
+    // `info_path` without replacing an occupied slot. SFTP mounts and FAT cannot
+    // hard-link a held inode.
     let staging_dest =
         tempstage::unique_temp_sibling(info_path).map_err(|e| PublishError::NothingPublished {
             detail: e.to_string(),
@@ -499,8 +500,8 @@ pub(crate) fn publish_metadata_twin(info_path: &Path, bytes: &[u8]) -> Result<()
             detail: e.to_string(),
         })?;
 
-    // The duplicated fd keeps the inode addressable after `commit`, so cleanup and
-    // `linkat` never reopen a substitutable pathname.
+    // The duplicated fd keeps the inode addressable after `commit`, so cleanup
+    // never reopens a substitutable pathname.
     let held = stage
         .file_mut()
         .try_clone()
@@ -550,8 +551,7 @@ pub(crate) fn publish_metadata_twin(info_path: &Path, bytes: &[u8]) -> Result<()
         );
     }
 
-    // `linkat` exclusive-create keeps the occupied-slot refusal a `rename` lacks.
-    if let Err(e) = tempstage::link_new_by_identity(&held, info_path) {
+    if let Err(e) = crate::services::same_fs_no_replace_rename(&staging_dest, info_path) {
         // Best-effort identity-bound cleanup of the staged sibling.
         let _ = tempstage::remove_if_path_names_file(&staging_dest, &held);
         return Err(match e.kind() {
@@ -568,7 +568,6 @@ pub(crate) fn publish_metadata_twin(info_path: &Path, bytes: &[u8]) -> Result<()
     }
 
     if let Err(e) = durable::sync_parent_dir(info_path) {
-        let _ = tempstage::remove_if_path_names_file(&staging_dest, &held);
         let mut cleanup_file = held;
         return Err(unpublish_after_settlement_failure(
             &mut cleanup_file,
@@ -582,15 +581,11 @@ pub(crate) fn publish_metadata_twin(info_path: &Path, bytes: &[u8]) -> Result<()
 
     // Refuse a substituted foreign inode without removing it.
     if let Err(e) = tempstage::verify_path_names_file(&held, info_path) {
-        let _ = tempstage::remove_if_path_names_file(&staging_dest, &held);
         return Err(PublishError::SubstitutedForeignTwin {
             detail: e.to_string(),
         });
     }
 
-    // The staged sibling is redundant; a crash before this unlink settles leaves
-    // only a private sibling sharing the published bytes.
-    let _ = tempstage::remove_if_path_names_file(&staging_dest, &held);
     Ok(())
 }
 
