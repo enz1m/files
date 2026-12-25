@@ -371,9 +371,24 @@ impl App {
                         mount: location.mount.clone(),
                     })
                     .collect();
+                let mounted = locations.iter().any(|next| {
+                    next.mount.is_some()
+                        && !self
+                            .model
+                            .storage_locations
+                            .iter()
+                            .any(|location| location.mount == next.mount)
+                });
                 self.model.storage_locations = locations;
                 self.follow_cloud_sign_in();
-                let refresh = Task::perform(load_drives(), Msg::DrivesLoaded);
+                let refresh = Task::batch([
+                    Task::perform(load_drives(), Msg::DrivesLoaded),
+                    if mounted {
+                        clean_unfinished_copies()
+                    } else {
+                        Task::none()
+                    },
+                ]);
                 if let Some((name, expected)) = departed {
                     if !expected {
                         self.post_status(

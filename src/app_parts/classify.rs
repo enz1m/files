@@ -292,6 +292,13 @@ pub(crate) fn load_drives() -> impl std::future::Future<Output = Vec<model::Driv
     crate::shell_work::run(services::list_drives)
 }
 
+pub(crate) fn clean_unfinished_copies() -> Task<Msg> {
+    Task::perform(
+        crate::shell_work::run(services::recover_copy_stages),
+        |()| Msg::Noop,
+    )
+}
+
 // Lists home Trash and admitted mount-local Trash directories off the render
 // thread with a bounded, nofollow scan. Each entry carries the descriptor-bound
 // authority that later restore and permanent delete check.

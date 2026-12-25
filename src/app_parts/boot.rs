@@ -722,10 +722,7 @@ impl App {
         // The shipping boot alone may expose the app.
         #[cfg(all(feature = "center", not(test)))]
         app.start_center();
-        let recovery = Task::perform(
-            crate::shell_work::run(services::recover_copy_stages),
-            |()| Msg::Noop,
-        );
+        let recovery = clean_unfinished_copies();
         let migration = app.private_trash_migration();
         (app, Task::batch([task, recovery, migration]))
     }

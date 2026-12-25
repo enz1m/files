@@ -654,11 +654,12 @@ mod journal_ops;
 mod reduce;
 pub(crate) use classify::{
     JournalAdmissionTally, apply_journal_entries, apply_renames, classify_event_with_status,
-    classify_trash_incomplete, delete_trash_selection, describe_blocked, describe_conflict,
-    finalize_conflict_restore, load_drives, load_prepared_dir, load_trash, new_file, new_folder,
-    open_paste_queue, permanent_delete_selection, plan_paste, plan_trash_restore, prepare_capture,
-    query_mime_applications, recursive_search, recursive_size, resolve_conflict,
-    restore_trash_entry, trash_listing_warning, trash_selection, trashinfo_path_of, unmount_drive,
+    classify_trash_incomplete, clean_unfinished_copies, delete_trash_selection, describe_blocked,
+    describe_conflict, finalize_conflict_restore, load_drives, load_prepared_dir, load_trash,
+    new_file, new_folder, open_paste_queue, permanent_delete_selection, plan_paste,
+    plan_trash_restore, prepare_capture, query_mime_applications, recursive_search, recursive_size,
+    resolve_conflict, restore_trash_entry, trash_listing_warning, trash_selection,
+    trashinfo_path_of, unmount_drive,
 };
 #[path = "app_parts/reduce_archive.rs"]
 mod reduce_archive;

@@ -25,16 +25,16 @@ fn identity(metadata: &Metadata) -> (u64, u64) {
 
 fn journal() -> Option<&'static SecureRoot> {
     static ROOT: OnceLock<Option<SecureRoot>> = OnceLock::new();
-    ROOT.get_or_init(|| {
-        let root = SecureRoot::open(&dirs::state_dir()?.join("enzim-files/copy-stages")).ok()?;
-        recover(&root);
-        Some(root)
-    })
-    .as_ref()
+    ROOT.get_or_init(|| SecureRoot::open(&dirs::state_dir()?.join("enzim-files/copy-stages")).ok())
+        .as_ref()
 }
 
+// Runs at the start and whenever a drive is mounted: a drive pulled out during a
+// copy still holds the unfinished part when it comes back.
 pub(crate) fn recover_copy_stages() {
-    journal();
+    if let Some(root) = journal() {
+        recover(root);
+    }
 }
 
 fn directory(path: &Path) -> io::Result<File> {
