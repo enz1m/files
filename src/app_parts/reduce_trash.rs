@@ -34,6 +34,9 @@ impl App {
             );
             return Task::none();
         }
+        if sources.iter().all(|path| trash::is_without_trash(path)) {
+            return self.reduce_ask_permanent_delete(Msg::AskPermanentDelete);
+        }
         // Same-device sources need the home-Trash authority; other devices
         // use mount-local `.Trash-<uid>`, admitted per source at task time,
         // so a refused home authority does not refuse the whole batch.

@@ -429,6 +429,11 @@ pub(crate) fn move_to_trash_as(
             .map_or_else(|_| recorded.to_path_buf(), |parent| parent.join(name)),
         _ => recorded.to_path_buf(),
     };
+    if !is_home && is_without_trash(&orig_abs) {
+        return Err(TrashError::Io(
+            crate::i18n::tr("That cannot be done in this location").to_owned(),
+        ));
+    }
     let encoded_path = if is_home {
         percent_encode_path(&orig_abs)
     } else {
@@ -1019,8 +1024,8 @@ use listing::try_admit_trash_root;
 pub(crate) use listing::{AUTO_EMPTY_DAYS, list_trash, list_trash_roots};
 pub(crate) use listing::{
     DeleteItem, DeleteRequest, MAX_CANDIDATES_SCANNED, MAX_RETAINED_TRASH_ENTRIES, TrashEntry,
-    TrashListing, TrashPayload, delete_trash_entries, empty_expired, list_trash_with_mounts,
-    try_admit_existing_trash_root,
+    TrashListing, TrashPayload, delete_trash_entries, empty_expired, is_without_trash,
+    list_trash_with_mounts, try_admit_existing_trash_root,
 };
 pub(crate) use restore::{PublishError, RestoreError, RetireError, restore_without_replacing};
 pub(crate) use restore::{
