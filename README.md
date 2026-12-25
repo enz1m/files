@@ -6,20 +6,16 @@ Browse folders, mounted volumes and remote locations. Built with [enzUI](https:/
 
 <table>
   <tr>
-    <td align="center"><a href="docs/screenshots/basic-light.png"><img src="docs/screenshots/basic-light.png" width="200" alt="Files — Pictures · light"></a><br><sub>Pictures · light</sub></td>
-    <td align="center"><a href="docs/screenshots/basic-dark.png"><img src="docs/screenshots/basic-dark.png" width="200" alt="Files — Documents · dark"></a><br><sub>Documents · dark</sub></td>
-    <td align="center"><a href="docs/screenshots/lavender.png"><img src="docs/screenshots/lavender.png" width="200" alt="Files — File actions"></a><br><sub>File actions</sub></td>
-    <td align="center"><a href="docs/screenshots/sage.png"><img src="docs/screenshots/sage.png" width="200" alt="Files — Folder list"></a><br><sub>Folder list</sub></td>
+    <td align="center"><a href="docs/screenshots/window-light.png"><img src="docs/screenshots/window-light.png" width="390" alt="Files showing a folder of pictures, light"></a><br><sub>Light</sub></td>
+    <td align="center"><a href="docs/screenshots/window-dark.png"><img src="docs/screenshots/window-dark.png" width="390" alt="Files showing a folder of pictures, dark"></a><br><sub>Dark</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="docs/screenshots/ember.png"><img src="docs/screenshots/ember.png" width="200" alt="Files — Image preview"></a><br><sub>Image preview</sub></td>
-    <td align="center"><a href="docs/screenshots/lagoon.png"><img src="docs/screenshots/lagoon.png" width="200" alt="Files — PDF preview"></a><br><sub>PDF preview</sub></td>
-    <td align="center"><a href="docs/screenshots/precision.png"><img src="docs/screenshots/precision.png" width="200" alt="Files — Folder tabs"></a><br><sub>Folder tabs</sub></td>
-    <td align="center"><a href="docs/screenshots/comfort.png"><img src="docs/screenshots/comfort.png" width="200" alt="Files — Document grid"></a><br><sub>Document grid</sub></td>
+    <td align="center"><a href="docs/screenshots/desktop-harbour.webp"><img src="docs/screenshots/desktop-harbour.webp" width="390" alt="Files over Photos, harbour colours"></a><br><sub>Files over Photos, harbour colours</sub></td>
+    <td align="center"><a href="docs/screenshots/desktop-lavender.webp"><img src="docs/screenshots/desktop-lavender.webp" width="390" alt="Files over Photos, lavender colours"></a><br><sub>Files over Photos, lavender colours</sub></td>
   </tr>
 </table>
 
-Click a screenshot to enlarge. Screenshots use example files. Sample photographs are from [Unsplash](https://unsplash.com/license).
+Click a screenshot to enlarge. The screenshots show example data. Photographs are CC0 pictures from StockSnap and Wikimedia Commons.
 
 ## Features
 
