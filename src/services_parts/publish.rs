@@ -457,7 +457,7 @@ fn copy_tree_entries(
     links: &mut HashMap<EntryIdentity, PathBuf>,
 ) -> Result<(), String> {
     use std::os::unix::fs::FileTypeExt;
-    let rd = std::fs::read_dir(src).map_err(transfer_error)?;
+    let rd = std::fs::read_dir(src).map_err(|error| nested_transfer_error(src, error))?;
     for dent in rd {
         progress.check().map_err(transfer_error)?;
         let dent = dent.map_err(|e| {
@@ -471,27 +471,28 @@ fn copy_tree_entries(
         })?;
         let child_src = dent.path();
         let child_dst = dst.join(dent.file_name());
-        let md = child_src.symlink_metadata().map_err(transfer_error)?;
+        let failed = |error| nested_transfer_error(&child_src, error);
+        let md = child_src.symlink_metadata().map_err(failed)?;
         let ft = md.file_type();
         if ft.is_symlink() {
-            let target = std::fs::read_link(&child_src).map_err(transfer_error)?;
-            std::os::unix::fs::symlink(&target, &child_dst).map_err(transfer_error)?;
+            let target = std::fs::read_link(&child_src).map_err(failed)?;
+            std::os::unix::fs::symlink(&target, &child_dst).map_err(failed)?;
             copied.record(&child_src, &md);
         } else if ft.is_dir() {
-            create_private_dir(&child_dst).map_err(transfer_error)?;
+            create_private_dir(&child_dst).map_err(failed)?;
             copy_tree_entries(&child_src, &child_dst, progress, copied, links)?;
-            finish_copied_dir(&md, &child_dst).map_err(transfer_error)?;
+            finish_copied_dir(&md, &child_dst).map_err(failed)?;
             copied.record(&child_src, &md);
         } else if ft.is_file() {
             let read = copy_file_with_links(&child_src, &child_dst, progress, Some(links))
-                .map_err(transfer_error)?;
+                .map_err(failed)?;
             copied.record(&child_src, &read);
         } else if let Some(skipped) = progress.skipped_devices.as_mut() {
             if ft.is_block_device() || ft.is_char_device() {
                 skipped.push(child_src);
                 continue;
             }
-            recreate_special_file(&md, &child_dst).map_err(transfer_error)?;
+            recreate_special_file(&md, &child_dst).map_err(failed)?;
             copied.record(&child_src, &md);
         } else {
             return Err(crate::i18n::format(
@@ -505,6 +506,20 @@ fn copy_tree_entries(
         (progress.entry_copied)();
     }
     Ok(())
+}
+
+// Names the entry of a copied folder that stopped the copy, unless the whole
+// destination did or the person cancelled.
+fn nested_transfer_error(path: &Path, error: io::Error) -> String {
+    let unrelated = matches!(
+        error.kind(),
+        io::ErrorKind::Interrupted | io::ErrorKind::StorageFull | io::ErrorKind::ReadOnlyFilesystem
+    );
+    let message = transfer_error(error);
+    match path.file_name() {
+        Some(name) if !unrelated => format!("{}: {message}", name.to_string_lossy()),
+        _ => message,
+    }
 }
 
 // Creates a FIFO or socket node like `source` at the new path `dst`, with its
@@ -1319,6 +1334,24 @@ pub(crate) fn perform_conflict_choice_with_progress(
 mod paste_failure_tests {
     use super::*;
     use crate::conflict::{ClipMode, ConflictQueue, ItemOutcome, PastePlan};
+
+    #[test]
+    fn a_failed_folder_copy_names_the_item() {
+        let root = tempfile::tempdir().unwrap();
+        let (src, dst) = (root.path().join("src"), root.path().join("dst"));
+        for dir in [&src, &dst] {
+            std::fs::create_dir(dir).unwrap();
+            std::fs::write(dir.join("film.mkv"), "x").unwrap();
+        }
+        let error = copy_tree_into(
+            &src,
+            &dst,
+            &mut CopyProgress::new(None, &mut || {}),
+            &mut CopiedSources::default(),
+        )
+        .unwrap_err();
+        assert!(error.starts_with("film.mkv: "), "{error}");
+    }
 
     #[test]
     fn cancelled_batch_preserves_published_file_and_discards_partial_file() {
