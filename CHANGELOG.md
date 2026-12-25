@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.43 — 2026-12-26
+
+- Copying to memory sticks, network drives and slow disks is more reliable: Files waits until the drive has finished writing and removes unfinished copies.
+- Copies and moves keep running when you close the window.
+- Delete folders from the Trash, and see the Trash of network shares.
+- Rename files, move them to the Trash and extract archives on drives that don't support every Linux feature.
+- Overlapping copies ask one after the other, and Files names the item that stops a folder copy.
+- Copies keep access rules and extra file attributes.
+
 ## 0.1.42 — 2026-12-24
 
 - Shares of a paired enzimOS Server appear in the sidebar, with how each one is protected.
