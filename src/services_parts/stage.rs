@@ -8,6 +8,8 @@ use super::publish::{
 };
 use super::*;
 use crate::journal::Displaced;
+use rustix::io::Errno;
+use std::os::fd::BorrowedFd;
 
 // `Merge` and `Replace` stay separate functions: a merge that truncated a
 // directory would be destructive and invisible in a screenshot.
@@ -73,8 +75,8 @@ pub(crate) struct MoveSeams {
 impl MoveSeams {
     // Real renames, staging, fsync and displacement to the Trash.
     pub(crate) const PRODUCTION: Self = Self {
-        initial_rename: rename_no_replace_portable,
-        publish_rename: rename_no_replace_portable,
+        initial_rename: rename_paths_no_replace,
+        publish_rename: rename_paths_no_replace,
         stage_copy_override: None,
         after_stage_flush: noop_after_stage_flush,
         post_publish_fsync: fsync_dir,
@@ -97,23 +99,6 @@ pub(crate) fn destination_exists(dst: &Path) -> String {
         |name| name.to_string_lossy().into_owned(),
     );
     crate::i18n::format("files-already-exists-f61b07b3", &[("arg0", name)])
-}
-
-// A no-replace rename that still works where `RENAME_NOREPLACE` is missing
-// (some FUSE and network filesystems): there it checks, then renames. The
-// check is racy, but only on filesystems that offer nothing better.
-fn rename_no_replace_portable(src: &Path, dst: &Path) -> io::Result<()> {
-    match rename_paths_no_replace(src, dst) {
-        Err(e)
-            if e.kind() == io::ErrorKind::Unsupported || e.raw_os_error() == Some(libc::EINVAL) =>
-        {
-            if dst.symlink_metadata().is_ok() {
-                return Err(io::Error::from_raw_os_error(libc::EEXIST));
-            }
-            std::fs::rename(src, dst)
-        }
-        other => other,
-    }
 }
 
 // Renames `from` back to `to` within one parent, refusing to overwrite.
@@ -217,28 +202,33 @@ fn finish_fast_path_move(src: &Path, dst: &Path, seams: &MoveSeams) -> Result<()
     Ok(())
 }
 
-// No-replace rename via `renameat2(RENAME_NOREPLACE)`.
+// Renames `src` to `dst`, which must not exist: a racing sibling yields
+// `EEXIST` instead of being overwritten.
 //
-// Every rename inside [`publish_with_backup`] and [`stage_same_fs_replace`]
-// targets a name that must not exist; a racing sibling yields `EEXIST`
-// instead of being overwritten. Without kernel support (`ENOSYS`) this
-// returns `ErrorKind::Unsupported` rather than a racy check-then-rename.
+// Where `RENAME_NOREPLACE` is missing (some FUSE and network filesystems) this
+// checks, then renames. The check is racy, but only on filesystems that offer
+// nothing better.
 pub(crate) fn rename_paths_no_replace(src: &Path, dst: &Path) -> io::Result<()> {
-    use rustix::fs::{CWD, RenameFlags};
-    use rustix::io::Errno;
-    match rustix::fs::renameat_with(CWD, src, CWD, dst, RenameFlags::NOREPLACE) {
-        Ok(()) => Ok(()),
-        Err(Errno::NOSYS) => Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            crate::i18n::format(
-                "files-renameat2-rename-noreplace-is-not-available-fdf380c3",
-                &[
-                    ("arg0", (dst.display()).to_string()),
-                    ("arg1", (src.display()).to_string()),
-                ],
-            ),
-        )),
-        Err(errno) => Err(io::Error::from(errno)),
+    use rustix::fs::CWD;
+    rename_no_replace_at(CWD, src, CWD, dst).map_err(io::Error::from)
+}
+
+pub(crate) fn rename_no_replace_at(
+    src_dir: BorrowedFd<'_>,
+    src: &Path,
+    dst_dir: BorrowedFd<'_>,
+    dst: &Path,
+) -> Result<(), Errno> {
+    use rustix::fs::{AtFlags, RenameFlags};
+    match rustix::fs::renameat_with(src_dir, src, dst_dir, dst, RenameFlags::NOREPLACE) {
+        Err(Errno::INVAL | Errno::NOSYS | Errno::OPNOTSUPP) => {
+            match rustix::fs::statat(dst_dir, dst, AtFlags::SYMLINK_NOFOLLOW) {
+                Ok(_) => Err(Errno::EXIST),
+                Err(Errno::NOENT) => rustix::fs::renameat(src_dir, src, dst_dir, dst),
+                Err(error) => Err(error),
+            }
+        }
+        other => other,
     }
 }
 

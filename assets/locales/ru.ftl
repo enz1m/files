@@ -1360,7 +1360,6 @@ files-rename-original-888ee08a = { "Rename " }{ $original }
 files-rename-rule-cdfb5b2f = { "Rename rule" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "rename succeeded but destination identity unverified" }
 files-rename-to-cfc26d94 = { "Rename to:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "renameat2(RENAME_NOREPLACE) is not available on this kernel; refusing to fall back to a check-then-rename dance which would silently overwrite a racing sibling at " }{ $arg0 }{ ". Move aborted; source at " }{ $arg1 }{ " left intact." }
 files-renamed-1-file-1ed26ede = { "Renamed 1 file" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
         [one]Переименован файл { $n }, { $f } не удалось.

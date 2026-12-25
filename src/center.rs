@@ -705,14 +705,8 @@ impl App {
                         )),
                     );
                 }
-                if let Err(err) = rustix::fs::renameat_with(
-                    rustix::fs::CWD,
-                    &src,
-                    rustix::fs::CWD,
-                    &dst,
-                    rustix::fs::RenameFlags::NOREPLACE,
-                ) {
-                    let code = if err == rustix::io::Errno::EXIST {
+                if let Err(err) = crate::services::rename_paths_no_replace(&src, &dst) {
+                    let code = if err.kind() == std::io::ErrorKind::AlreadyExists {
                         "already_exists"
                     } else {
                         "unavailable"

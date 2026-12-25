@@ -1436,7 +1436,6 @@ files-rename-original-888ee08a = { "إعادة تسمية " }{ $original }
 files-rename-rule-cdfb5b2f = { "قاعدة إعادة التسمية" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "نجحت إعادة التسمية لكن لم يُتحقق من هوية الوجهة" }
 files-rename-to-cfc26d94 = { "إعادة التسمية إلى:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "renameat2(RENAME_NOREPLACE) غير متاح في هذه النواة؛ يُرفض الرجوع إلى أسلوب التحقق ثم إعادة التسمية الذي قد يستبدل بصمت عنصرًا متسابقًا في " }{ $arg0 }{ ". أُلغي النقل؛ تُرك المصدر في " }{ $arg1 }{ " سليمًا." }
 files-renamed-1-file-1ed26ede = { "أُعيدت تسمية ملف واحد" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [zero] أُعيدت تسمية { $n } ملف، وفشل { $f }

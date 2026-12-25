@@ -1356,7 +1356,6 @@ files-rename-original-888ee08a = { "Renomear " }{ $original }
 files-rename-rule-cdfb5b2f = { "Regra de renomeação" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "a renomeação funcionou, mas a identidade do destino não foi verificada" }
 files-rename-to-cfc26d94 = { "Renomear para:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "renameat2(RENAME_NOREPLACE) não está disponível neste kernel; recusando recorrer a uma verificação seguida de renomeação que sobrescreveria silenciosamente um item concorrente em " }{ $arg0 }{ ". Movimentação abortada; a origem em " }{ $arg1 }{ " foi mantida intacta." }
 files-renamed-1-file-1ed26ede = { "1 arquivo renomeado" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [one] { $n } arquivo renomeado, { $f } com falha

@@ -1356,7 +1356,6 @@ files-rename-original-888ee08a = { $original }{ " hernoemen" }
 files-rename-rule-cdfb5b2f = { "Hernoemregel" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "hernoemen geslaagd, maar identiteit van bestemming niet geverifieerd" }
 files-rename-to-cfc26d94 = { "Hernoemen naar:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "renameat2(RENAME_NOREPLACE) is niet beschikbaar op deze kernel; er wordt niet teruggevallen op controleren-en-dan-hernoemen, wat stilletjes een gelijktijdig aangemaakt item op " }{ $arg0 }{ " zou overschrijven. Verplaatsen afgebroken; bron op " }{ $arg1 }{ " intact gelaten." }
 files-renamed-1-file-1ed26ede = { "1 bestand hernoemd" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [one] { $n } bestand hernoemd, { $f } mislukt

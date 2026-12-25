@@ -1359,7 +1359,6 @@ files-rename-original-888ee08a = { $original }{ " umbenennen" }
 files-rename-rule-cdfb5b2f = { "Umbenennungsregel" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "Umbenennen erfolgreich, aber Identität des Ziels nicht überprüft" }
 files-rename-to-cfc26d94 = { "Umbenennen in:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "renameat2(RENAME_NOREPLACE) ist auf diesem Kernel nicht verfügbar; ein Rückgriff auf Prüfen-dann-Umbenennen, das ein gleichzeitig entstandenes Element unter " }{ $arg0 }{ " stillschweigend überschreiben würde, wird abgelehnt. Verschieben abgebrochen; Quelle unter " }{ $arg1 }{ " bleibt intakt." }
 files-renamed-1-file-1ed26ede = { "1 Datei umbenannt" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [one] { $n } Datei umbenannt, { $f } fehlgeschlagen

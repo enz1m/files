@@ -1356,7 +1356,6 @@ files-rename-original-888ee08a = { "Rinomina " }{ $original }
 files-rename-rule-cdfb5b2f = { "Regola di rinomina" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "rinomina riuscita ma identità di destinazione non verificata" }
 files-rename-to-cfc26d94 = { "Rinomina in:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "renameat2(RENAME_NOREPLACE) non è disponibile su questo kernel; rifiuto di ripiegare su un controllo seguito da rinomina che sovrascriverebbe silenziosamente un elemento concorrente in " }{ $arg0 }{ ". Spostamento interrotto; origine in " }{ $arg1 }{ " lasciata intatta." }
 files-renamed-1-file-1ed26ede = { "1 file rinominato" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [one] { $n } file rinominato, { $f } non riusciti

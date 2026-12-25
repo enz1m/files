@@ -1408,7 +1408,6 @@ files-rename-original-888ee08a = { "Zmień nazwę: " }{ $original }
 files-rename-rule-cdfb5b2f = { "Reguła zmiany nazw" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "zmieniono nazwę, ale nie potwierdzono tożsamości elementu docelowego" }
 files-rename-to-cfc26d94 = { "Nowa nazwa:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "Funkcja renameat2(RENAME_NOREPLACE) jest niedostępna w tym jądrze. Przerwano przenoszenie, aby nie nadpisać elementu, który może równocześnie pojawić się w " }{ $arg0 }{ ". Zachowano źródło w " }{ $arg1 }{ "." }
 files-renamed-1-file-1ed26ede = { "Zmieniono nazwę 1 pliku" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [one] Zmieniono nazwę { $n } pliku, niepowodzenia: { $f }

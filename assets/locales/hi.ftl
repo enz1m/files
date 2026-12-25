@@ -1356,7 +1356,6 @@ files-rename-original-888ee08a = { "नाम बदलें" }{ $original }
 files-rename-rule-cdfb5b2f = { "नियम का नाम बदलें" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "नाम बदलना सफल हुआ लेकिन गंतव्य पहचान असत्यापित है" }
 files-rename-to-cfc26d94 = { "इसका नाम बदलें:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "renameat2(RENAME_NOREPLACE) इस कर्नेल पर उपलब्ध नहीं है; चेक-फिर-नाम बदलने वाले नृत्य में वापस आने से इनकार करना जो चुपचाप एक रेसिंग भाई-बहन को अधिलेखित कर देगा" }{ $arg0 }{ ". स्थानांतरण निरस्त; स्रोत पर" }{ $arg1 }{ "शेष अक्षुण्ण।" }
 files-renamed-1-file-1ed26ede = { "1 फ़ाइल का नाम बदला गया" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
         [one]{ $n } फ़ाइल का नाम बदला गया, { $f } विफल रहा

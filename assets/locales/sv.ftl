@@ -1356,7 +1356,6 @@ files-rename-original-888ee08a = { "Byt namn på " }{ $original }
 files-rename-rule-cdfb5b2f = { "Namnbytesregel" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "namnbytet lyckades men målets identitet är overifierad" }
 files-rename-to-cfc26d94 = { "Byt namn till:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "renameat2(RENAME_NOREPLACE) är inte tillgängligt i den här kärnan; vägrar falla tillbaka på kontroll-sedan-namnbyte som tyst skulle skriva över ett samtidigt syskon på " }{ $arg0 }{ ". Flytten avbröts; källan på " }{ $arg1 }{ " lämnades intakt." }
 files-renamed-1-file-1ed26ede = { "Bytte namn på 1 fil" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [one] Bytte namn på { $n } fil, { $f } misslyckades

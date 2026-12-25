@@ -1356,7 +1356,6 @@ files-rename-original-888ee08a = { $original }{ " átnevezése" }
 files-rename-rule-cdfb5b2f = { "Átnevezési szabály" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "az átnevezés sikeres, de a cél azonosítója nincs ellenőrizve" }
 files-rename-to-cfc26d94 = { "Új név:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "a renameat2(RENAME_NOREPLACE) nem érhető el ezen a kernelen; a rendszer nem tér át az ellenőrzés-majd-átnevezés módszerre, amely csendben felülírna egy versengő testvért itt: " }{ $arg0 }{ ". Az áthelyezés megszakítva; a forrás itt: " }{ $arg1 }{ " érintetlen maradt." }
 files-renamed-1-file-1ed26ede = { "1 fájl átnevezve" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [one] { $n } fájl átnevezve, { $f } sikertelen

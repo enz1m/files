@@ -1356,7 +1356,6 @@ files-rename-original-888ee08a = { "Renommer " }{ $original }
 files-rename-rule-cdfb5b2f = { "Règle de renommage" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "renommage réussi, mais identité de la destination non vérifiée" }
 files-rename-to-cfc26d94 = { "Renommer en :" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "renameat2(RENAME_NOREPLACE) n’est pas disponible sur ce noyau ; refus de se rabattre sur une vérification puis un renommage qui écraserait silencieusement un élément concurrent dans " }{ $arg0 }{ ". Déplacement abandonné ; la source dans " }{ $arg1 }{ " est laissée intacte." }
 files-renamed-1-file-1ed26ede = { "1 fichier renommé" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [one] { $n } fichier renommé, { $f } en échec

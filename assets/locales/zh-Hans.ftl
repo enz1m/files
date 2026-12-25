@@ -1354,7 +1354,6 @@ files-rename-original-888ee08a = { "重命名" }{ $original }
 files-rename-rule-cdfb5b2f = { "重命名规则" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "" }
 files-rename-to-cfc26d94 = { "重命名为：" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "" }{ $arg0 }{ "。移动中止；来源于" }{ $arg1 }{ "完好无损。" }
 files-renamed-1-file-1ed26ede = { "已重命名 1 个文件" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
         [one]重命名 { $n } 文件，{ $f } 失败

@@ -4,9 +4,8 @@
 use super::{PublishCustody, RestoreError, RestoredPayload};
 use enzui_security::secure_dir::RetainedDir;
 use rustix::fs::{
-    AtFlags, Dir, FileType, Mode, OFlags, RenameFlags, Stat, Timespec, Timestamps, fchmod, fstat,
-    fsync, futimens, mkdirat, openat, readlinkat, renameat_with, statat, symlinkat, unlinkat,
-    utimensat,
+    AtFlags, Dir, FileType, Mode, OFlags, Stat, Timespec, Timestamps, fchmod, fstat, fsync,
+    futimens, mkdirat, openat, readlinkat, statat, symlinkat, unlinkat, utimensat,
 };
 use rustix::io::Errno;
 use std::ffi::{OsStr, OsString};
@@ -115,12 +114,11 @@ fn restore_directory_cross_device(
 
     drop(stage_fd);
 
-    if let Err(err) = renameat_with(
+    if let Err(err) = crate::services::rename_no_replace_at(
         dest_parent.as_fd(),
-        &stage_name,
+        Path::new(&stage_name),
         dest_parent.as_fd(),
-        dest_name,
-        RenameFlags::NOREPLACE,
+        Path::new(dest_name),
     ) {
         let _ = remove_dir_tree_if_identity(dest_parent.as_fd(), &stage_name, stage_identity);
         return Err(if err == Errno::EXIST {

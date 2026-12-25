@@ -1356,7 +1356,6 @@ files-rename-original-888ee08a = { "Cambiar nombre de " }{ $original }
 files-rename-rule-cdfb5b2f = { "Regla de cambio de nombre" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "el cambio de nombre se completó, pero no se verificó la identidad del destino" }
 files-rename-to-cfc26d94 = { "Nuevo nombre:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "renameat2(RENAME_NOREPLACE) no está disponible en este kernel; se rechaza recurrir a comprobar y luego cambiar el nombre, lo que sobrescribiría sin avisar un elemento creado a la vez en " }{ $arg0 }{ ". Movimiento cancelado; el origen en " }{ $arg1 }{ " no se modificó." }
 files-renamed-1-file-1ed26ede = { "Se cambió el nombre de 1 archivo" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [one] Se cambió el nombre de { $n } archivo; { $f } con errores
