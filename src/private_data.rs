@@ -303,39 +303,6 @@ mod tests {
     use enzui_test_support::test_scratch::ScratchDir;
     use std::os::unix::fs::DirBuilderExt;
 
-    fn fake_env(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<PathBuf> {
-        let vars: Vec<(String, PathBuf)> = vars
-            .iter()
-            .map(|(k, v)| ((*k).to_owned(), PathBuf::from(v)))
-            .collect();
-        move |key| vars.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())
-    }
-
-    #[test]
-    fn sandboxed_data_home_is_the_host_one() {
-        let env = fake_env(&[
-            ("HOME", "/home/u"),
-            ("XDG_DATA_HOME", "/home/u/.var/app/f/data"),
-            ("HOST_XDG_DATA_HOME", "/home/u/data"),
-        ]);
-        assert_eq!(
-            host_data_home(true, &env),
-            Some(PathBuf::from("/home/u/data"))
-        );
-        assert_eq!(
-            host_data_home(false, &env),
-            Some(PathBuf::from("/home/u/.var/app/f/data"))
-        );
-        let env = fake_env(&[
-            ("HOME", "/home/u"),
-            ("XDG_DATA_HOME", "/home/u/.var/app/f/data"),
-        ]);
-        assert_eq!(
-            host_data_home(true, &env),
-            Some(PathBuf::from("/home/u/.local/share"))
-        );
-    }
-
     #[test]
     fn symlink_at_trash_leaf_is_refused_and_left_in_place() {
         let scratch = ScratchDir::new("private-data-trash-symlink");

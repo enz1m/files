@@ -568,16 +568,8 @@ fn is_non_trash_mount(mount: &str, fstype: &str) -> bool {
             | "pipefs"
             | "anon_inodefs"
             | "selinuxfs"
-            | "cifs"
-            | "smb3"
-            | "nfs"
-            | "nfs4"
-            | "sshfs"
-            | "fuse.sshfs"
-            | "webdav"
-            | "davfs"
-            | "fuse.davfs2"
-    ) {
+    ) || lacks_trash(fstype)
+    {
         return true;
     }
     mount == "/proc"
@@ -590,6 +582,92 @@ fn is_non_trash_mount(mount: &str, fstype: &str) -> bool {
         || mount.starts_with("/run/systemd")
 }
 
+// Mounts whose server can stop answering and block every call on them.
+fn is_network_mount(fstype: &str) -> bool {
+    matches!(
+        fstype,
+        "cifs" | "smb3" | "nfs" | "nfs4" | "sshfs" | "fuse.sshfs"
+    )
+}
+
+// Filesystems that give a moved file a new inode number, so the Trash could
+// not tell its own items from others.
+fn lacks_trash(fstype: &str) -> bool {
+    matches!(
+        fstype,
+        "fuse.rclone" | "webdav" | "davfs" | "fuse" | "fuse.davfs2"
+    )
+}
+
+// Whether items at `path` can only be deleted for good. Asks the mount table
+// alone, so a server that does not answer cannot block it.
+pub(crate) fn is_without_trash(path: &Path) -> bool {
+    let Ok(raw) = fs::read_to_string("/proc/mounts") else {
+        return false;
+    };
+    raw.lines()
+        .filter_map(|line| {
+            let mut cols = line.split_whitespace().skip(1);
+            let mount = PathBuf::from(crate::services::decode_mount_field(cols.next()?));
+            Some((mount, cols.next()?))
+        })
+        .filter(|(mount, _)| path.starts_with(mount))
+        // The last of the mounts on one directory is the visible one.
+        .max_by_key(|(mount, _)| mount.components().count())
+        .is_some_and(|(_, fstype)| lacks_trash(fstype))
+}
+
+// How long the Trash waits for a network location before leaving it out.
+const NETWORK_TRASH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+
+// [`mount_trash`] on its own thread, given up after `NETWORK_TRASH_TIMEOUT`.
+// A mount that still holds an earlier thread is not asked again.
+fn network_mount_trash(mount: &Path, uid: u32) -> Option<(u64, bool)> {
+    use std::time::Instant;
+    static ASKED: std::sync::Mutex<Vec<(PathBuf, Instant)>> = std::sync::Mutex::new(Vec::new());
+    let asked = || {
+        ASKED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    };
+    let question = (mount.to_path_buf(), Instant::now());
+    {
+        let mut asked = asked();
+        if asked
+            .iter()
+            .any(|(path, since)| path == mount && since.elapsed() > NETWORK_TRASH_TIMEOUT)
+        {
+            return None;
+        }
+        asked.push(question.clone());
+    }
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let asking = question.clone();
+    let started = std::thread::Builder::new()
+        .name("files-trash-probe".to_owned())
+        .spawn(move || {
+            let found = mount_trash(&asking.0, uid);
+            asked().retain(|other| *other != asking);
+            let _ = sender.send(found);
+        });
+    if started.is_err() {
+        asked().retain(|other| *other != question);
+        return None;
+    }
+    receiver.recv_timeout(NETWORK_TRASH_TIMEOUT).ok().flatten()
+}
+
+// The device of a mount, and whether it holds a Trash directory for `uid`.
+fn mount_trash(mount: &Path, uid: u32) -> Option<(u64, bool)> {
+    use std::os::unix::fs::MetadataExt;
+    let is_dir = |path: PathBuf| fs::symlink_metadata(path).is_ok_and(|md| md.is_dir());
+    let dev = fs::metadata(mount).ok()?.dev();
+    let found = is_dir(mount.join(format!(".Trash-{uid}")))
+        || (shared_trash_dir_is_valid(mount, Some(dev))
+            && is_dir(mount.join(".Trash").join(uid.to_string())));
+    Some((dev, found))
+}
+
 // Discover mounted filesystems distinct from `home_data_dir`'s `st_dev` that
 // currently hold an existing mount-local Trash directory for this user.
 pub(crate) fn discover_mount_trash_topdirs(home_data_dir: &Path) -> Vec<PathBuf> {
@@ -598,8 +676,6 @@ pub(crate) fn discover_mount_trash_topdirs(home_data_dir: &Path) -> Vec<PathBuf>
         return Vec::new();
     };
     let uid = current_uid();
-    let uid_str = uid.to_string();
-    let user_trash_name = format!(".Trash-{uid}");
     let mut seen_devs = std::collections::HashSet::new();
     if let Some(home_dev) = existing_ancestor(home_data_dir)
         .and_then(|home_ref| fs::metadata(&home_ref).ok())
@@ -621,19 +697,15 @@ pub(crate) fn discover_mount_trash_topdirs(home_data_dir: &Path) -> Vec<PathBuf>
             continue;
         }
         let mount_path = PathBuf::from(&mount);
-        let Ok(meta) = fs::metadata(&mount_path) else {
+        let found = if is_network_mount(fstype) {
+            network_mount_trash(&mount_path, uid)
+        } else {
+            mount_trash(&mount_path, uid)
+        };
+        let Some((dev, has_trash)) = found else {
             continue;
         };
-        let dev = meta.dev();
-        if !seen_devs.insert(dev) {
-            continue;
-        }
-        let has_user_trash = fs::symlink_metadata(mount_path.join(&user_trash_name))
-            .is_ok_and(|md| md.file_type().is_dir());
-        let has_shared_trash = shared_trash_dir_is_valid(&mount_path, Some(dev))
-            && fs::symlink_metadata(mount_path.join(".Trash").join(&uid_str))
-                .is_ok_and(|md| md.file_type().is_dir());
-        if has_user_trash || has_shared_trash {
+        if seen_devs.insert(dev) && has_trash {
             topdirs.push(mount_path);
         }
     }

@@ -8,6 +8,8 @@ use super::publish::{
 };
 use super::*;
 use crate::journal::Displaced;
+use rustix::io::Errno;
+use std::os::fd::BorrowedFd;
 
 // `Merge` and `Replace` stay separate functions: a merge that truncated a
 // directory would be destructive and invisible in a screenshot.
@@ -18,10 +20,33 @@ use crate::journal::Displaced;
 // Used for `ConflictChoice::Replace` on a file conflict or type mismatch. The
 // existing destination survives until the replacement is fully staged, no
 // partial final path is visible, and the source is removed only after
-// publication completes (see [`move_replacing_with`]). Returns where the
+// publication completes (see [`publish_with_backup`]). Returns where the
 // replaced item went.
-pub(crate) fn move_replacing(src: &Path, dst: &Path) -> Result<Option<Displaced>, String> {
-    move_replacing_recorded(src, dst, MoveSeams::PRODUCTION)
+//
+// A cancellation is honoured until publication begins, while the source is
+// still whole; the staged copy is then discarded.
+pub(crate) fn move_replacing_with_progress(
+    src: &Path,
+    dst: &Path,
+    seams: MoveSeams,
+    progress: &mut CopyProgress<'_>,
+) -> Result<Option<Displaced>, String> {
+    // FIFOs and sockets would block the first `open(2)`; devices have no
+    // copyable byte stream.
+    if let SourceKind::Unsupported(msg) = classify_source(src).map_err(transfer_error)? {
+        return Err(msg);
+    }
+    match (seams.initial_rename)(src, dst) {
+        Ok(()) => finish_fast_path_move(src, dst, &seams).map(|()| None),
+        Err(e) if !seams.replace && e.raw_os_error() == Some(libc::EEXIST) => {
+            Err(destination_exists(dst))
+        }
+        Err(e) if is_exdev(&e) => stage_cross_fs_replace(src, dst, seams, progress),
+        Err(e) if is_stageable_same_fs_error(&e) => {
+            stage_same_fs_replace(src, dst, seams, progress)
+        }
+        Err(e) => Err(transfer_error(e)),
+    }
 }
 
 // Moves `src` to the free name `dst`, refusing to replace anything there.
@@ -50,8 +75,8 @@ pub(crate) struct MoveSeams {
 impl MoveSeams {
     // Real renames, staging, fsync and displacement to the Trash.
     pub(crate) const PRODUCTION: Self = Self {
-        initial_rename: rename_no_replace_portable,
-        publish_rename: rename_no_replace_portable,
+        initial_rename: rename_paths_no_replace,
+        publish_rename: rename_paths_no_replace,
         stage_copy_override: None,
         after_stage_flush: noop_after_stage_flush,
         post_publish_fsync: fsync_dir,
@@ -76,26 +101,9 @@ pub(crate) fn destination_exists(dst: &Path) -> String {
     crate::i18n::format("files-already-exists-f61b07b3", &[("arg0", name)])
 }
 
-// A no-replace rename that still works where `RENAME_NOREPLACE` is missing
-// (some FUSE and network filesystems): there it checks, then renames. The
-// check is racy, but only on filesystems that offer nothing better.
-fn rename_no_replace_portable(src: &Path, dst: &Path) -> io::Result<()> {
-    match rename_paths_no_replace(src, dst) {
-        Err(e)
-            if e.kind() == io::ErrorKind::Unsupported || e.raw_os_error() == Some(libc::EINVAL) =>
-        {
-            if dst.symlink_metadata().is_ok() {
-                return Err(io::Error::from_raw_os_error(libc::EEXIST));
-            }
-            std::fs::rename(src, dst)
-        }
-        other => other,
-    }
-}
-
 // Renames `from` back to `to` within one parent, refusing to overwrite.
 pub(crate) fn rename_reversing(from: &Path, to: &Path) -> Result<(), String> {
-    rename_paths_no_replace(from, to).map_err(|e| e.to_string())
+    rename_paths_no_replace(from, to).map_err(transfer_error)
 }
 
 // Same-filesystem no-replace rename that returns the raw `io::Result`, so
@@ -162,20 +170,7 @@ pub(crate) fn move_replacing_recorded(
     dst: &Path,
     seams: MoveSeams,
 ) -> Result<Option<Displaced>, String> {
-    // FIFOs and sockets would block the first `open(2)`; devices have no
-    // copyable byte stream.
-    if let SourceKind::Unsupported(msg) = classify_source(src).map_err(|e| e.to_string())? {
-        return Err(msg);
-    }
-    match (seams.initial_rename)(src, dst) {
-        Ok(()) => finish_fast_path_move(src, dst, &seams).map(|()| None),
-        Err(e) if !seams.replace && e.raw_os_error() == Some(libc::EEXIST) => {
-            Err(destination_exists(dst))
-        }
-        Err(e) if is_exdev(&e) => stage_cross_fs_replace(src, dst, seams),
-        Err(e) if is_stageable_same_fs_error(&e) => stage_same_fs_replace(src, dst, seams),
-        Err(e) => Err(e.to_string()),
-    }
+    move_replacing_with_progress(src, dst, seams, &mut CopyProgress::new(None, &mut || {}))
 }
 
 // Fsyncs each distinct parent after a fast-path rename, since rename
@@ -207,28 +202,33 @@ fn finish_fast_path_move(src: &Path, dst: &Path, seams: &MoveSeams) -> Result<()
     Ok(())
 }
 
-// No-replace rename via `renameat2(RENAME_NOREPLACE)`.
+// Renames `src` to `dst`, which must not exist: a racing sibling yields
+// `EEXIST` instead of being overwritten.
 //
-// Every rename inside [`publish_with_backup`] and [`stage_same_fs_replace`]
-// targets a name that must not exist; a racing sibling yields `EEXIST`
-// instead of being overwritten. Without kernel support (`ENOSYS`) this
-// returns `ErrorKind::Unsupported` rather than a racy check-then-rename.
+// Where `RENAME_NOREPLACE` is missing (some FUSE and network filesystems) this
+// checks, then renames. The check is racy, but only on filesystems that offer
+// nothing better.
 pub(crate) fn rename_paths_no_replace(src: &Path, dst: &Path) -> io::Result<()> {
-    use rustix::fs::{CWD, RenameFlags};
-    use rustix::io::Errno;
-    match rustix::fs::renameat_with(CWD, src, CWD, dst, RenameFlags::NOREPLACE) {
-        Ok(()) => Ok(()),
-        Err(Errno::NOSYS) => Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            crate::i18n::format(
-                "files-renameat2-rename-noreplace-is-not-available-fdf380c3",
-                &[
-                    ("arg0", (dst.display()).to_string()),
-                    ("arg1", (src.display()).to_string()),
-                ],
-            ),
-        )),
-        Err(errno) => Err(io::Error::from(errno)),
+    use rustix::fs::CWD;
+    rename_no_replace_at(CWD, src, CWD, dst).map_err(io::Error::from)
+}
+
+pub(crate) fn rename_no_replace_at(
+    src_dir: BorrowedFd<'_>,
+    src: &Path,
+    dst_dir: BorrowedFd<'_>,
+    dst: &Path,
+) -> Result<(), Errno> {
+    use rustix::fs::{AtFlags, RenameFlags};
+    match rustix::fs::renameat_with(src_dir, src, dst_dir, dst, RenameFlags::NOREPLACE) {
+        Err(Errno::INVAL | Errno::NOSYS | Errno::OPNOTSUPP) => {
+            match rustix::fs::statat(dst_dir, dst, AtFlags::SYMLINK_NOFOLLOW) {
+                Ok(_) => Err(Errno::EXIST),
+                Err(Errno::NOENT) => rustix::fs::renameat(src_dir, src, dst_dir, dst),
+                Err(error) => Err(error),
+            }
+        }
+        other => other,
     }
 }
 
@@ -361,7 +361,7 @@ pub(crate) fn copy_new_keeping_special_files(
     dst: &Path,
 ) -> Result<(CopiedSources, Vec<PathBuf>), String> {
     use std::os::unix::fs::FileTypeExt;
-    let md = src.symlink_metadata().map_err(|e| e.to_string())?;
+    let md = src.symlink_metadata().map_err(transfer_error)?;
     if md.file_type().is_fifo() || md.file_type().is_socket() {
         super::publish::recreate_special_file(&md, dst).map_err(transfer_error)?;
         if let Err(err) = dst.parent().map_or(Ok(()), fsync_dir) {
@@ -383,7 +383,7 @@ fn copy_new_synced(
     dst: &Path,
     progress: &mut CopyProgress<'_>,
 ) -> Result<CopiedSources, String> {
-    let src_kind = classify_source(src).map_err(|e| e.to_string())?;
+    let src_kind = classify_source(src).map_err(transfer_error)?;
     if let SourceKind::Unsupported(msg) = &src_kind {
         return Err(msg.clone());
     }
@@ -417,7 +417,7 @@ fn reserve_and_copy_dir(
     let result = copy_tree_into(src, staged, progress, copied)
         .map_err(io::Error::other)
         .and_then(|()| progress.check())
-        .and_then(|()| super::publish::finish_copied_dir(&md, staged));
+        .and_then(|()| super::publish::finish_copied_dir(src, &md, staged));
     if let Err(err) = result {
         let cleanup = remove_copied_stage_report(staged);
         return Err(io::Error::other(format!("{err}{cleanup}")));
@@ -433,12 +433,13 @@ fn stage_same_fs_replace(
     src: &Path,
     dst: &Path,
     seams: MoveSeams,
+    progress: &mut CopyProgress<'_>,
 ) -> Result<Option<Displaced>, String> {
-    let staged = reserve_unused_sibling(dst, "files-app-stage").map_err(|e| e.to_string())?;
+    let staged = reserve_unused_sibling(dst, "files-app-stage").map_err(transfer_error)?;
     match (seams.publish_rename)(src, &staged) {
         Ok(()) => {}
-        Err(e) if is_exdev(&e) => return stage_cross_fs_replace(src, dst, seams),
-        Err(e) => return Err(e.to_string()),
+        Err(e) if is_exdev(&e) => return stage_cross_fs_replace(src, dst, seams, progress),
+        Err(e) => return Err(transfer_error(e)),
     }
     match publish_with_backup(&staged, dst, &seams) {
         PublishOutcome::Published { displaced } => {
@@ -596,13 +597,13 @@ pub(crate) fn stage_source_and_flush_with_progress(
     seams: &MoveSeams,
     progress: &mut CopyProgress<'_>,
 ) -> Result<(CopyStage, CopiedSources), String> {
-    let src_kind = classify_source(src).map_err(|e| e.to_string())?;
+    let src_kind = classify_source(src).map_err(transfer_error)?;
     if let SourceKind::Unsupported(msg) = &src_kind {
         return Err(msg.clone());
     }
 
     let (staged, copied) = if let Some(hook) = seams.stage_copy_override {
-        let candidate = marker_sibling(dst, "files-app-stage").map_err(|e| e.to_string())?;
+        let candidate = marker_sibling(dst, "files-app-stage").map_err(transfer_error)?;
         match hook(src, &candidate) {
             Ok(()) => (CopyStage::for_override(candidate), CopiedSources::default()),
             Err(err) => {
@@ -639,13 +640,13 @@ fn stage_cross_fs_replace(
     src: &Path,
     dst: &Path,
     seams: MoveSeams,
+    progress: &mut CopyProgress<'_>,
 ) -> Result<Option<Displaced>, String> {
-    let (staged, copied) = stage_source_and_flush_with_progress(
-        src,
-        dst,
-        &seams,
-        &mut CopyProgress::new(None, &mut || {}),
-    )?;
+    let (staged, copied) = stage_source_and_flush_with_progress(src, dst, &seams, progress)?;
+    if let Err(err) = progress.check() {
+        let cleanup = remove_copied_stage_report(&staged);
+        return Err(format!("{err}{cleanup}"));
+    }
 
     match publish_with_backup(&staged, dst, &seams) {
         PublishOutcome::Published { displaced } => {

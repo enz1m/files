@@ -257,8 +257,8 @@ impl App {
             "*.png".clone_into(&mut model.select_matching_draft);
         } else if open == "open-with" {
             let mime = "text/plain".to_owned();
-            model.open_with = Some(open_with::OpenWithState::for_target(
-                "notes.txt",
+            model.open_with = Some(open_with::OpenWithState::new(
+                vec![start.join("notes.txt")],
                 mime.clone(),
             ));
             startup_open_with_mime = Some(mime);
@@ -404,7 +404,7 @@ impl App {
             "zzzznomatch".clone_into(&mut model.search_query);
         } else if let Some(rest) = open.strip_prefix("bulk-rename") {
             // Capture-only bulk-rename dialog over a real directory read, through
-            // `BulkRename::new`. `bulk-rename:find` pre-fills a Find & Replace rule.
+            // `BulkRename::new`. `bulk-rename:find` replaces a part of the old names.
             if let Ok(entries) = services::read_directory(&start) {
                 let targets: Vec<PathBuf> = entries
                     .iter()
@@ -417,10 +417,10 @@ impl App {
                 }
                 if !targets.is_empty() {
                     let occupied = services::occupied_siblings(&targets);
-                    let mut b = bulk_rename::BulkRename::new(targets, occupied);
+                    let mut b = bulk_rename::BulkRename::new(model.rename_targets(), occupied);
                     if rest == ":find" {
-                        "IMG_".clone_into(&mut b.find);
-                        "Photo_".clone_into(&mut b.replace);
+                        let _ = b.set(bulk_rename::PieceOption::Find("IMG_".into()));
+                        let _ = b.set(bulk_rename::PieceOption::Replace("Photo_".into()));
                     }
                     model.bulk_rename = Some(b);
                 }
@@ -504,6 +504,7 @@ impl App {
             download_dialog_owner: 0,
             primary_slot: 0,
             primary_session: None,
+            background_jobs: Default::default(),
             close_pending: None,
             close_deadline: None,
             shutdown_helper: None,
@@ -560,6 +561,9 @@ impl App {
             app.toasts
                 .sync_expiry(&mut app.toast_expiry, std::time::Instant::now());
         }
+        if app.model.cwd != start {
+            app.restored_folder = Some(app.model.cwd.clone());
+        }
         let load = app.reload();
         let mut tasks = vec![load, theme_boot.map(|event| Msg::Theme(Box::new(event)))];
         if let Some(mime) = startup_open_with_mime {
@@ -603,6 +607,8 @@ impl App {
             model,
             #[cfg(feature = "center")]
             waiting_center_calls: Vec::new(),
+            #[cfg(feature = "center")]
+            pending_trash_center: Vec::new(),
             window_width: 0.0,
             window_height: 0.0,
             dialogs: enzui_widgets::modal_host::DialogStack::new(),
@@ -645,7 +651,9 @@ impl App {
             preview_cache: enzui_resources::HandleCache::new(thumbnail::PREVIEW_CACHE_BYTES),
             folder_measurements: folder_size::Measurements::default(),
             startup_directory_requested,
+            restored_folder: None,
             conflict_activity: None,
+            waiting_conflicts: Default::default(),
             copy_cancellations: Default::default(),
             archive_work: archive::ArchiveWork::new(),
             extension_cancel: None,
@@ -693,27 +701,6 @@ impl App {
         self
     }
 
-    #[cfg(test)]
-    pub(crate) fn with_scanner(mut self, scanner: network::ShareScannerHandle) -> Self {
-        self.scanner = scanner;
-        self
-    }
-
-    #[cfg(test)]
-    pub(crate) fn with_network_context_probe(
-        mut self,
-        probe: network::NetworkContextProbeHandle,
-    ) -> Self {
-        self.network_context_probe = probe;
-        self
-    }
-
-    #[cfg(test)]
-    pub(crate) fn with_settings_opener(mut self, opener: network::SettingsOpenerHandle) -> Self {
-        self.settings_opener = opener;
-        self
-    }
-
     // The window ID and initial size arrive with MainWindowOpened.
     pub(crate) fn boot() -> (Self, Task<Msg>) {
         #[cfg_attr(
@@ -735,10 +722,7 @@ impl App {
         // The shipping boot alone may expose the app.
         #[cfg(all(feature = "center", not(test)))]
         app.start_center();
-        let recovery = Task::perform(
-            crate::shell_work::run(services::recover_copy_stages),
-            |()| Msg::Noop,
-        );
+        let recovery = clean_unfinished_copies();
         let migration = app.private_trash_migration();
         (app, Task::batch([task, recovery, migration]))
     }
@@ -754,9 +738,11 @@ impl App {
         let new_window = arguments
             .iter()
             .any(|arg| arg == crate::desktop_launch::NEW_WINDOW_OPTION);
+        let file = startup::first_file(&arguments);
         let requested = startup::first_local_directory(arguments)
             .or_else(|| new_window.then(services::home_dir));
         let (mut app, load) = Self::new_with_start_directory(roots, persist_bookmarks, requested);
+        app.model.focus_after_load = file;
         let load = if let Some(package) = package {
             Task::batch([load, Task::done(Msg::ReviewExtension(package))])
         } else if let Some(archive) = archive {

@@ -7,7 +7,7 @@ use enzui_services::mime_apps::{MimeApps, MimeContext};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-// One installed desktop application that advertises support for a MIME type.
+// One installed desktop application.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct DesktopApplication {
     // Freedesktop desktop-file ID, e.g. `org.gnome.TextEditor.desktop`.
@@ -18,8 +18,8 @@ pub(crate) struct DesktopApplication {
     pub(crate) desktop_file: PathBuf,
     // The application's icon file, resolved from its `Icon=` key.
     pub(crate) icon: Option<PathBuf>,
-    // Whether an explicitly injected candidate is offered as text.
-    pub(crate) as_text: bool,
+    // Whether it says it opens the type that was asked for.
+    pub(crate) opens: bool,
 }
 
 impl DesktopApplication {
@@ -33,7 +33,7 @@ impl DesktopApplication {
             name: name.into(),
             desktop_file: desktop_file.into(),
             icon: None,
-            as_text: false,
+            opens: true,
         }
     }
 
@@ -51,6 +51,8 @@ impl DesktopApplication {
 pub(crate) struct MimeQueryOutcome {
     pub(crate) default: Result<Option<String>, String>,
     pub(crate) applications: Result<Vec<DesktopApplication>, String>,
+    // The apps last used for the type and when, in Unix seconds.
+    pub(crate) recent: Vec<(String, u64)>,
 }
 
 // Injected access to the host MIME application database.
@@ -58,8 +60,17 @@ pub(crate) trait MimeQuery: Send + Sync {
     // Desktop-file ID registered as the default for `mime`.
     fn default_application(&self, mime: &str) -> Result<Option<String>, String>;
 
-    // Installed handlers in desktop preference order, including MIME parents.
+    // Installed handlers in desktop preference order, including MIME parents,
+    // then every other app.
     fn applications_for(&self, mime: &str) -> Result<Vec<DesktopApplication>, String>;
+
+    // The apps last used to open `mime`, and when.
+    fn recent(&self, _mime: &str) -> Vec<(String, u64)> {
+        Vec::new()
+    }
+
+    // Notes that `desktop_id` just opened a file of type `mime`.
+    fn remember(&self, _mime: &str, _desktop_id: &str) {}
 
     // [`applications_for`] under the reducer-owned cancellation token, so a
     // chooser closed mid-scan stops the filesystem walk itself. The default
@@ -154,7 +165,17 @@ pub(crate) fn query(
     MimeQueryOutcome {
         default: query.default_application_cancellable(mime, process_cancel),
         applications: query.applications_for_cancellable(mime, scan_cancel),
+        recent: query.recent(mime),
     }
+}
+
+// Puts `app` first in `recent`, used now.
+pub(crate) fn note_use(recent: &mut Vec<(String, u64)>, app: &str) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    recent.retain(|(id, _)| id != app);
+    recent.insert(0, (app.to_owned(), now));
 }
 
 // Captured desktop application context for default and candidate queries.
@@ -162,12 +183,14 @@ pub(crate) fn query(
 #[derive(Debug, Clone)]
 pub(crate) struct NativeMimeQuery {
     context: MimeContext,
+    recent: Option<PathBuf>,
 }
 
 #[cfg(not(test))]
 impl NativeMimeQuery {
     pub(crate) fn new(context: MimeContext) -> Self {
-        Self { context }
+        let recent = dirs::state_dir().map(|dir| dir.join("enzim-files/open-with.json"));
+        Self { context, recent }
     }
 
     fn applications(
@@ -178,21 +201,32 @@ impl NativeMimeQuery {
         let roots: Vec<_> = std::iter::once(self.context.data_home.clone())
             .chain(self.context.data_dirs.iter().cloned())
             .collect();
-        MimeApps::new(self.context.clone())
-            .candidates(mime, cancel)
-            .map_err(|error| error.to_string())
-            .map(|apps| {
-                apps.into_iter()
-                    .map(|app| {
-                        let icon = app.icon.and_then(|name| {
-                            enzui_icons::app_icon::find_app_icon(&name, 48, &roots)
-                        });
-                        let mut application = DesktopApplication::new(app.id, app.name, app.path);
-                        application.icon = icon;
-                        application
-                    })
-                    .collect()
+        let apps = MimeApps::new(self.context.clone());
+        // A file whose type is unknown has no handlers.
+        let opens = if mime.is_empty() {
+            Vec::new()
+        } else {
+            apps.candidates(mime, cancel)
+                .map_err(|error| error.to_string())?
+        };
+        let known: std::collections::HashSet<_> = opens.iter().map(|app| app.id.clone()).collect();
+        let others = (apps
+            .applications(cancel)
+            .map_err(|error| error.to_string())?)
+        .into_iter()
+        .filter(|app| !known.contains(&app.id));
+        let count = opens.len();
+        Ok((opens.into_iter().chain(others).enumerate())
+            .map(|(index, app)| {
+                let icon = app
+                    .icon
+                    .and_then(|name| enzui_icons::app_icon::find_app_icon(&name, 48, &roots));
+                let mut application = DesktopApplication::new(app.id, app.name, app.path);
+                application.icon = icon;
+                application.opens = index < count;
+                application
             })
+            .collect())
     }
 }
 
@@ -206,6 +240,9 @@ impl MimeQuery for NativeMimeQuery {
         mime: &str,
         cancel: &CancelToken,
     ) -> Result<Option<String>, String> {
+        if mime.is_empty() {
+            return Ok(None);
+        }
         MimeApps::new(self.context.clone())
             .default_for(mime, cancel)
             .map(|default| default.map(|default| default.app.id))
@@ -233,6 +270,48 @@ impl MimeQuery for NativeMimeQuery {
         MimeApps::new(self.context.clone())
             .set_default(mime, desktop_id, cancel)
             .map_err(|error| error.to_string())
+    }
+    fn recent(&self, mime: &str) -> Vec<(String, u64)> {
+        (self.recent.as_deref())
+            .and_then(|path| recent_apps::load(path).remove(mime))
+            .unwrap_or_default()
+    }
+    fn remember(&self, mime: &str, desktop_id: &str) {
+        if let Some(path) = &self.recent
+            && let Err(error) = recent_apps::remember(path, mime, desktop_id)
+        {
+            eprintln!("enzim-files: the app used could not be noted: {error}");
+        }
+    }
+}
+
+// The apps last used for each type, so the next menu offers them first.
+#[cfg(not(test))]
+mod recent_apps {
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    type Used = BTreeMap<String, Vec<(String, u64)>>;
+
+    const APPS_PER_TYPE: usize = 8;
+
+    // A missing or damaged file only means that nothing is remembered.
+    pub(super) fn load(path: &Path) -> Used {
+        std::fs::read(path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default()
+    }
+
+    pub(super) fn remember(path: &Path, mime: &str, app: &str) -> std::io::Result<()> {
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        let mut used = load(path);
+        let apps = used.entry(mime.to_owned()).or_default();
+        super::note_use(apps, app);
+        apps.truncate(APPS_PER_TYPE);
+        enzui_core::atomic_state::save_atomic_raw(path, &serde_json::to_vec(&used)?)
     }
 }
 

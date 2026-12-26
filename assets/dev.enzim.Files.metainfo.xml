@@ -23,6 +23,25 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.42" date="2026-12-24">
+      <description><p>Shares of a paired enzimOS Server appear in the sidebar, with how each one is protected.</p></description>
+    </release>
+    <release version="0.1.41" date="2026-12-23">
+      <description><p>Open With lets you search every installed app. Properties and the dialog for files that already exist have a new, clearer layout. If you stop a move, the finished files stay in place and no original is lost. Undo takes back every file of an operation at once, and says plainly why when it can't. Files you open appear in Recent files. Renaming in place shows whole letters, and a refused name says why. Settings has a sidebar with its pages. Everything in the app grows with the text size you choose in Settings. Menus are calmer and wide enough for their text, and tooltips appear only where an icon needs explaining. The new texts are available in all supported languages.</p></description>
+    </release>
+    <release version="0.1.40" date="2026-12-22">
+      <description><p>Press Escape to close the search bar or a file conflict dialog, and choose Keep both when a file already exists. Search results show which subfolder each file is in. The Permissions section in Properties no longer hides the other sections. Error messages are shorter and go away on their own. Ctrl+N opens a new window. Use Ctrl+Alt+N for a new file. Enter opens the selected files, and Files opens Home when the last folder no longer exists. More of the menus are translated.</p></description>
+    </release>
+    <release version="0.1.39" date="2026-12-21">
+      <description><p>Enforce single-writer D-Bus ownership when Files runs independently with the center feature enabled.</p></description>
+    </release>
+    <release version="0.1.38" date="2026-12-21">
+      <description><p>Discover and launch Terminal from Open in Terminal in both native and Flatpak Files.</p></description>
+    </release>
+    <release version="0.1.37" date="2026-12-20">
+      <description><p>Add Assistant tools to search, open, rename, and move files to Trash.</p></description>
+    </release>
+    <release version="0.1.33" date="2026-12-18"><description><p>Files clears cached thumbnails older than 180 days at startup. In General settings, you can now choose to remove items from your home Trash after 30 days. This option is off by default.</p></description></release>
     <release version="0.1.32" date="2026-12-16"><description><p>Screen readers can now see and read the app.</p></description></release>
     <release version="0.1.31" date="2026-12-16"><description><p>The app command is now enzim-files, and integration with the desktop uses the dev.enzim service names.</p></description></release>
     <release version="0.1.30" date="2026-12-15"><description><p>The app ID is now dev.enzim.Files.</p></description></release>

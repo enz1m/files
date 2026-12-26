@@ -329,8 +329,8 @@ fn action_button<'a>(
             "files-app-download-{}-{key}",
             id.0
         )))
-        .aria_label(label.clone())
-        .tooltip(label)
+        .tooltip(super::hint(icon, &label))
+        .aria_label(label)
         .into_element()
 }
 

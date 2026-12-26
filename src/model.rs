@@ -491,7 +491,7 @@ pub(crate) struct Model {
 
     // Whether the Properties Permissions section is expanded; kept outside
     // `PropertiesInfo` so it survives an Apply re-read.
-    pub(crate) properties_perms_expanded: bool,
+    pub(crate) properties_page: usize,
 
     // Whether the framework titlebar's measured command overflow is open.
     // Geometry remains view-derived; this is only the controlled popup state.
@@ -505,11 +505,7 @@ pub(crate) struct Model {
 
     pub(crate) settings_page: SettingsSection,
 
-    // Whether a page is open over the page list in the narrow-window
-    // (stacked) settings navigation; Back returns to the list.
-    pub(crate) settings_page_open: bool,
-
-    // Whether the Extensions page shows the Downloads settings subpage.
+    // Whether the Downloads settings are open over Settings.
     pub(crate) downloads_settings_open: bool,
     pub(crate) extension_expanded: Option<String>,
 
@@ -558,6 +554,8 @@ pub(crate) struct Model {
     pub(crate) cloud: Option<crate::mount_service::CloudState>,
     // The cloud services the mount service can add; empty without it.
     pub(crate) cloud_providers: Vec<crate::mount_service::CloudProvider>,
+    // Cached paired-server share protection metadata from `dev.enzim.ServerLink1`.
+    pub(crate) server_shares: Vec<crate::server_link::ServerSnapshot>,
 
     // The entry to select and focus once the next directory load
     // lands, such as the name an inline rename just published.
@@ -633,6 +631,8 @@ pub(crate) struct Model {
 
     // App-owned thumbnail lifecycle keyed by canonical entry path.
     pub(crate) thumbnails: std::collections::HashMap<PathBuf, ThumbnailState>,
+    // Larger pictures of the files an open dialog shows.
+    pub(crate) dialog_previews: std::collections::HashMap<PathBuf, ThumbnailState>,
     // Application-owned, keyed ordering for the virtual list and grid.
     pub(crate) visible_provider: FileEntryProvider,
     // Scroll offsets in content coordinates. They drive both realisation and
@@ -737,7 +737,12 @@ pub(crate) struct SharedModel {
     // Off by default so the compact icon view stays compact until requested.
     pub(crate) grid_info: [bool; 3],
 
-    // Per-MIME application chosen with the Open With dialog's "Always this app".
+    // What the last look at the installed apps found, per MIME type, so the
+    // Open With menu and dialog are filled at once.
+    pub(crate) open_with_apps:
+        std::collections::HashMap<String, crate::mime_query::MimeQueryOutcome>,
+
+    // Per-MIME application the Open With dialog made the default.
     //
     // Values are structured launches whose argv is fixed when chosen. This is the
     // in-session cache; the durable write goes through `MimeQuery::set_default_application`.

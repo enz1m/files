@@ -91,7 +91,7 @@ pub(crate) fn composition<'a>(
             crate::i18n::tr("New Folder"),
             Msg::NewFolder,
         )];
-        actions.extend(toolbar_actions(model, false));
+        actions.extend(toolbar_actions(model, false, false));
         let mut bar = enz_title_bar()
             .id("files-app-window")
             // one header in every folder: the large title, as the other apps' main screens, in a

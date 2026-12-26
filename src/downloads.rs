@@ -95,11 +95,6 @@ pub(crate) use destinations::{
 };
 pub(crate) use formats::{AddDownloadState, is_enqueueable, is_known_service_url};
 use formats::{display_name, safe_display_component};
-#[cfg(test)]
-use workers::ChildGuard;
-#[cfg(test)]
-#[cfg(target_os = "linux")]
-pub(crate) use workers::isolate_process_group;
 pub(crate) use workers::{Aria2cProbeResult, probe_aria2c, transfer_task};
 
 #[derive(Debug)]

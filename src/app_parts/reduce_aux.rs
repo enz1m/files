@@ -317,6 +317,14 @@ impl App {
             {
                 return self.reduce_cancel_conflicts(Msg::CancelConflicts);
             }
+            if let Some(index) = self
+                .waiting_conflicts
+                .iter()
+                .position(|waiting| waiting.activity.key == key)
+                && let Some(waiting) = self.waiting_conflicts.remove(index)
+            {
+                return self.cancel_conflict(waiting);
+            }
             return Task::none();
         }
         // The archive worker removes its staging, and settlement finishes the row.

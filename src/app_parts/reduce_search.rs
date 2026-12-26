@@ -30,6 +30,17 @@ impl App {
         }
     }
 
+    pub(crate) fn reduce_close_search(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::CloseSearch = message else {
+            unreachable!("misrouted message in reduce_close_search");
+        };
+        if self.model.search_active && !self.modal_owns_keyboard() {
+            self.reduce_toggle_search(Msg::ToggleSearch)
+        } else {
+            Task::none()
+        }
+    }
+
     pub(crate) fn reduce_search_changed(&mut self, message: Msg) -> Task<Msg> {
         let Msg::SearchChanged(q) = message else {
             unreachable!("misrouted message in reduce_search_changed");
@@ -399,14 +410,14 @@ impl App {
                 model::ViewMode::Grid => context_menu::grid_tile_id(path),
             });
         let fallback = self.window_height
-            - enzui_widgets::title_bar::DEFAULT_TITLEBAR_HEIGHT
+            - enzui_widgets::title_bar::titlebar_height()
             - if self.model.tabs().len() > 1 {
-                enzui_widgets::title_bar::DEFAULT_TITLEBAR_HEIGHT
+                enzui_widgets::title_bar::titlebar_height()
             } else {
                 0.0
             }
             - if self.model.view_mode == model::ViewMode::List {
-                view::list::ROW_HEIGHT
+                view::list::header_height()
             } else {
                 0.0
             };

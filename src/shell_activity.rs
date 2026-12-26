@@ -24,15 +24,6 @@ impl ShellActivity {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn with_test_publisher(publisher: Publisher, tag: String) -> Self {
-        Self {
-            publisher: Some(publisher),
-            queued_tag: Some(tag),
-            ..Self::default()
-        }
-    }
-
     pub(crate) fn pending_tag(&self) -> Option<&str> {
         self.publisher.as_ref()?;
         self.pending_tag.as_deref()

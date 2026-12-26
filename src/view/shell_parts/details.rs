@@ -17,6 +17,19 @@ pub(crate) fn details_pane<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element
     let sp = &theme.spacing;
 
     if model.selection.is_empty() {
+        if model.screen == crate::model::Screen::Directory
+            && let Some((server, share)) = crate::server_link::for_path(
+                &model.server_shares,
+                &model.storage_locations,
+                &model.cwd,
+            )
+        {
+            let section = super::super::server_strip::details_section(server, share, theme);
+            return container(section)
+                .padding(Padding::from([sp.lg(), 0.0]))
+                .width(Length::Fill)
+                .into();
+        }
         return container(
             enz_status_page(crate::i18n::tr(crate::view::DETAILS_EMPTY_HINT))
                 .icon("info")
@@ -219,9 +232,17 @@ pub(crate) fn details_pane<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element
         .into();
 
     let field_stack: Element<'a, Msg> = column(rows).spacing(sp.xs()).width(Length::Fill).into();
-    let body = column![header, field_stack]
+    let mut body = column![header, field_stack]
         .spacing(sp.md())
         .width(Length::Fill);
+    if let Some((server, share)) =
+        crate::server_link::for_path(&model.server_shares, &model.storage_locations, path)
+    {
+        body = body.push(enzui_widgets::divider::enz_divider().into_element());
+        body = body.push(super::super::server_strip::details_section(
+            server, share, theme,
+        ));
+    }
 
     container(body)
         .padding(Padding::from([sp.lg(), 0.0]))
@@ -288,7 +309,7 @@ fn folder_size_row<'a>(
                             theme.sizing.icon_sm
                         )
                         .aria_label(crate::i18n::tr(folder_size::STOP_LABEL))
-                        .tooltip(crate::i18n::tr(folder_size::STOP_LABEL)),
+                        .tooltip(""),
                 ]
                 .mirrored(crate::i18n::rtl())
                 .spacing(theme.spacing.xs())

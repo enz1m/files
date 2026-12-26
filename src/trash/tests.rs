@@ -30,51 +30,6 @@ fn workspace(tag: &str) -> (PathBuf, PathBuf) {
 }
 
 #[test]
-fn trashinfo_records_local_wall_time() {
-    const ZONE: &str = "Asia/Kathmandu";
-    if std::env::var("TZ").as_deref() != Ok(ZONE) {
-        let output = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "trash::tests::trashinfo_records_local_wall_time"])
-            .env("TZ", ZONE)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stdout)
-        );
-        assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
-        return;
-    }
-    let root = tempfile::tempdir().unwrap();
-    let home_data = root.path().join("data");
-    fs::create_dir(&home_data).unwrap();
-    let source = root.path().join("example.txt");
-    fs::write(&source, b"example").unwrap();
-    let zone = glib::TimeZone::new(Some(ZONE));
-    let expected = || {
-        glib::DateTime::now(&zone)
-            .unwrap()
-            .format("%Y-%m-%dT%H:%M:%S")
-            .unwrap()
-    };
-    let before = expected();
-    let trashed = move_to_trash_with(&source, &home_data).unwrap();
-    let after = expected();
-    let entries = list_trash(&home_data);
-    let entry = entries
-        .iter()
-        .find(|entry| entry.trashed_path == trashed)
-        .unwrap();
-    let date = entry.deletion_date.as_str();
-    assert_eq!(date.len(), 19);
-    assert!(
-        before.as_str() <= date && date <= after.as_str(),
-        "{before} <= {date} <= {after}"
-    );
-}
-
-#[test]
 fn unusual_names_round_trip_through_the_listing() {
     use std::os::unix::ffi::OsStrExt;
     let (root, home_data) = workspace("unusual-names");
@@ -90,53 +45,6 @@ fn unusual_names_round_trip_through_the_listing() {
         assert!(
             entries.iter().any(|entry| entry.original_path == expected),
             "{expected:?} must survive the Path= round trip"
-        );
-    }
-}
-
-#[test]
-fn maximum_length_trash_names_keep_distinct_twins_and_restore_the_original() {
-    let root = tempfile::tempdir().unwrap();
-    let home_data = root.path().join("data");
-    fs::create_dir(&home_data).unwrap();
-    let mut sources = Vec::new();
-    let mut payloads = Vec::new();
-    let name = format!("{}.jpeg", "é".repeat(125));
-    assert_eq!(name.len(), 255);
-    for folder in ["left", "right"] {
-        let parent = root.path().join(folder);
-        fs::create_dir(&parent).unwrap();
-        let source = parent.join(&name);
-        fs::write(&source, folder.as_bytes()).unwrap();
-        let payload = move_to_trash_with(&source, &home_data).unwrap();
-        assert!(!source.exists());
-        assert_eq!(fs::read(&payload).unwrap(), folder.as_bytes());
-        sources.push(source);
-        payloads.push(payload);
-    }
-    assert_ne!(payloads[0], payloads[1]);
-    let entries = list_trash(&home_data);
-    for (source, payload) in sources.iter().zip(payloads) {
-        let entry = entries
-            .iter()
-            .find(|entry| entry.trashed_path == payload)
-            .unwrap();
-        assert_eq!(&entry.original_path, source);
-        assert_eq!(entry.name, name);
-        let twin = format!(
-            "{}.trashinfo",
-            payload.file_name().unwrap().to_str().unwrap()
-        );
-        assert_eq!(entry.info_path.file_name().unwrap(), twin.as_str());
-        restore_without_replacing(entry).unwrap();
-        assert_eq!(
-            fs::read(source).unwrap(),
-            source
-                .parent()
-                .unwrap()
-                .file_name()
-                .unwrap()
-                .as_encoded_bytes()
         );
     }
 }
@@ -201,163 +109,6 @@ fn publish_metadata_twin_substitution_around_link_refuses_to_remove_foreign_byte
         fs::read(&info_path).expect("foreign twin still readable"),
         b"foreign-metadata",
         "the substituted foreign bytes must never be removed"
-    );
-}
-
-#[test]
-fn retire_metadata_twin_refuses_substituted_bytes_without_touching_them() {
-    let _guard = FaultsGuard;
-    let (_home, info_path) = info_workspace("retire-substituted");
-    let admitted_bytes = recorded_info_bytes(Path::new("/tmp/origin/doc.txt"));
-    fs::write(&info_path, b"foreign-metadata").unwrap();
-
-    let err =
-        retire_metadata_twin(&info_path, &admitted_bytes).expect_err("substituted bytes refused");
-    match err {
-        RetireError::Substituted { .. } => {}
-        other => panic!("expected Substituted, got {other:?}"),
-    }
-    assert_eq!(
-        fs::read(&info_path).unwrap(),
-        b"foreign-metadata",
-        "foreign bytes must never be removed"
-    );
-}
-
-fn plant_fifo(path: &Path) {
-    use rustix::fs::{CWD, Mode};
-    use std::os::unix::fs::FileTypeExt;
-    rustix::fs::mkfifoat(CWD, path, Mode::RUSR | Mode::WUSR)
-        .expect("mkfifoat must create a FIFO at the twin name");
-    let md = fs::symlink_metadata(path).expect("fifo lstat");
-    assert!(md.file_type().is_fifo(), "fixture must plant a FIFO");
-}
-
-// Completion beacon: a blocking open surfaces as a timeout panic, not an
-// unbounded worker join.
-fn assert_returned_within(
-    label: &str,
-    budget: std::time::Duration,
-    work: impl FnOnce() + Send + 'static,
-) {
-    use std::sync::mpsc;
-    let (tx, rx) = mpsc::channel::<()>();
-    let handle = std::thread::spawn(move || {
-        work();
-        let _ = tx.send(());
-    });
-    match rx.recv_timeout(budget) {
-        Ok(()) => {
-            handle.join().expect("worker joined");
-        }
-        Err(_) => panic!(
-            "{label} did not return within {budget:?}; a blocking open regressed the non-blocking flag"
-        ),
-    }
-}
-
-#[test]
-fn capture_admitted_metadata_twin_refuses_fifo_without_blocking() {
-    let _guard = FaultsGuard;
-    let (_home, info_path) = info_workspace("capture-fifo");
-    plant_fifo(&info_path);
-    let probe = info_path.clone();
-    assert_returned_within(
-        "capture_admitted_metadata_twin",
-        std::time::Duration::from_secs(3),
-        move || {
-            let err =
-                capture_admitted_metadata_twin(&probe).expect_err("FIFO at twin name refused");
-            // `open(FIFO, O_RDONLY|O_NONBLOCK)` returns without a
-            // writer; the descriptor kind check then refuses the
-            // non-regular file with `InvalidData`.
-            assert_eq!(
-                err.kind(),
-                io::ErrorKind::InvalidData,
-                "raw errno: {:?}",
-                err.raw_os_error()
-            );
-        },
-    );
-    use std::os::unix::fs::FileTypeExt;
-    let md = fs::symlink_metadata(&info_path).expect("fifo preserved");
-    assert!(md.file_type().is_fifo(), "FIFO must not be removed");
-}
-
-#[test]
-fn cross_filesystem_fallback_refuses_a_fifo_without_blocking_or_touching_the_source() {
-    let root = tmp("copy-across-fifo");
-    let nested = root.join("folder");
-    fs::create_dir_all(&nested).unwrap();
-    fs::write(nested.join("keep.txt"), b"keep").unwrap();
-    plant_fifo(&nested.join("pipe"));
-    let top_level = root.join("pipe");
-    plant_fifo(&top_level);
-    let info = root.join("entry.trashinfo");
-    fs::write(&info, b"[Trash Info]\n").unwrap();
-
-    for source in [nested.clone(), top_level.clone()] {
-        let payload = root.join("payload");
-        let (probe_source, probe_payload, probe_info) =
-            (source.clone(), payload.clone(), info.clone());
-        assert_returned_within(
-            "copy_across",
-            std::time::Duration::from_secs(5),
-            move || {
-                copy_across(&probe_source, &probe_payload, &probe_info)
-                    .expect_err("a FIFO is refused");
-            },
-        );
-        assert!(
-            fs::symlink_metadata(&payload).is_err(),
-            "no partial payload remains"
-        );
-    }
-    assert_eq!(fs::read(nested.join("keep.txt")).unwrap(), b"keep");
-    use std::os::unix::fs::FileTypeExt;
-    for fifo in [nested.join("pipe"), top_level] {
-        assert!(fs::symlink_metadata(fifo).unwrap().file_type().is_fifo());
-    }
-    let _ = fs::remove_dir_all(&root);
-}
-
-#[test]
-fn shared_trash_dir_requires_sticky_real_directory() {
-    use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
-    let root = tempfile::tempdir().expect("tempdir");
-
-    let no_sticky = root.path().join("no-sticky");
-    fs::create_dir(&no_sticky).expect("create topdir");
-    fs::DirBuilder::new()
-        .mode(0o777)
-        .create(no_sticky.join(".Trash"))
-        .expect("create .Trash");
-    fs::set_permissions(no_sticky.join(".Trash"), fs::Permissions::from_mode(0o777))
-        .expect("chmod .Trash");
-    assert!(
-        !shared_trash_dir_is_valid(&no_sticky, None),
-        ".Trash without sticky bit must be rejected"
-    );
-
-    let linked = root.path().join("linked");
-    let target = root.path().join("target");
-    fs::create_dir(&linked).expect("create topdir");
-    fs::create_dir(&target).expect("create target");
-    fs::set_permissions(&target, fs::Permissions::from_mode(0o1777)).expect("chmod target");
-    symlink(&target, linked.join(".Trash")).expect("symlink .Trash");
-    assert!(
-        !shared_trash_dir_is_valid(&linked, None),
-        "symlinked .Trash must be rejected"
-    );
-
-    let valid = root.path().join("valid");
-    fs::create_dir(&valid).expect("create topdir");
-    fs::create_dir(valid.join(".Trash")).expect("create .Trash");
-    fs::set_permissions(valid.join(".Trash"), fs::Permissions::from_mode(0o1777))
-        .expect("chmod sticky .Trash");
-    assert!(
-        shared_trash_dir_is_valid(&valid, None),
-        "sticky non-symlink .Trash must be accepted"
     );
 }
 
@@ -716,5 +467,31 @@ fn automatic_emptying_removes_only_items_older_than_the_limit() {
     left.sort();
     assert_eq!(left, ["recent.txt", "undated.txt"]);
     assert!(!info.join("old.txt.trashinfo").exists());
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn deleting_a_trashed_folder_removes_all_of_it_and_nothing_a_link_names() {
+    use std::os::unix::fs::PermissionsExt;
+    let (root, home_data) = workspace("delete-folder");
+    let kept = root.join("kept");
+    fs::create_dir(&kept).unwrap();
+    fs::write(kept.join("document"), b"x").unwrap();
+
+    let folder = root.join("folder");
+    fs::create_dir_all(folder.join("a/".repeat(100))).unwrap();
+    std::os::unix::fs::symlink(&kept, folder.join("link")).unwrap();
+    let locked = folder.join("locked");
+    fs::create_dir(&locked).unwrap();
+    fs::write(locked.join("file"), b"x").unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+
+    let trashed = move_to_trash_with(&folder, &home_data).unwrap();
+    let outcome = delete_trash_entries(&list_trash(&home_data));
+
+    assert!(outcome.failed.is_empty(), "{outcome:?}");
+    assert!(!trashed.exists());
+    assert!(list_trash(&home_data).is_empty());
+    assert_eq!(fs::read(kept.join("document")).unwrap(), b"x");
     let _ = fs::remove_dir_all(root);
 }

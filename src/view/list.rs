@@ -79,8 +79,9 @@ fn cached_metadata_column_widths(model: &Model, theme: &EnzTheme) -> [f32; 3] {
         .values()
         .map(|size| enz_text_measure_width(&crate::folder_size::label(*size), cell_typo))
         .fold(cells[0], f32::max);
-    metadata_column_widths_from_cells(cells, theme, |key| {
-        enz_text_measure_width(key.label(), header_typo) + HEADER_CHEVRON_RESERVE
+    // Measured at the normal text size; the cells paint at the desktop's.
+    metadata_column_widths_from_cells(cells.map(desktop_scaled), theme, |key| {
+        desktop_scaled(enz_text_measure_width(key.label(), header_typo)) + HEADER_CHEVRON_RESERVE
     })
 }
 // Row and header share the marquee coordinate scale and clear the 24px hit-target floor.
@@ -118,7 +119,7 @@ pub(crate) fn resolved_visible_columns(
     let inner = (content_width - 2.0 * outer).max(0.0);
     let mut candidates = vec![FoldCandidate {
         column: 0,
-        width: MIN_NAME_COL + 2.0 * theme.spacing.md(),
+        width: desktop_scaled(MIN_NAME_COL) + 2.0 * theme.spacing.md(),
     }];
     candidates.extend(
         widths
@@ -153,16 +154,26 @@ pub(crate) fn resolved_visible_columns(
     shown
 }
 
-// Every list row is exactly one line tall.
+// Every list row is exactly one line tall and follows the desktop text size.
 //
 // Hidden columns are not folded onto extra lines; their values remain in the
 // Details inspector and the Properties dialog.
 pub(crate) fn resolved_row_height(_requested: [bool; 3], _visible: [bool; 3]) -> f32 {
     if enzui_widgets::phone::is_phone() {
         // phone: a two-line row (name, then date · size) at touch height
-        return PHONE_ROW_HEIGHT;
+        return desktop_scaled(PHONE_ROW_HEIGHT);
     }
-    ROW_HEIGHT
+    desktop_scaled(ROW_HEIGHT)
+}
+
+// The header follows the desktop text size, but not the list's zoom level.
+pub(crate) fn header_height() -> f32 {
+    desktop_scaled(ROW_HEIGHT)
+}
+
+// A size at the desktop text scale; the theme's own font size leaves it alone.
+fn desktop_scaled(px: f32) -> f32 {
+    enzui_theme::text_scale::effective().apply_px(px)
 }
 
 // A list length at the list's zoom level, in whole pixels.
@@ -175,7 +186,8 @@ pub(crate) fn list_icon_size(model: &Model) -> f32 {
     if enzui_widgets::phone::is_phone() {
         return zoomed(model, crate::icon::slot_size(model, 34.0));
     }
-    zoomed(model, crate::icon::slot_size(model, ICON_SIZE))
+    let slot = crate::icon::slot_size(model, ICON_SIZE);
+    zoomed(model, enzui_theme::text_scale::ui_px(slot))
 }
 
 pub(crate) fn row_height_for(model: &Model, theme: &EnzTheme, content_width: f32) -> f32 {
@@ -453,15 +465,13 @@ fn header<'a>(
         }
     }
 
-    let _ = palette; // header row paints no fill at rest — see the comment below.
     container(header_row)
-        .height(Length::Fixed(ROW_HEIGHT))
+        .height(Length::Fixed(header_height()))
         .width(Length::Fill)
-        .padding(
-            iced::Padding::ZERO
-                .left(theme.spacing.md())
-                .right(theme.spacing.md()),
-        )
+        // The rows' own gutter too, so each title starts where its cells do.
+        .padding(iced::Padding::ZERO.horizontal(
+            theme.spacing.md() + ListRowSurfaceTokens::from_palette(palette).outer_gutter,
+        ))
         .align_y(Alignment::Center)
         // No fill at rest: the content pane is transparent, so an opaque header
         // reads as a band. Focus rings and `aria-sort` come from the cells;
@@ -502,7 +512,7 @@ fn header_cell<'a>(
         .sortable(true)
         .sort_active(active)
         .sort_ascending(model.sort_ascending)
-        .header_height(ROW_HEIGHT)
+        .header_height(header_height())
         // The row container carries the `md` inset, so only Name's alignment
         // inset is added; `0.0` is honoured literally.
         .cell_padding_x(lead_pad)
@@ -550,7 +560,7 @@ fn entry_row<'a>(
     if let Some(state) = model
         .inline_rename
         .as_ref()
-        .filter(|state| state.targets.first() == Some(&entry.path))
+        .filter(|state| state.edits(&entry.path))
     {
         let icon = crate::icon::entry_element(
             model,
@@ -590,6 +600,8 @@ fn entry_row<'a>(
 
     // Decorative: the row surface already announces the name. The reserved icon
     // slot keeps every name at one x-origin, and long names elide.
+    // (a phone's second line has no room for the folder a result is in)
+    let location = super::search_result_location(model, entry).filter(|_| !compact);
     let name: Element<'a, Msg> = if compact {
         super::phone::list_row_name(entry, palette)
     } else {
@@ -598,10 +610,10 @@ fn entry_row<'a>(
             .size(TextSize::Body)
             .text_color(palette.text)
             .a11y(IconLabelA11y::Decorative)
-            .fill(true)
+            .fill(location.is_none())
             .into()
     };
-    let primary: Element<'a, Msg> = row![
+    let mut primary_row = row![
         crate::icon::entry_element(
             model,
             entry,
@@ -614,8 +626,18 @@ fn entry_row<'a>(
     .mirrored(crate::i18n::rtl())
     .spacing(icon_text_gap(theme))
     .align_y(Alignment::Center)
-    .width(Length::Fill)
-    .into();
+    .width(Length::Fill);
+    if let Some(location) = location {
+        primary_row = primary_row.push(
+            enz_icon_label("", location)
+                .display(IconLabelDisplay::TitleOnly)
+                .size(TextSize::Caption)
+                .text_color(palette.text_muted)
+                .a11y(IconLabelA11y::Decorative)
+                .fill(true),
+        );
+    }
+    let primary: Element<'a, Msg> = primary_row.into();
     let meta = |s: String| -> Element<'a, Msg> {
         enz_table_text_cell(s)
             .align(if crate::i18n::rtl() {
@@ -623,7 +645,7 @@ fn entry_row<'a>(
             } else {
                 EnzTableTextAlign::Left
             })
-            .body_size(TextSize::Caption.px())
+            .body_size(desktop_scaled(TextSize::Caption.px()))
             .cell_padding_x(0.0)
             .text_color(palette.text_muted)
             .into_element()
@@ -778,13 +800,13 @@ fn folder_size_cell<'a>(
                 .id(action_id.clone())
                 .size(control, glyph)
                 .aria_label(label)
-                .tooltip(label)
+                .tooltip(crate::view::hint(icon, label))
                 .into()
         } else if unmeasured {
             container(
                 enz_table_text_cell(rest.clone())
                     .align(EnzTableTextAlign::Center)
-                    .body_size(TextSize::Caption.px())
+                    .body_size(desktop_scaled(TextSize::Caption.px()))
                     .cell_padding_x(0.0)
                     .text_color(palette.text_muted)
                     .into_element(),
@@ -808,7 +830,7 @@ fn meta_text<'a>(value: String, palette: &Palette) -> Element<'a, Msg> {
         } else {
             EnzTableTextAlign::Left
         })
-        .body_size(TextSize::Caption.px())
+        .body_size(desktop_scaled(TextSize::Caption.px()))
         .cell_padding_x(0.0)
         .text_color(palette.text_muted)
         .into_element()

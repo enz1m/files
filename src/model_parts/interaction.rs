@@ -449,6 +449,24 @@ impl Model {
             .collect()
     }
 
+    // The same selection with what a rename needs to know of each item.
+    pub(crate) fn rename_targets(&self) -> Vec<crate::bulk_rename::RenameTarget> {
+        if self.screen != Screen::Directory {
+            return Vec::new();
+        }
+        self.projected_entries()
+            .into_iter()
+            .filter(|e| self.selection.contains(&e.path))
+            .map(|e| {
+                crate::bulk_rename::RenameTarget::new(
+                    e.path.clone(),
+                    matches!(e.kind, EntryKind::Dir),
+                    e.modified,
+                )
+            })
+            .collect()
+    }
+
     // Snapshot the selection as top-level `DeleteItem`s for a permanent-delete
     // confirmation.
     //
@@ -488,6 +506,23 @@ impl Model {
 
     pub(crate) fn open_properties(&mut self, info: PropertiesInfo) {
         self.properties = Some(info);
+    }
+
+    // The picture an open dialog shows for `path`: its own decode, or the
+    // listing's smaller one until that arrives.
+    pub(crate) fn dialog_preview(&self, path: &Path) -> Option<iced::widget::image::Handle> {
+        [&self.dialog_previews, &self.thumbnails]
+            .into_iter()
+            .find_map(|previews| match previews.get(path) {
+                Some(ThumbnailState::Ready { handle, .. }) => Some(handle.clone()),
+                _ => None,
+            })
+    }
+
+    // Whether Settings shows the page that reviews a package before installing.
+    pub(crate) fn reviews_extension(&self) -> bool {
+        self.settings_page == crate::model::SettingsSection::Extensions
+            && self.shared.extensions.pending.is_some()
     }
 
     pub(crate) fn close_properties(&mut self) {

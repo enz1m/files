@@ -135,7 +135,11 @@ impl App {
                 matches!(entry.kind, model::EntryKind::Dir),
             )
         });
+        let mut apps = Task::none();
         self.model.context_menu = if let Some((target_path, is_dir)) = target {
+            if !is_dir {
+                apps = self.query_open_with(&target_path);
+            }
             // A press inside a multi-selection keeps it; a press on an outsider
             // selects just that row, as `effective_selection_count` assumes.
             if !self.model.is_selected(&target_path) {
@@ -160,9 +164,10 @@ impl App {
         } else {
             None
         };
-        Task::perform(crate::history::refresh(), |r| {
+        let history = Task::perform(crate::history::refresh(), |r| {
             Msg::History(crate::history::HistoryMsg::Refreshed(r))
-        })
+        });
+        Task::batch([apps, history])
     }
 
     pub(crate) fn reduce_open_sidebar_context_menu(&mut self, message: Msg) -> Task<Msg> {
@@ -246,6 +251,7 @@ impl App {
             Command::Location(action) => path
                 .to_str()
                 .map(|id| Msg::LocationAction(id.to_owned(), action)),
+            Command::OpenWith(app) => Some(Msg::OpenWithApp(path, app)),
             Command::Row(_) if origin == ContextMenuOrigin::Sidebar => {
                 Some(Msg::UnpinFromSidebar(path))
             }
@@ -321,21 +327,18 @@ impl App {
         if self.native_drop.lease.is_some() && self.native_drop.activity.is_none() {
             self.native_drop.activity = Some((activity, count));
         }
-        let cancel = copy.then(|| {
-            let cancel = CancelToken::new();
-            self.copy_cancellations.insert(activity.key, cancel.share());
-            let now = self.activity_now_ms();
-            crate::activity::offer_cancel(&mut self.shared.activity_center, activity, now);
-            let _ = self.shared.activity_center.progress(
-                activity.key,
-                activity.generation,
-                ActivityProgress::Indeterminate,
-            );
-            cancel
-        });
+        let cancel = CancelToken::new();
+        self.copy_cancellations.insert(activity.key, cancel.share());
+        let now = self.activity_now_ms();
+        crate::activity::offer_cancel(&mut self.shared.activity_center, activity, now);
+        let _ = self.shared.activity_center.progress(
+            activity.key,
+            activity.generation,
+            ActivityProgress::Indeterminate,
+        );
         self.shared.shell_activity.start(activity, kind, count);
         Task::perform(
-            plan_paste(sources, dest_dir.clone(), copy, cancel),
+            plan_paste(sources, dest_dir.clone(), copy, Some(cancel)),
             move |plan| Msg::PastePlanned {
                 activity,
                 dest_dir: dest_dir.clone(),
@@ -355,10 +358,15 @@ impl App {
         else {
             unreachable!("misrouted message in reduce_paste_planned");
         };
+        let mode = if copy {
+            conflict::ClipMode::Copy
+        } else {
+            conflict::ClipMode::Cut
+        };
         let cancel = self.copy_cancellations.get(&activity.key).cloned();
         if cancel.as_ref().is_some_and(CancelToken::is_terminal) {
-            let detail = crate::i18n::tr("Paste cancelled");
-            self.finish_file_activity(activity, 0, TerminalOutcome::Cancelled, detail);
+            let detail = conflict::stopped(mode, 0, 0);
+            self.finish_file_activity(activity, 0, TerminalOutcome::Cancelled, detail.clone());
             self.post_outcome(detail, TerminalOutcome::Cancelled);
             return Task::none();
         }
@@ -372,23 +380,16 @@ impl App {
             self.post_status(crate::i18n::tr("Nothing to paste"), ToastTone::Warning);
             return Task::none();
         }
-        let mode = if copy {
-            conflict::ClipMode::Copy
-        } else {
-            conflict::ClipMode::Cut
-        };
         if plan.copy_folders.is_empty() && plan.clear.len() <= 1 {
-            if copy {
-                let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as u64;
-                let _ = self.shared.activity_center.progress(
-                    activity.key,
-                    activity.generation,
-                    ActivityProgress::Items {
-                        done: 0,
-                        total: Some(total),
-                    },
-                );
-            }
+            let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as u64;
+            let _ = self.shared.activity_center.progress(
+                activity.key,
+                activity.generation,
+                ActivityProgress::Items {
+                    done: 0,
+                    total: Some(total),
+                },
+            );
             return Task::perform(
                 open_paste_queue(
                     dest_dir,
@@ -402,16 +403,18 @@ impl App {
             );
         }
 
-        self.model
-            .pending_copy_folders
-            .extend(
-                plan.copy_folders
-                    .iter()
-                    .map(|path| model::PendingCopyFolder {
-                        path: path.clone(),
-                        activity: Some(activity),
-                    }),
-            );
+        if copy {
+            self.model
+                .pending_copy_folders
+                .extend(
+                    plan.copy_folders
+                        .iter()
+                        .map(|path| model::PendingCopyFolder {
+                            path: path.clone(),
+                            activity: Some(activity),
+                        }),
+                );
+        }
         let transfer = self.shared.shell_activity.transfer(activity);
         Task::run(
             iced::stream::channel(2, async move |mut output| {
@@ -478,9 +481,11 @@ impl App {
         }
         self.publish_file_activity_items(activity, &queue);
         if queue.is_open() {
-            self.set_file_activity_phase(activity, LivePhase::Waiting);
-            self.conflict_activity = Some(activity);
-            self.model.conflicts = Some(*queue);
+            self.ask_conflicts(conflict::WaitingConflict {
+                activity,
+                queue: *queue,
+                restore: None,
+            });
             return if refresh_published_folders {
                 self.reload()
             } else {
@@ -533,38 +538,6 @@ impl App {
         Task::none()
     }
 
-    pub(crate) fn reduce_pause_conflicts(&mut self, message: Msg) -> Task<Msg> {
-        if self.model.conflicts_busy {
-            return Task::none();
-        }
-        let Msg::PauseConflicts = message else {
-            unreachable!("misrouted message in reduce_pause_conflicts");
-        };
-        if let Some(q) = self.model.conflicts.as_mut() {
-            q.pause();
-        }
-        if let Some(activity) = self.conflict_activity {
-            self.set_file_activity_phase(activity, LivePhase::Paused);
-        }
-        Task::none()
-    }
-
-    pub(crate) fn reduce_resume_conflicts(&mut self, message: Msg) -> Task<Msg> {
-        if self.model.conflicts_busy {
-            return Task::none();
-        }
-        let Msg::ResumeConflicts = message else {
-            unreachable!("misrouted message in reduce_resume_conflicts");
-        };
-        if let Some(q) = self.model.conflicts.as_mut() {
-            q.resume();
-        }
-        if let Some(activity) = self.conflict_activity {
-            self.set_file_activity_phase(activity, LivePhase::Waiting);
-        }
-        Task::none()
-    }
-
     pub(crate) fn reduce_cancel_conflicts(&mut self, message: Msg) -> Task<Msg> {
         let Msg::CancelConflicts = message else {
             unreachable!("misrouted message in reduce_cancel_conflicts");
@@ -577,33 +550,64 @@ impl App {
         if self.model.conflicts_busy {
             return Task::none();
         }
-        let restoring = self.model.pending_trash_restore.take().is_some();
-        let summary = self.model.conflicts.as_mut().map(|q| {
-            q.cancel();
-            if restoring {
-                crate::i18n::tr("Restore cancelled").to_owned()
-            } else {
-                q.summary()
-            }
-        });
-        if let Some(activity) = self.conflict_activity.take() {
-            let completed = self
-                .model
-                .conflicts
-                .as_ref()
-                .map_or(0, super::conflict::ConflictQueue::completed_items);
-            self.finish_file_activity(
+        let restore = self.model.pending_trash_restore.take();
+        let activity = self.conflict_activity.take();
+        match (activity, self.model.conflicts.take()) {
+            (Some(activity), Some(queue)) => self.cancel_conflict(conflict::WaitingConflict {
                 activity,
-                completed,
-                TerminalOutcome::Cancelled,
-                summary
-                    .clone()
-                    .unwrap_or_else(|| crate::i18n::tr("Operation cancelled").into()),
-            );
+                queue,
+                restore,
+            }),
+            _ => Task::none(),
         }
-        self.model.conflicts = None;
-        if let Some(summary) = summary {
-            self.post_status(summary, ToastTone::Info);
+    }
+
+    // Opens the conflict dialog, or lines up behind the question it shows.
+    pub(crate) fn ask_conflicts(&mut self, waiting: conflict::WaitingConflict) {
+        self.set_file_activity_phase(waiting.activity, LivePhase::Waiting);
+        self.waiting_conflicts.push_back(waiting);
+        let _first = self.show_next_conflict();
+    }
+
+    // Moves the next waiting question into a free dialog.
+    pub(crate) fn show_next_conflict(&mut self) -> bool {
+        if self.model.conflicts.is_some() {
+            return false;
+        }
+        let Some(next) = self.waiting_conflicts.pop_front() else {
+            return false;
+        };
+        self.conflict_activity = Some(next.activity);
+        self.model.conflicts = Some(next.queue);
+        self.model.pending_trash_restore = next.restore;
+        true
+    }
+
+    // Stops an operation at its unanswered question.
+    pub(crate) fn cancel_conflict(&mut self, waiting: conflict::WaitingConflict) -> Task<Msg> {
+        let conflict::WaitingConflict {
+            activity,
+            mut queue,
+            restore,
+        } = waiting;
+        queue.cancel();
+        let summary = if restore.is_some() {
+            crate::i18n::tr("Restore cancelled").to_owned()
+        } else {
+            queue.summary()
+        };
+        self.finish_file_activity(
+            activity,
+            queue.completed_items(),
+            TerminalOutcome::Cancelled,
+            summary.clone(),
+        );
+        self.post_status(summary, ToastTone::Info);
+        if restore.is_none() {
+            self.admit_moves_from_queue(&queue);
+            if queue.changed_anything() {
+                return self.reload();
+            }
         }
         Task::none()
     }
@@ -615,7 +619,7 @@ impl App {
         let Some(queue) = self.model.conflicts.clone() else {
             return Task::none();
         };
-        if queue.paused || self.model.conflicts_busy {
+        if self.model.conflicts_busy {
             return Task::none();
         }
         let Some(activity) = self.conflict_activity else {
@@ -657,7 +661,7 @@ impl App {
             self.set_file_activity_phase(activity, LivePhase::Waiting);
             self.conflict_activity = Some(activity);
             self.model.conflicts = Some(*queue);
-            Task::none()
+            iced::widget::operation::focus(crate::dialog::keep_both_id())
         } else if let Some(entry) = self.model.pending_trash_restore.take() {
             let changed = queue.changed_anything();
             self.model.conflicts = None;

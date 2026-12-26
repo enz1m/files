@@ -20,15 +20,6 @@ impl App {
             self.update(Msg::SearchFiltersOpenChanged(false))
         } else if self.model.pending_permanent_delete.is_some() {
             self.update(Msg::CancelPermanentDelete)
-        } else if self.dialogs.is_empty()
-            && matches!(
-                self.active_generic_dialog(),
-                Some(ActiveGenericDialog::ViewSettings)
-            )
-            && self.model.settings_page_open
-        {
-            // a View Settings page goes back to the page list first
-            self.update(Msg::SettingsStackedBack)
         } else if !self.dialogs.is_empty() || self.active_generic_dialog().is_some() {
             self.update(Msg::DialogEvent(ModalHostEvent::Dismissed(
                 enzui_core::modal::DismissCause::Escape,

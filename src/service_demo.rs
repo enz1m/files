@@ -158,6 +158,7 @@ struct DemoItem {
     capacity: Option<u64>,
     can_format: bool,
     filesystem: Option<String>,
+    group: Option<String>,
     // Demo behaviour, never reported.
     needs_password: bool,
     host_key: bool,
@@ -195,6 +196,7 @@ impl DemoItem {
             "can_format": self.can_format,
             "format_target": self.id,
             "filesystem": self.filesystem,
+            "group": self.group,
         })
     }
 }
@@ -253,6 +255,17 @@ impl MountState {
             free: Some(812 * GB),
             capacity: Some(2_000 * GB),
             needs_password: true,
+            ..DemoItem::default()
+        });
+        state.items.push(DemoItem {
+            id: "net-tower-photos".into(),
+            kind: "network",
+            label: "Photos".into(),
+            state: "unmounted",
+            uri: Some("smb://tower.local/photos".into()),
+            saved: true,
+            auto_connect: true,
+            group: Some("tower".into()),
             ..DemoItem::default()
         });
         state.items.push(DemoItem {

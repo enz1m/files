@@ -299,7 +299,7 @@ fn trash_row<'a>(
             Msg::AskDeleteTrashEntry(entry.trashed_path.clone())
         )
         .aria_label(crate::i18n::tr(DELETE_TRASH_LABEL))
-        .tooltip(crate::i18n::tr(DELETE_TRASH_LABEL)),
+        .tooltip(""),
     ]
     .mirrored(crate::i18n::rtl())
     .spacing(theme.spacing.xs())

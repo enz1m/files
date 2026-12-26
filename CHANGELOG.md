@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.1.42 — 2026-12-24
+
+- Shares of a paired enzimOS Server appear in the sidebar, with how each one is protected.
+
+## 0.1.41 — 2026-12-23
+
+- Open With lets you search every installed app.
+- Properties and the dialog for files that already exist have a new, clearer layout.
+- If you stop a move, the finished files stay in place and no original is lost.
+- Undo takes back every file of an operation at once, and says plainly why when it can't.
+- Files you open appear in Recent files.
+- Renaming in place shows whole letters, and a refused name says why.
+- Settings has a sidebar with its pages.
+- Everything in the app grows with the text size you choose in Settings.
+- Menus are calmer and wide enough for their text, and tooltips appear only where an icon needs explaining.
+- The new texts are available in all supported languages.
+
+## Unreleased
+
+- Settings has its pages in a sidebar, and every setting has an icon and a row of its own.
+- The places in the sidebar are as far apart as the locations below them.
+
+## 0.1.40 — 2026-12-22
+
+- Press Escape to close the search bar or a file conflict dialog, and choose Keep both when a file already exists.
+- Search results show which subfolder each file is in.
+- The Permissions section in Properties no longer hides the other sections.
+- Error messages are shorter and go away on their own.
+- Ctrl+N opens a new window. Use Ctrl+Alt+N for a new file.
+- Enter opens the selected files, and Files opens Home when the last folder no longer exists.
+- More of the menus are translated.
+
+## 0.1.39 — 2026-12-21
+
+- Enforce single-writer D-Bus ownership when Files runs independently with the center feature enabled.
+
+## 0.1.38 — 2026-12-21
+
+- Discover and launch Terminal from Open in Terminal in both native and Flatpak Files.
+
+## 0.1.37 — 2026-12-20
+
+- Add Assistant tools to search, open, rename, and move files to Trash.
+
+## 0.1.36 — 2026-12-20
+
+- Let Assistant inspect the current folder and request access to a specific subfolder.
+
+## 0.1.35 — 2026-12-20
+
+- Open About in Settings to see the app version, licence, website and source code.
+
+## 0.1.34 — 2026-12-20
+
+- This update includes enzUI support for clearing search fields and more even borders around full-width content.
+
+## 0.1.33 — 2026-12-18
+
+- Files clears cached thumbnails older than 180 days at startup. In General settings, you can now choose to remove items from your home Trash after 30 days. This option is off by default.
+
 ## 0.1.32 — 2026-12-16
 
 - Screen readers can now see and read the app.

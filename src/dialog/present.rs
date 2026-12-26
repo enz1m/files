@@ -180,6 +180,8 @@ pub(super) fn present_sized<'a>(
         - sp.space9
         - 2.0 * enzui_widgets::modal_host::DIALOG_WINDOW_MARGIN)
         .max(0.0);
+    // The scrolling body clips, so its content keeps room for a focus ring.
+    let ring_room = sp.xs();
     let heading: Element<'a, Msg> = iced::widget::container(
         enz_text(title)
             .size(TextSize::Title2)
@@ -187,16 +189,22 @@ pub(super) fn present_sized<'a>(
             .heading(HeadingLevel::Page)
             .into_element(),
     )
-    .height(enzui_widgets::modal_surface::CLOSE_CONTROL_SIZE)
+    .height(enzui_widgets::modal_surface::close_control_size())
     .align_y(Alignment::Center)
+    .padding([0.0, ring_room])
     .into();
-    let scrolling_body: Element<'a, Msg> = enz_scroll_view(body).height(Length::Fill).into();
+    let scrolling_body: Element<'a, Msg> = enz_scroll_view(body)
+        .inset_x(ring_room)
+        .height(Length::Fill)
+        .always_show_scrollbar(true)
+        .into();
     let content = enz_capped_dialog_body(
         vec![heading],
         scrolling_body,
         vec![
             iced::widget::container(button_row.into_element())
                 .width(Length::Fill)
+                .padding([0.0, ring_room])
                 .align_x(Alignment::End)
                 .into(),
         ],
@@ -214,46 +222,12 @@ pub(super) fn present_sized<'a>(
         .close_button_id(iced::advanced::widget::Id::new("files-app-dialog-close"))
         .close_label(crate::i18n::tr("Close dialog"))
         .radius(surface_radius)
-        .padding(sp.space9)
+        .padding(sp.space9 - ring_room)
+        .padding_bottom(sp.space9)
         .padding_top(header_inset)
         .width(Length::Fill.max(width))
         .tokens(ModalSurfaceTokens::from_palette(&theme.palette))
         .into_element()
-}
-
-pub(crate) const ABOUT_DESCRIPTION: &str =
-    "A file manager for browsing, organizing and sharing your files.";
-
-pub(crate) fn about_page_body<'a>(_theme: &EnzTheme, _window: iced::Size) -> Element<'a, Msg> {
-    let mark = iced::widget::svg(iced::widget::svg::Handle::from_memory(
-        include_bytes!("../../assets/dev.enzim.Files.svg").as_slice(),
-    ))
-    .width(64)
-    .height(64);
-    column![
-        mark,
-        enz_text(crate::i18n::tr("Files"))
-            .size(TextSize::Title1)
-            .width(Length::Fill)
-            .align(enzui_widgets::text::TextAlign::Center),
-        enz_text(crate::i18n::format(
-            "files-version-7b947319",
-            &[("arg0", env!("CARGO_PKG_VERSION").to_owned())]
-        ))
-        .size(TextSize::Footnote)
-        .tone(TextTone::Muted)
-        .width(Length::Fill)
-        .align(enzui_widgets::text::TextAlign::Center),
-        enz_text(crate::i18n::tr(ABOUT_DESCRIPTION))
-            .tone(TextTone::Muted)
-            .width(Length::Fill)
-            .align(enzui_widgets::text::TextAlign::Center),
-    ]
-    .spacing(8)
-    .padding(iced::Padding::ZERO.top(24.0))
-    .align_x(iced::Alignment::Center)
-    .width(Length::Fill)
-    .into()
 }
 
 // The Extensions page body.
@@ -262,30 +236,7 @@ pub(crate) fn about_page_body<'a>(_theme: &EnzTheme, _window: iced::Size) -> Ele
 // `model.shared.features.enabled(..)`.
 pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg> {
     use enzui_widgets::preferences_row::enz_preferences_row;
-
-    // A built-in or installed extension's settings open as a subpage in place.
-    if model.downloads_settings_open
-        && model
-            .shared
-            .features
-            .enabled(crate::features::FeatureId::Downloads)
-    {
-        return column![
-            super::extensions::subpage_header(
-                crate::i18n::tr("Downloads").to_owned(),
-                Msg::ShowDownloadsSettings(false),
-            ),
-            super::properties::downloads_settings_page(model, theme),
-        ]
-        .spacing(theme.spacing.md())
-        .width(Length::Fill)
-        .into();
-    }
-    if let Some(id) = &model.extension_expanded
-        && let Some(page) = super::extensions::settings_page(model, theme, id)
-    {
-        return page;
-    }
+    use enzui_widgets::row_card::{enz_row_card, enz_row_page, enz_row_section};
 
     let sp = &theme.spacing;
     let features_blocked =
@@ -346,7 +297,7 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
 
     // Built-in features are extensions too: a switch each, and a settings
     // icon for one that has settings.
-    let mut features = column![notices].width(Length::Fill);
+    let mut features = Vec::new();
     for descriptor in crate::features::REGISTRY {
         if descriptor.id == crate::features::FeatureId::Converters {
             continue;
@@ -359,24 +310,36 @@ pub(crate) fn extensions_page_body<'a>(model: &'a Model, theme: &'a EnzTheme) ->
             .enabled(!features_blocked);
         // Downloads is the one built-in feature with settings of its own.
         if descriptor.id == crate::features::FeatureId::Downloads && enabled && !features_blocked {
-            row = row.suffix(super::extensions::row_icon(
-                "settings",
-                crate::i18n::format("files-extension-settings-for", &[("name", name.to_owned())]),
-                Msg::ShowDownloadsSettings(true),
-            ));
+            let label =
+                crate::i18n::format("files-extension-settings-for", &[("name", name.to_owned())]);
+            row = row.suffix(
+                enzui_widgets::toolbar_icon::enz_toolbar_icon(
+                    "settings",
+                    Msg::ShowDownloadsSettings(true),
+                )
+                .aria_label(label)
+                .tooltip("")
+                .id(super::extensions::extension_settings_invoker_id(
+                    super::extensions::DOWNLOADS_SETTINGS,
+                )),
+            );
         }
-        features = features.push(
+        features.push(
             row.switch(enabled, move |_| Msg::ToggleFeature(descriptor.id))
                 .into_element(),
         );
     }
 
-    enzui_widgets::preferences_group::enz_preferences_page([
-        super::extensions::management(model, theme),
-        enz_preferences_group(features)
+    let mut sections = vec![super::extensions::management(model, theme)];
+    if model.shared.features_refusal.is_some() || model.shared.features_durability_debt {
+        sections.push(notices.into());
+    }
+    sections.push(
+        enz_row_section(enz_row_card(features.into_iter().enumerate()))
             .title(crate::i18n::tr("Built-in features"))
             .into_element(),
-    ])
+    );
+    enz_row_page(sections)
 }
 
 // The "Sort by" radio labels, in display order.

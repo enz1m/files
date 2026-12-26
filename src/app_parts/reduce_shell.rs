@@ -127,7 +127,7 @@ impl App {
         // window exists.
         let initial_dialog_focus =
             if self.active_generic_dialog() == Some(ActiveGenericDialog::ViewSettings) {
-                dialog::initial_focus_task()
+                dialog::settings_focus_task(self.model.settings_page)
             } else {
                 Task::none()
             };
@@ -159,6 +159,38 @@ impl App {
         }
     }
 
+    pub(crate) fn reduce_open_selection(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::OpenSelection(window) = message else {
+            unreachable!("misrouted message in reduce_open_selection");
+        };
+        if self.main_window != Some(window)
+            || self.model.screen != Screen::Directory
+            || self.modal_owns_keyboard()
+        {
+            return Task::none();
+        }
+        let Some(path) = self.selected_path() else {
+            return Task::none();
+        };
+        let kind = self
+            .model
+            .projected_entries()
+            .into_iter()
+            .find(|entry| entry.path == path)
+            .map(|entry| entry.kind);
+        kind.map_or_else(Task::none, |kind| self.update(Msg::OpenEntry(path, kind)))
+    }
+
+    // The row keyboard commands act on: the active one, or a lone selection.
+    fn selected_path(&self) -> Option<PathBuf> {
+        let selection = &self.model.selection;
+        selection.active().cloned().or_else(|| {
+            (selection.len() == 1)
+                .then(|| selection.iter().next().cloned())
+                .flatten()
+        })
+    }
+
     pub(crate) fn reduce_space_on_row(&mut self, message: Msg) -> Task<Msg> {
         let Msg::SpaceOnRow(path) = message else {
             unreachable!("misrouted message in reduce_space_on_row");
@@ -177,13 +209,7 @@ impl App {
         if self.previews.contains_key(&window) {
             return SpacePreview::Close;
         }
-        let selection = &self.model.selection;
-        let path = selection.active().cloned().or_else(|| {
-            (selection.len() == 1)
-                .then(|| selection.iter().next().cloned())
-                .flatten()
-        });
-        let Some(path) = path else {
+        let Some(path) = self.selected_path() else {
             return SpacePreview::Nothing;
         };
         let is_dir = self
@@ -314,34 +340,51 @@ impl App {
                 return iced::window::close(id);
             }
         }
-        if self.main_window == Some(id) && self.shared.close_pending.is_none() {
-            #[cfg(feature = "center")]
-            {
-                self.shutdown_center();
-                self.shared.agent.release_application();
+        if self.main_window == Some(id)
+            && self.shared.close_pending.is_none()
+            && self.shared.background_jobs.window.is_none()
+        {
+            // An answered question's item is still being copied; let it finish.
+            let conflict = if self.model.conflicts.is_some() && !self.model.conflicts_busy {
+                self.reduce_cancel_conflicts(Msg::CancelConflicts)
+            } else {
+                Task::none()
+            };
+            if self.has_file_jobs() {
+                self.shared.background_jobs.window = Some(id);
+                return Task::batch([conflict, iced::window::close(id)]);
             }
-            self.shared.desktop_launch = None;
-            self.shared.pending_launches.clear();
-            self.model.shared.downloads.cancel_all();
-            self.model.shared.downloads.close_cleanup_admission();
-            self.shared.close_pending = Some(id);
-            self.shared.close_deadline =
-                Some(std::time::Instant::now() + std::time::Duration::from_secs(8));
-            let mut debt_tasks = self.model.shared.downloads.retry_publication_debts();
-            debt_tasks.extend(self.model.shared.downloads.retry_cleanup_debts());
-            if self.extension_cancel.is_none()
-                && !self.model.shared.downloads.has_cleanup_debt()
-                && self.model.shared.downloads.cleanup_idle()
-            {
-                debt_tasks.push(self.update(Msg::CleanupDrainComplete));
-            }
-            debt_tasks.push(iced::window::close(id));
-            return Task::batch(debt_tasks);
+            return Task::batch([conflict, self.begin_shutdown(id), iced::window::close(id)]);
         }
         if self.main_window != Some(id) {
             return iced::window::close(id);
         }
         Task::none()
+    }
+
+    // Retires the process behind `window`, which is closing or closed.
+    pub(crate) fn begin_shutdown(&mut self, window: iced::window::Id) -> Task<Msg> {
+        #[cfg(feature = "center")]
+        {
+            self.shutdown_center();
+            self.shared.agent.release_application();
+        }
+        self.shared.desktop_launch = None;
+        self.shared.pending_launches.clear();
+        self.model.shared.downloads.cancel_all();
+        self.model.shared.downloads.close_cleanup_admission();
+        self.shared.close_pending = Some(window);
+        self.shared.close_deadline =
+            Some(std::time::Instant::now() + std::time::Duration::from_secs(8));
+        let mut debt_tasks = self.model.shared.downloads.retry_publication_debts();
+        debt_tasks.extend(self.model.shared.downloads.retry_cleanup_debts());
+        if self.extension_cancel.is_none()
+            && !self.model.shared.downloads.has_cleanup_debt()
+            && self.model.shared.downloads.cleanup_idle()
+        {
+            debt_tasks.push(self.update(Msg::CleanupDrainComplete));
+        }
+        Task::batch(debt_tasks)
     }
 
     pub(crate) fn reduce_cleanup_drain_complete(&mut self, message: Msg) -> Task<Msg> {
@@ -442,7 +485,7 @@ impl App {
             self.flush_view_settings_blocking();
         }
 
-        if self.detaching_window || self.shared.close_pending.is_some() {
+        if self.unattended() || self.shared.close_pending.is_some() {
             // Keep the runtime alive for owned retirement after the native windows close.
             return match action {
                 enzui_core::window_lifecycle::LifecycleAction::CloseThenExit(ids) => {

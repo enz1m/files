@@ -121,6 +121,13 @@ impl DownloadsState {
         Ok(())
     }
 
+    pub(crate) fn settings_edited(&self) -> bool {
+        let saved = DownloadSettingsDraft::from_settings(&self.settings);
+        self.settings_draft.max_download_kib != saved.max_download_kib
+            || self.settings_draft.max_upload_kib != saved.max_upload_kib
+            || self.settings_draft.concurrency != saved.concurrency
+    }
+
     pub(crate) fn reset_settings_draft(&mut self) {
         self.settings_draft = DownloadSettingsDraft::from_settings(&self.settings);
     }

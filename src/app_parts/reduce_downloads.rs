@@ -57,6 +57,7 @@ impl App {
                 {
                     Ok(()) => {
                         self.model.shared.downloads.settings_durability_debt = false;
+                        self.close_extension_settings();
                         return self.start_promoted();
                     }
                     Err(downloads::SettingsPublishOutcome::Unchanged) => {

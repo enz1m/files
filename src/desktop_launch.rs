@@ -1,7 +1,7 @@
 // Ordinary desktop launches use the same application identity as the window.
 
 use crate::{App, Msg};
-use enzui_core::activation::ApplicationIntent;
+use enzui_core::activation::{ApplicationIntent, dbus::ApplicationCall};
 use enzui_widgets::single_instance::SingleInstance;
 use iced::Task;
 use std::time::Instant;
@@ -29,28 +29,50 @@ pub(crate) fn launch_intent(request: enzui_core::activation::LaunchRequest) -> A
     request.intent
 }
 
-#[cfg(not(feature = "center"))]
 pub(crate) enum Claim {
     Owner(DesktopLaunch),
     Forwarded,
 }
 
-#[cfg(not(feature = "center"))]
 pub(crate) fn claim() -> Result<Claim, String> {
-    use enzui_widgets::single_instance::InstanceStart;
     let intent = launch_intent(enzui_core::activation::launch_request_from_env());
-    match SingleInstance::start_with_intent(crate::APP_ID, &intent) {
-        InstanceStart::Forwarded => Ok(Claim::Forwarded),
-        InstanceStart::Owner(instance, _) if instance.is_shared() => Ok(Claim::Owner(instance)),
-        InstanceStart::Owner(_, _) => {
+    claim_with_result(SingleInstance::try_start_with_intent(
+        crate::APP_ID,
+        &intent,
+    ))
+}
+
+#[cfg(test)]
+fn claim_on(address: &str, intent: &ApplicationIntent) -> Result<Claim, String> {
+    claim_with_result(SingleInstance::try_start_on(crate::APP_ID, address, intent))
+}
+
+fn claim_with_result(
+    started: Result<
+        enzui_widgets::single_instance::InstanceStart,
+        enzui_core::activation::dbus::ApplicationServiceError,
+    >,
+) -> Result<Claim, String> {
+    use enzui_widgets::single_instance::InstanceStart;
+    match started {
+        Ok(InstanceStart::Forwarded) => Ok(Claim::Forwarded),
+        Ok(InstanceStart::Owner(instance, _)) if instance.is_shared() => Ok(Claim::Owner(instance)),
+        Ok(InstanceStart::Owner(_, _)) => {
             Err(crate::i18n::tr("Files could not establish single-instance ownership.").to_owned())
         }
+        Err(error) => Err(format!(
+            "{} ({error})",
+            crate::i18n::tr("Files could not establish single-instance ownership.")
+        )),
     }
 }
 
 impl App {
     pub(crate) fn desktop_launch_wake(&mut self) -> Task<Msg> {
         // Keep queued intents and activation contexts in the shared service until a target exists.
+        if self.shared.background_jobs.window.is_some() {
+            return self.launched_after_closing();
+        }
         let Some(window) = self.main_window else {
             return Task::none();
         };
@@ -65,14 +87,27 @@ impl App {
         Task::batch(tasks)
     }
 
-    pub(crate) fn route_desktop_calls(
-        &mut self,
-        calls: Vec<enzui_core::activation::dbus::ApplicationCall>,
-    ) -> Task<Msg> {
+    fn launched_after_closing(&mut self) -> Task<Msg> {
+        let Some(owner) = self.shared.desktop_launch.as_mut() else {
+            return Task::none();
+        };
+        let (intents, raise) = owner.drain(None);
+        self.shared
+            .pending_launches
+            .extend(intents.into_iter().map(|intent| ApplicationCall {
+                intent,
+                parameters: Vec::new(),
+                context: None,
+                context_error: None,
+            }));
+        raise
+    }
+
+    pub(crate) fn route_desktop_calls(&mut self, calls: Vec<ApplicationCall>) -> Task<Msg> {
         if self.shared.close_pending.is_some() {
             return Task::none();
         }
-        if self.main_window.is_none() {
+        if self.main_window.is_none() || self.shared.background_jobs.window.is_some() {
             let available = enzui_core::activation::dbus::APPLICATION_CALL_CAPACITY
                 .saturating_sub(self.shared.pending_launches.len());
             self.shared
@@ -127,8 +162,13 @@ impl App {
         if let Some(archive) = crate::startup::first_archive(&arguments) {
             return self.update(Msg::OpenArchiveExternally(archive));
         }
+        let file = crate::startup::first_file(&arguments);
         match crate::startup::first_local_directory(arguments) {
-            Some(path) => self.update(Msg::NavigateTo(path)),
+            Some(path) => {
+                let task = self.update(Msg::NavigateTo(path));
+                self.model.focus_after_load = file;
+                task
+            }
             None => Task::none(),
         }
     }
@@ -137,7 +177,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use enzui_core::activation::dbus::ApplicationCall;
 
     fn call(intent: ApplicationIntent) -> ApplicationCall {
         ApplicationCall {
@@ -161,5 +200,14 @@ mod tests {
         crate::file_clipboard_tests::drive(&mut app, task);
         assert_eq!(app.model.cwd, before);
         assert!(app.shared.pending_launches.is_empty());
+    }
+
+    #[test]
+    fn claim_on_unreachable_bus_refuses_second_writer() {
+        let result = claim_on(
+            "unix:path=/nonexistent/enzim-files-single-writer-test.sock",
+            &ApplicationIntent::Activate,
+        );
+        assert!(result.is_err());
     }
 }

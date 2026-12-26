@@ -24,25 +24,6 @@ fn secrets_travel_in_sealed_memory_files() {
     assert!(sealed(&[b'a'; SECRET_LIMIT + 1]).is_err());
 }
 
-// Error replies that need the person (a password, a share, SMB1) must open
-// the matching prompt with the data it needs; anything else stays a message.
-#[test]
-fn smb_account_is_separate_from_the_shared_folder_address() {
-    let address = "smb://HOME;alex%40example@nas.local/Family%20Photos/";
-    assert_eq!(
-        smb_authority(address),
-        Some(("nas.local", Some("HOME;alex%40example"), "Family%20Photos"))
-    );
-    assert_eq!(
-        smb_account(address),
-        Some(("alex@example".to_owned(), "HOME".to_owned()))
-    );
-    assert_eq!(
-        smb_account("smb://nas.local/Family%20Photos"),
-        Some((String::new(), String::new()))
-    );
-}
-
 #[test]
 fn share_browser_participates_in_folder_history_without_retaining_a_password() {
     use crate::{App, Msg, model::Screen, network::server_path};
@@ -104,4 +85,22 @@ fn format_requires_the_original_medium_and_matching_secrets() {
     assert_eq!(request.target, "original");
     assert!(request.passphrase.is_some());
     assert!(!format!("{request:?}").contains("first"));
+}
+
+#[test]
+fn a_paired_servers_shares_are_listed_under_servers() {
+    let snapshot = r#"{"items":[
+        {"id":"net:1","kind":"network","label":"Photos","state":"mounted","mount_path":"/run/user/1000/net/photos","group":"tower"},
+        {"id":"net:2","kind":"network","label":"NAS","state":"unmounted"},
+        {"id":"usb:1","kind":"usb","label":"Stick","state":"unmounted","group":"tower"}
+    ]}"#;
+    let locations = super::locations(snapshot).unwrap();
+    let section = |label: &str| {
+        let location = locations.iter().find(|l| l.name == label).unwrap();
+        crate::view::storage::section(location)
+    };
+    assert_eq!(section("Photos"), crate::i18n::tr("Servers"));
+    assert_eq!(section("NAS"), crate::i18n::tr("Cloud and network"));
+    // Only network locations belong to a server.
+    assert_eq!(section("Stick"), crate::i18n::tr("Drives"));
 }

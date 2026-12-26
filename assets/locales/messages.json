@@ -291,13 +291,6 @@
     "pattern": "{ \"Answers approved agent requests about your files without opening a window.\" }"
   },
   {
-    "source": "{} · API {} · {} actions",
-    "kind": "format",
-    "id": "files-api-actions-74ad64d9",
-    "pattern": "{ $arg0 }{ \" · API \" }{ $arg1 }{ \" · \" }{ $arg2 }{ \" actions\" }",
-    "numeric": []
-  },
-  {
     "source": "{} appeared while it was being created",
     "kind": "format",
     "id": "files-appeared-while-it-was-being-created-8b72eb76",
@@ -310,12 +303,6 @@
     "id": "files-applications-mime-2cf0414f",
     "pattern": "{ \"applications \" }{ $mime }",
     "numeric": []
-  },
-  {
-    "source": "Apply download settings",
-    "kind": "text",
-    "id": "files-apply-download-settings-c38e1204",
-    "pattern": "{ \"Apply download settings\" }"
   },
   {
     "source": "Apply Permissions",
@@ -847,10 +834,10 @@
     "pattern": "{ \"Cleanup could not complete.\" }"
   },
   {
-    "source": " [cleanup incomplete: residue at {} could not be removed: {e}]",
+    "source": " Leftover files could not be removed: {}",
     "kind": "format",
     "id": "files-cleanup-incomplete-residue-at-could-not-abac9d1d",
-    "pattern": "{ \" [cleanup incomplete: residue at \" }{ $arg0 }{ \" could not be removed: \" }{ $e }{ \"]\" }",
+    "pattern": "{ \" Leftover files could not be removed: \" }{ $arg0 }",
     "numeric": []
   },
   {
@@ -1008,12 +995,6 @@
     "kind": "text",
     "id": "files-computing-9f38de88",
     "pattern": "{ \"Computing…\" }"
-  },
-  {
-    "source": "Concurrent downloads (1–16)",
-    "kind": "text",
-    "id": "files-concurrent-downloads-1-16-d5384adb",
-    "pattern": "{ \"Concurrent downloads (1–16)\" }"
   },
   {
     "source": "Concurrent downloads must be a whole number",
@@ -2139,12 +2120,6 @@
     "pattern": "{ \"Download limit\" }"
   },
   {
-    "source": "Download limit (KiB/s; 0 = unlimited)",
-    "kind": "text",
-    "id": "files-download-limit-kib-s-0-unlimited-08f827cf",
-    "pattern": "{ \"Download limit (KiB/s; 0 = unlimited)\" }"
-  },
-  {
     "source": "Download Manager",
     "kind": "text",
     "id": "files-download-manager-332bb7b0",
@@ -2238,12 +2213,6 @@
     "kind": "text",
     "id": "files-dvd-drive-d4350231",
     "pattern": "{ \"DVD drive\" }"
-  },
-  {
-    "source": "Each download opens the system Save dialog. Files never write to a typed or remembered path.",
-    "kind": "text",
-    "id": "files-each-download-opens-the-system-save-f07e83a8",
-    "pattern": "{ \"Each download opens the system Save dialog. Files never write to a typed or remembered path.\" }"
   },
   {
     "source": "Eject",
@@ -7016,12 +6985,6 @@
     "pattern": "{ \"Save download\" }"
   },
   {
-    "source": "Save settings",
-    "kind": "text",
-    "id": "files-save-settings-9b3bc99f",
-    "pattern": "{ \"Save settings\" }"
-  },
-  {
     "source": "Scan for advertised SMB shares, or connect directly by server address.",
     "kind": "text",
     "id": "files-scan-for-advertised-smb-shares-or-b6485013",
@@ -8405,12 +8368,6 @@
     "pattern": "{ \"torrent stage authority was already consumed\" }"
   },
   {
-    "source": "Torrent upload limit (KiB/s; 0 = unlimited)",
-    "kind": "text",
-    "id": "files-torrent-upload-limit-kib-s-0-191715e6",
-    "pattern": "{ \"Torrent upload limit (KiB/s; 0 = unlimited)\" }"
-  },
-  {
     "source": "{total} selected · 1 will be renamed",
     "kind": "format",
     "id": "files-total-selected-1-will-be-renamed-5aa0f67f",
@@ -9165,10 +9122,10 @@
     "pattern": "{ \"Write\" }"
   },
   {
-    "source": "Exec",
+    "source": "Execute",
     "kind": "text",
     "id": "files-label-eae47ccdd51f",
-    "pattern": "{ \"Exec\" }"
+    "pattern": "{ \"Execute\" }"
   },
   {
     "source": "Always this app",
@@ -10834,5 +10791,501 @@
     "kind": "text",
     "id": "files-permanently-delete-items-that-have-been-abe371bc",
     "pattern": "{ \"Permanently delete items that have been in the Trash for more than 30 days.\" }"
+  },
+  {
+    "source": "Keep both",
+    "kind": "text",
+    "id": "files-keep-both",
+    "pattern": "{ \"Keep both\" }"
+  },
+  {
+    "source": "Permission denied",
+    "kind": "text",
+    "id": "files-permission-denied",
+    "pattern": "{ \"Permission denied\" }"
+  },
+  {
+    "source": "File or folder not found",
+    "kind": "text",
+    "id": "files-file-or-folder-not-found",
+    "pattern": "{ \"File or folder not found\" }"
+  },
+  {
+    "source": "Already exists",
+    "kind": "text",
+    "id": "files-already-exists",
+    "pattern": "{ \"Already exists\" }"
+  },
+  {
+    "source": "The filesystem is read-only",
+    "kind": "text",
+    "id": "files-filesystem-read-only",
+    "pattern": "{ \"The filesystem is read-only\" }"
+  },
+  {
+    "source": "Not enough disk space",
+    "kind": "text",
+    "id": "files-not-enough-disk-space",
+    "pattern": "{ \"Not enough disk space\" }"
+  },
+  {
+    "source": "Drives",
+    "kind": "text",
+    "id": "files-drives",
+    "pattern": "{ \"Drives\" }"
+  },
+  {
+    "source": "Compress",
+    "kind": "text",
+    "id": "files-compress",
+    "pattern": "{ \"Compress\" }"
+  },
+  {
+    "source": "“{folder}” no longer exists. Showing Home instead.",
+    "kind": "format",
+    "id": "files-last-folder-is-gone-showing-home",
+    "pattern": "{ \"“\" }{ $folder }{ \"” no longer exists. Showing Home instead.\" }",
+    "numeric": []
+  },
+  {
+    "source": "Replace “{name}”?",
+    "kind": "format",
+    "id": "files-conflict-replace",
+    "pattern": "{ \"Replace “\" }{ $name }{ \"”?\" }",
+    "numeric": []
+  },
+  {
+    "source": "Merge “{name}”?",
+    "kind": "format",
+    "id": "files-conflict-merge",
+    "pattern": "{ \"Merge “\" }{ $name }{ \"”?\" }",
+    "numeric": []
+  },
+  {
+    "source": "Already in {folder}",
+    "kind": "format",
+    "id": "files-conflict-already-in",
+    "pattern": "{ \"Already in \" }{ $folder }",
+    "numeric": []
+  },
+  {
+    "source": "The one you’re copying",
+    "kind": "text",
+    "id": "files-conflict-copying",
+    "pattern": "{ \"The one you’re copying\" }"
+  },
+  {
+    "source": "The one you’re moving",
+    "kind": "text",
+    "id": "files-conflict-moving",
+    "pattern": "{ \"The one you’re moving\" }"
+  },
+  {
+    "source": "From the Trash",
+    "kind": "text",
+    "id": "files-conflict-from-trash",
+    "pattern": "{ \"From the Trash\" }"
+  },
+  {
+    "source": "Merging adds what’s inside to the folder that is already there.",
+    "kind": "text",
+    "id": "files-conflict-merge-note",
+    "pattern": "{ \"Merging adds what’s inside to the folder that is already there.\" }"
+  },
+  {
+    "source": "Stop copying",
+    "kind": "text",
+    "id": "files-conflict-stop-copying",
+    "pattern": "{ \"Stop copying\" }"
+  },
+  {
+    "source": "Stop moving",
+    "kind": "text",
+    "id": "files-conflict-stop-moving",
+    "pattern": "{ \"Stop moving\" }"
+  },
+  {
+    "source": "General",
+    "kind": "text",
+    "id": "files-properties-general",
+    "pattern": "{ \"General\" }"
+  },
+  {
+    "source": "Location",
+    "kind": "text",
+    "id": "files-properties-location",
+    "pattern": "{ \"Location\" }"
+  },
+  {
+    "source": "KiB/s, 0 for no limit",
+    "kind": "text",
+    "id": "files-downloads-limit-unit",
+    "pattern": "{ \"KiB/s, 0 for no limit\" }"
+  },
+  {
+    "source": "Downloads at once",
+    "kind": "text",
+    "id": "files-downloads-at-once",
+    "pattern": "{ \"Downloads at once\" }"
+  },
+  {
+    "source": "1 to 16",
+    "kind": "text",
+    "id": "files-downloads-at-once-range",
+    "pattern": "{ \"1 to 16\" }"
+  },
+  {
+    "source": "Servers",
+    "kind": "text",
+    "id": "files-servers-68d7beb6",
+    "pattern": "{ \"Servers\" }"
+  },
+  {
+    "source": "Super safe: survives 2 disk failures",
+    "kind": "text",
+    "id": "files-server-super-safe-2",
+    "pattern": "{ \"Super safe: survives 2 disk failures\" }"
+  },
+  {
+    "source": "Protected: survives 1 disk failure",
+    "kind": "text",
+    "id": "files-server-protected-1",
+    "pattern": "{ \"Protected: survives 1 disk failure\" }"
+  },
+  {
+    "source": "Protected: survives { $count } disk failures",
+    "kind": "text",
+    "id": "files-server-protected-survives-n",
+    "pattern": "Protected: survives { $count } disk failures"
+  },
+  {
+    "source": "Protected",
+    "kind": "text",
+    "id": "files-server-protected",
+    "pattern": "{ \"Protected\" }"
+  },
+  {
+    "source": "Fast mirror: survives 1 disk failure",
+    "kind": "text",
+    "id": "files-server-fast-mirror-1",
+    "pattern": "{ \"Fast mirror: survives 1 disk failure\" }"
+  },
+  {
+    "source": "Fast: not protected",
+    "kind": "text",
+    "id": "files-server-fast-unprotected",
+    "pattern": "{ \"Fast: not protected\" }"
+  },
+  {
+    "source": "Single disk: not protected",
+    "kind": "text",
+    "id": "files-server-single-disk-unprotected",
+    "pattern": "{ \"Single disk: not protected\" }"
+  },
+  {
+    "source": "Mirrored: survives 1 disk failure",
+    "kind": "text",
+    "id": "files-server-mirrored-1",
+    "pattern": "{ \"Mirrored: survives 1 disk failure\" }"
+  },
+  {
+    "source": "Mirrored: survives { $count } disk failures",
+    "kind": "text",
+    "id": "files-server-mirrored-survives-n",
+    "pattern": "Mirrored: survives { $count } disk failures"
+  },
+  {
+    "source": "RAIDZ1: survives 1 disk failure",
+    "kind": "text",
+    "id": "files-server-raidz1",
+    "pattern": "{ \"RAIDZ1: survives 1 disk failure\" }"
+  },
+  {
+    "source": "RAIDZ2: survives 2 disk failures",
+    "kind": "text",
+    "id": "files-server-raidz2",
+    "pattern": "{ \"RAIDZ2: survives 2 disk failures\" }"
+  },
+  {
+    "source": "RAIDZ3: survives 3 disk failures",
+    "kind": "text",
+    "id": "files-server-raidz3",
+    "pattern": "{ \"RAIDZ3: survives 3 disk failures\" }"
+  },
+  {
+    "source": "Protected: SnapRAID parity",
+    "kind": "text",
+    "id": "files-server-snapraid",
+    "pattern": "{ \"Protected: SnapRAID parity\" }"
+  },
+  {
+    "source": "Array: not protected",
+    "kind": "text",
+    "id": "files-server-array-unprotected",
+    "pattern": "{ \"Array: not protected\" }"
+  },
+  {
+    "source": "Imported storage",
+    "kind": "text",
+    "id": "files-server-imported",
+    "pattern": "{ \"Imported storage\" }"
+  },
+  {
+    "source": "Protection unknown",
+    "kind": "text",
+    "id": "files-server-protection-unknown",
+    "pattern": "{ \"Protection unknown\" }"
+  },
+  {
+    "source": "Pool degraded",
+    "kind": "text",
+    "id": "files-server-pool-degraded",
+    "pattern": "{ \"Pool degraded\" }"
+  },
+  {
+    "source": "Rebuilding pool",
+    "kind": "text",
+    "id": "files-server-rebuilding-pool",
+    "pattern": "{ \"Rebuilding pool\" }"
+  },
+  {
+    "source": "Rebuilding ({ $progress })",
+    "kind": "text",
+    "id": "files-server-rebuilding-progress",
+    "pattern": "Rebuilding ({ $progress })"
+  },
+  {
+    "source": "Pool offline",
+    "kind": "text",
+    "id": "files-server-pool-offline",
+    "pattern": "{ \"Pool offline\" }"
+  },
+  {
+    "source": "Healthy",
+    "kind": "text",
+    "id": "files-server-healthy",
+    "pattern": "{ \"Healthy\" }"
+  },
+  {
+    "source": "Editable",
+    "kind": "text",
+    "id": "files-server-editable",
+    "pattern": "{ \"Editable\" }"
+  },
+  {
+    "source": "Read-only until the owner renews access",
+    "kind": "text",
+    "id": "files-server-readonly-renewal",
+    "pattern": "{ \"Read-only until the owner renews access\" }"
+  },
+  {
+    "source": "Pool experienced a disk incident",
+    "kind": "text",
+    "id": "files-server-reason-member-loss",
+    "pattern": "{ \"Pool experienced a disk incident\" }"
+  },
+  {
+    "source": "Server restarted while editing was active",
+    "kind": "text",
+    "id": "files-server-reason-unclean-restart",
+    "pattern": "{ \"Server restarted while editing was active\" }"
+  },
+  {
+    "source": "Pool was quarantined after a fault",
+    "kind": "text",
+    "id": "files-server-reason-quarantine",
+    "pattern": "{ \"Pool was quarantined after a fault\" }"
+  },
+  {
+    "source": "Account access changed",
+    "kind": "text",
+    "id": "files-server-reason-access-changed",
+    "pattern": "{ \"Account access changed\" }"
+  },
+  {
+    "source": "Pool membership changed",
+    "kind": "text",
+    "id": "files-server-reason-pool-changed",
+    "pattern": "{ \"Pool membership changed\" }"
+  },
+  {
+    "source": "Not exposed",
+    "kind": "text",
+    "id": "files-server-not-exposed",
+    "pattern": "{ \"Not exposed\" }"
+  },
+  {
+    "source": "Previous versions available",
+    "kind": "text",
+    "id": "files-server-previous-versions-available",
+    "pattern": "{ \"Previous versions available\" }"
+  },
+  {
+    "source": "Previous versions",
+    "kind": "text",
+    "id": "files-server-previous-versions",
+    "pattern": "{ \"Previous versions\" }"
+  },
+  {
+    "source": "Previous versions ({ $count })",
+    "kind": "text",
+    "id": "files-server-previous-versions-count",
+    "pattern": "Previous versions ({ $count })"
+  },
+  {
+    "source": "Backed up { $time }",
+    "kind": "text",
+    "id": "files-server-backed-up-at",
+    "pattern": "Backed up { $time }"
+  },
+  {
+    "source": "Backup scheduled",
+    "kind": "text",
+    "id": "files-server-backup-scheduled",
+    "pattern": "{ \"Backup scheduled\" }"
+  },
+  {
+    "source": "Not backed up",
+    "kind": "text",
+    "id": "files-server-not-backed-up",
+    "pattern": "{ \"Not backed up\" }"
+  },
+  {
+    "source": "just now",
+    "kind": "text",
+    "id": "files-server-just-now",
+    "pattern": "{ \"just now\" }"
+  },
+  {
+    "source": "{ $count } min ago",
+    "kind": "text",
+    "id": "files-server-minutes-ago",
+    "pattern": "{ $count } min ago"
+  },
+  {
+    "source": "{ $count } h ago",
+    "kind": "text",
+    "id": "files-server-hours-ago",
+    "pattern": "{ $count } h ago"
+  },
+  {
+    "source": "{ $count } d ago",
+    "kind": "text",
+    "id": "files-server-days-ago",
+    "pattern": "{ $count } d ago"
+  },
+  {
+    "source": "{ $free } free",
+    "kind": "text",
+    "id": "files-server-free-space",
+    "pattern": "{ $free } free"
+  },
+  {
+    "source": "{ $free } free of { $total }",
+    "kind": "text",
+    "id": "files-server-free-of-total",
+    "pattern": "{ $free } free of { $total }"
+  },
+  {
+    "source": "Not encrypted",
+    "kind": "text",
+    "id": "files-server-not-encrypted",
+    "pattern": "{ \"Not encrypted\" }"
+  },
+  {
+    "source": "Server offline (cached status)",
+    "kind": "text",
+    "id": "files-server-offline-cached",
+    "pattern": "{ \"Server offline (cached status)\" }"
+  },
+  {
+    "source": "Server protection",
+    "kind": "text",
+    "id": "files-server-section-title",
+    "pattern": "{ \"Server protection\" }"
+  },
+  {
+    "source": "Protection",
+    "kind": "text",
+    "id": "files-server-field-protection",
+    "pattern": "{ \"Protection\" }"
+  },
+  {
+    "source": "Pool status",
+    "kind": "text",
+    "id": "files-server-field-pool-status",
+    "pattern": "{ \"Pool status\" }"
+  },
+  {
+    "source": "Access",
+    "kind": "text",
+    "id": "files-server-field-access",
+    "pattern": "{ \"Access\" }"
+  },
+  {
+    "source": "Reason",
+    "kind": "text",
+    "id": "files-server-field-reason",
+    "pattern": "{ \"Reason\" }"
+  },
+  {
+    "source": "Free space",
+    "kind": "text",
+    "id": "files-server-field-free-space",
+    "pattern": "{ \"Free space\" }"
+  },
+  {
+    "source": "Encryption",
+    "kind": "text",
+    "id": "files-server-field-encryption",
+    "pattern": "{ \"Encryption\" }"
+  },
+  {
+    "source": "Pool",
+    "kind": "text",
+    "id": "files-server-field-pool",
+    "pattern": "{ \"Pool\" }"
+  },
+  {
+    "source": "Offline (cached)",
+    "kind": "text",
+    "id": "files-server-offline-cached-short",
+    "pattern": "{ \"Offline (cached)\" }"
+  },
+  {
+    "source": "Renew access",
+    "kind": "text",
+    "id": "files-server-renew-access-short",
+    "pattern": "{ \"Renew access\" }"
+  },
+  {
+    "source": "Super safe",
+    "kind": "text",
+    "id": "files-server-super-safe",
+    "pattern": "{ \"Super safe\" }"
+  },
+  {
+    "source": "Super safe: survives 1 disk failure",
+    "kind": "text",
+    "id": "files-server-super-safe-1",
+    "pattern": "{ \"Super safe: survives 1 disk failure\" }"
+  },
+  {
+    "source": "Super safe: survives { $count } disk failures",
+    "kind": "text",
+    "id": "files-server-super-safe-survives-n",
+    "pattern": "Super safe: survives { $count } disk failures"
+  },
+  {
+    "source": "Fast mirror",
+    "kind": "text",
+    "id": "files-server-fast-mirror",
+    "pattern": "{ \"Fast mirror\" }"
+  },
+  {
+    "source": "Fast mirror: survives { $count } disk failures",
+    "kind": "text",
+    "id": "files-server-fast-mirror-survives-n",
+    "pattern": "Fast mirror: survives { $count } disk failures"
   }
 ]

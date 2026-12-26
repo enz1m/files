@@ -332,6 +332,15 @@ pub(crate) fn format_time(t: SystemTime) -> String {
     enzui_widgets::file_browser::format_time(t)
 }
 
+// `path` as the user would name it: under home as `~/…`, else absolute.
+pub(crate) fn display_folder(path: &Path, home: &Path) -> String {
+    match path.strip_prefix(home) {
+        Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Ok(rest) => format!("~/{}", rest.display()),
+        Err(_) => path.display().to_string(),
+    }
+}
+
 // Expand a leading `~` in a user-typed path to the home directory.
 pub(crate) fn expand_user_path(input: &str, home: &Path) -> PathBuf {
     let trimmed = input.trim();
@@ -351,8 +360,6 @@ pub(crate) fn home_dir() -> PathBuf {
 
 #[path = "services_parts/properties.rs"]
 mod properties;
-#[cfg(test)]
-pub(crate) use properties::MAX_SEARCH_HITS;
 pub(crate) use properties::{
     apply_permissions, build_properties, recursive_folder_size, recursive_search,
 };
@@ -448,13 +455,7 @@ pub(crate) fn create_folder(dir: &Path) -> Result<PathBuf, String> {
         Ok(()) => Ok(path),
         Err(e) => Err(crate::i18n::format(
             "files-could-not-create-fb74556c",
-            &[
-                ("arg0", (name)),
-                (
-                    "arg1",
-                    (e.to_string().lines().next().unwrap_or("")).to_owned(),
-                ),
-            ],
+            &[("arg0", (name)), ("arg1", first_line(&e))],
         )),
     }
 }
@@ -469,13 +470,7 @@ pub(crate) fn create_file(dir: &Path) -> Result<PathBuf, String> {
         Ok(_f) => Ok(path),
         Err(e) => Err(crate::i18n::format(
             "files-could-not-create-fb74556c",
-            &[
-                ("arg0", (name)),
-                (
-                    "arg1",
-                    (e.to_string().lines().next().unwrap_or("")).to_owned(),
-                ),
-            ],
+            &[("arg0", (name)), ("arg1", first_line(&e))],
         )),
     }
 }
@@ -628,8 +623,40 @@ fn sync_dir(dir: &Path) {
     let _ = std::fs::File::open(dir).and_then(|dir| dir.sync_all());
 }
 
-fn first_line(error: &std::io::Error) -> String {
-    error.to_string().lines().next().unwrap_or("").to_owned()
+pub(crate) fn first_line(error: &std::io::Error) -> String {
+    match error.kind() {
+        std::io::ErrorKind::PermissionDenied => crate::i18n::tr("Permission denied").to_owned(),
+        std::io::ErrorKind::NotFound => crate::i18n::tr("File or folder not found").to_owned(),
+        std::io::ErrorKind::AlreadyExists => crate::i18n::tr("Already exists").to_owned(),
+        std::io::ErrorKind::ReadOnlyFilesystem => {
+            crate::i18n::tr("The filesystem is read-only").to_owned()
+        }
+        std::io::ErrorKind::StorageFull => crate::i18n::tr("Not enough disk space").to_owned(),
+        _ => {
+            let raw = error.to_string();
+            let line = raw.lines().next().unwrap_or("");
+            strip_os_errors(line)
+        }
+    }
+}
+
+// Removes every " (os error N)" from text shown to the user.
+pub(crate) fn strip_os_errors(text: &str) -> String {
+    const MARK: &str = " (os error ";
+    let mut plain = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once(MARK) {
+        plain.push_str(before);
+        let tail = after.trim_start_matches(|c: char| c.is_ascii_digit());
+        rest = match tail.strip_prefix(')') {
+            Some(tail) if !after.starts_with(')') => tail,
+            _ => {
+                plain.push_str(MARK);
+                after
+            }
+        };
+    }
+    plain + rest
 }
 
 // The outcome of one applied bulk rename.
@@ -702,13 +729,13 @@ pub(crate) use publish::{
     remove_stage_residue_fallible, reserve_unused_sibling, source_kept,
 };
 #[cfg(test)]
-pub(crate) use stage::{MoveSeams, move_replacing_recorded, move_replacing_with};
+pub(crate) use stage::{MoveSeams, move_replacing_with, move_replacing_with_progress};
 pub(crate) use stage::{
-    copy_new_for_move, copy_new_keeping_special_files, rename_paths_no_replace,
+    copy_new_for_move, copy_new_keeping_special_files, rename_no_replace_at,
+    rename_paths_no_replace,
 };
 pub(crate) use stage::{
-    is_cross_filesystem_error, move_replacing, move_without_replacing, rename_reversing,
-    same_fs_no_replace_rename,
+    is_cross_filesystem_error, move_without_replacing, rename_reversing, same_fs_no_replace_rename,
 };
 
 // Explicit resource policy for the short unmount helpers.

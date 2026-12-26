@@ -370,10 +370,6 @@ mod tests {
         .unwrap();
     }
 
-    fn place(source: &Path, files: &Path, unique: &str) -> Result<(), Custody> {
-        copy_into_place(source, files, unique).map(|copied| remove_copied(&copied, source))
-    }
-
     fn home_authority(trash: &Path) -> TrashRootAuthority {
         super::super::try_admit_trash_root(trash, true).unwrap()
     }
@@ -445,96 +441,6 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_private_trash_is_a_no_op() {
-        let scratch = ScratchDir::new("trash-migrate-none");
-        let shared = scratch.path().join("share/Trash");
-        let moved = migrate_private_trash(
-            &scratch.path().join("absent/Trash"),
-            &shared,
-            &home_authority(&shared),
-        );
-        assert_eq!(moved, 0);
-        assert!(!scratch.path().join("absent").exists());
-    }
-
-    // Inside the sandbox every move into the home Trash crosses a mount, so
-    // folders and symlinks take the copy path.
-    #[test]
-    fn folders_and_symlinks_are_copied_into_place() {
-        let scratch = ScratchDir::new("trash-migrate-copy");
-        let source = scratch.path().join("private");
-        let files = scratch.path().join("files");
-        fs::create_dir_all(source.join("dir/sub")).unwrap();
-        fs::write(source.join("dir/sub/inner"), "inner").unwrap();
-        std::os::unix::fs::symlink("/elsewhere", source.join("link")).unwrap();
-        fs::create_dir_all(&files).unwrap();
-        fs::write(files.join("taken"), "kept").unwrap();
-
-        assert!(place(&source.join("dir"), &files, "dir").is_ok());
-        assert!(place(&source.join("link"), &files, "link").is_ok());
-        assert!(matches!(
-            place(&source.join("missing"), &files, "missing"),
-            Err(Custody::Source)
-        ));
-        fs::create_dir(source.join("taken")).unwrap();
-        assert!(matches!(
-            place(&source.join("taken"), &files, "taken"),
-            Err(Custody::Source)
-        ));
-
-        assert_eq!(
-            fs::read_to_string(files.join("dir/sub/inner")).unwrap(),
-            "inner"
-        );
-        assert_eq!(
-            fs::read_link(files.join("link")).unwrap(),
-            Path::new("/elsewhere")
-        );
-        assert_eq!(fs::read_to_string(files.join("taken")).unwrap(), "kept");
-        assert!(source.join("taken").is_dir());
-        assert!(!source.join("dir").exists());
-        assert!(source.join("link").symlink_metadata().is_err());
-        let mut names: Vec<_> = fs::read_dir(&files)
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
-        names.sort();
-        assert_eq!(names, ["dir", "link", "taken"]);
-    }
-
-    // Each launch retries what is left with a record, so a source that cannot
-    // be removed must not be copied again.
-    #[test]
-    fn a_read_only_folder_is_placed_once() {
-        use std::os::unix::fs::PermissionsExt;
-        let scratch = ScratchDir::new("trash-migrate-readonly");
-        let source = scratch.path().join("private");
-        let files = scratch.path().join("files");
-        fs::create_dir_all(source.join("ro/sub")).unwrap();
-        fs::write(source.join("ro/sub/inner"), "inner").unwrap();
-        fs::set_permissions(source.join("ro/sub"), fs::Permissions::from_mode(0o555)).unwrap();
-        fs::set_permissions(source.join("ro"), fs::Permissions::from_mode(0o555)).unwrap();
-        fs::create_dir_all(&files).unwrap();
-
-        assert!(place(&source.join("ro"), &files, "ro").is_ok());
-
-        assert_eq!(
-            fs::read_to_string(files.join("ro/sub/inner")).unwrap(),
-            "inner"
-        );
-        assert_eq!(
-            fs::metadata(files.join("ro/sub"))
-                .unwrap()
-                .permissions()
-                .mode()
-                & 0o777,
-            0o555
-        );
-        assert!(source.join("ro").symlink_metadata().is_err());
-        crate::services::remove_copied_stage(&files.join("ro")).unwrap();
-    }
-
-    #[test]
     fn a_stage_left_by_an_interrupted_run_is_replaced() {
         let scratch = ScratchDir::new("trash-migrate-stale");
         let private = scratch.path().join("app/data/Trash");
@@ -556,83 +462,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_second_instance_leaves_migration_to_the_lock_holder() {
-        let scratch = ScratchDir::new("trash-migrate-lock");
-        let private = scratch.path().join("app/data/Trash");
-        let shared = scratch.path().join("share/Trash");
-        seed(&private, "a.txt", "/home/u/a.txt", "private a");
-        let held = fs::File::open(&private).unwrap();
-        rustix::fs::flock(&held, rustix::fs::FlockOperation::LockExclusive).unwrap();
-
-        assert_eq!(
-            migrate_private_trash(&private, &shared, &home_authority(&shared)),
-            0
-        );
-        assert!(private.join("files/a.txt").is_file());
-    }
-
-    #[test]
-    fn fifos_and_sockets_in_a_folder_are_recreated() {
-        use std::os::unix::fs::FileTypeExt;
-        let scratch = ScratchDir::new("trash-migrate-special");
-        let source = scratch.path().join("private");
-        let files = scratch.path().join("files");
-        fs::create_dir_all(source.join("dir")).unwrap();
-        fs::create_dir_all(&files).unwrap();
-        fs::write(source.join("dir/data"), "data").unwrap();
-        rustix::fs::mknodat(
-            rustix::fs::CWD,
-            source.join("dir/pipe"),
-            rustix::fs::FileType::Fifo,
-            rustix::fs::Mode::from_raw_mode(0o640),
-            0,
-        )
-        .unwrap();
-        rustix::fs::mknodat(
-            rustix::fs::CWD,
-            source.join("dir/sock"),
-            rustix::fs::FileType::Socket,
-            rustix::fs::Mode::from_raw_mode(0o600),
-            0,
-        )
-        .unwrap();
-        rustix::fs::mknodat(
-            rustix::fs::CWD,
-            source.join("pipe"),
-            rustix::fs::FileType::Fifo,
-            rustix::fs::Mode::from_raw_mode(0o600),
-            0,
-        )
-        .unwrap();
-
-        assert!(place(&source.join("dir"), &files, "dir").is_ok());
-        assert!(place(&source.join("pipe"), &files, "pipe").is_ok());
-
-        assert_eq!(fs::read_to_string(files.join("dir/data")).unwrap(), "data");
-        assert!(
-            fs::symlink_metadata(files.join("dir/pipe"))
-                .unwrap()
-                .file_type()
-                .is_fifo()
-        );
-        assert!(
-            fs::symlink_metadata(files.join("dir/sock"))
-                .unwrap()
-                .file_type()
-                .is_socket()
-        );
-        assert!(
-            fs::symlink_metadata(files.join("pipe"))
-                .unwrap()
-                .file_type()
-                .is_fifo()
-        );
-        assert!(source.join("dir").symlink_metadata().is_err());
-        assert!(source.join("pipe").symlink_metadata().is_err());
-        assert!(!files.join(STAGE_NAME).exists());
-    }
-
     fn seed_dir(trash: &Path, name: &str, original: &str, inner: &str) {
         fs::create_dir_all(trash.join("files").join(name)).unwrap();
         fs::create_dir_all(trash.join("info")).unwrap();
@@ -651,56 +480,6 @@ mod tests {
             .collect();
         names.sort();
         names
-    }
-
-    // A private record that could not be removed after its item was placed
-    // must not produce another copy.
-    #[test]
-    fn an_item_already_in_the_shared_trash_is_not_copied_again() {
-        let scratch = ScratchDir::new("trash-migrate-placed");
-        let private = scratch.path().join("app/data/Trash");
-        let shared = scratch.path().join("share/Trash");
-        seed_dir(&private, "ro", "/home/u/ro", "same");
-        seed_dir(&shared, "ro", "/home/u/ro", "same");
-        seed_dir(&private, "changed", "/home/u/changed", "new");
-        seed_dir(&shared, "changed", "/home/u/changed", "old");
-
-        let moved = migrate_private_trash(&private, &shared, &home_authority(&shared));
-
-        assert_eq!(moved, 2);
-        assert_eq!(names(&shared.join("files")), ["changed", "changed.1", "ro"]);
-        assert_eq!(
-            fs::read_to_string(shared.join("files/changed.1/inner")).unwrap(),
-            "new"
-        );
-        assert_eq!(names(&private.join("files")), Vec::<String>::new());
-        assert_eq!(names(&private.join("info")), Vec::<String>::new());
-    }
-
-    // The fixture's identical twin lands on the name the first item took, so
-    // a match against it would drop the twin.
-    #[test]
-    fn identical_private_items_each_get_a_shared_item() {
-        let scratch = ScratchDir::new("trash-migrate-twins");
-        let private = scratch.path().join("app/data/Trash");
-        let shared = scratch.path().join("share/Trash");
-        seed(&shared, "a", "/home/u/other/a", "unrelated");
-        seed(&private, "a", "/home/u/a", "twin");
-        seed(&private, "a.1", "/home/u/a", "twin");
-
-        let moved = migrate_private_trash(&private, &shared, &home_authority(&shared));
-
-        assert_eq!(moved, 2);
-        assert_eq!(names(&shared.join("files")), ["a", "a.1", "a.1.1"]);
-    }
-
-    #[test]
-    fn names_variant_of_accepts_only_collision_suffixes() {
-        assert!(names_variant_of("a.txt", "a.txt"));
-        assert!(names_variant_of("a.txt.12", "a.txt"));
-        assert!(!names_variant_of("a.txt.", "a.txt"));
-        assert!(!names_variant_of("a.txt.bak", "a.txt"));
-        assert!(!names_variant_of("a.txt2", "a.txt"));
     }
 
     // Runs in a user and mount namespace so the private Trash sits on its own

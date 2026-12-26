@@ -358,13 +358,13 @@ pub(crate) fn browse_history<'a>(
                         enz_toolbar_icon("chevron-left", send(HistoryMsg::Step(true)))
                             .enabled(older)
                             .aria_label(crate::i18n::tr("Older"))
-                            .tooltip(crate::i18n::tr("Older"))
+                            .tooltip("")
                             .into_element(),
                         container(when).center_x(Length::Fill),
                         enz_toolbar_icon("chevron-right", send(HistoryMsg::Step(false)))
                             .enabled(newer)
                             .aria_label(crate::i18n::tr("Newer"))
-                            .tooltip(crate::i18n::tr("Newer"))
+                            .tooltip("")
                             .into_element(),
                     ]
                     .mirrored(crate::i18n::rtl())

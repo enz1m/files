@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use enzui_core::drag::{DropRequest, ItemDropRequest, ItemId};
 
-use crate::bulk_rename::BulkRenameMode;
+use crate::bulk_rename::{Piece, PieceOption};
 use crate::conflict::ConflictChoice;
 use crate::model::{
     EntryKind, Screen, SearchFilterDate, SearchFilterType, SelectionDirection, SortKey, ViewMode,
@@ -16,6 +16,7 @@ mod message_kind;
 
 #[derive(Clone, Debug)]
 pub(crate) enum Msg {
+    AboutLink(enzui_widgets::about_dialog::AboutLink),
     // Shared XDG theme-file, watcher, and desktop appearance event.
     Theme(Box<enzui_core::theme_file::integration::ThemeEvent>),
 
@@ -79,6 +80,8 @@ pub(crate) enum Msg {
         policy: crate::model::ProjectionPolicy,
         // The folder's modification time just before the read.
         mtime: Option<std::time::SystemTime>,
+        // The read failed because the folder does not exist.
+        missing: bool,
         result: Result<
             (
                 Vec<crate::model::FileEntry>,
@@ -99,6 +102,8 @@ pub(crate) enum Msg {
     DownloadsScrolled(f32),
     // One off-thread bounded thumbnail request completed.
     ThumbnailLoaded(crate::thumbnail::Outcome),
+    // The picture of a file an open dialog shows.
+    DialogPreviewLoaded(crate::thumbnail::Outcome),
     // Capture-only boot gate: directory and image previews are ready before
     // the main window is opened, preventing a first-paint race in visual QA.
     CapturePrepared {
@@ -285,8 +290,8 @@ pub(crate) enum Msg {
     ShowProperties(PathBuf),
     PropertiesShortcut,
 
-    // Expand / collapse the Properties dialog's Permissions section.
-    TogglePermissionsSection(bool),
+    // Show the Properties dialog's page at this index.
+    PropertiesPage(usize),
     // Flip one permission: `row` is owner, group, other (0–2); `col` is
     // read, write, execute (0–2).
     TogglePermissionBit {
@@ -307,9 +312,8 @@ pub(crate) enum Msg {
     // empty selection.
     BeginBulkRename,
     CancelBulkRename,
-    SetBulkRenameMode(BulkRenameMode),
-    // The single-file `Rename to:` field, kept apart from the rule fields so
-    // the two dialogs never share one.
+    // The name of a single file, kept apart from the pieces so the two dialogs
+    // never share a field.
     BulkRenameDirectChanged(String),
     // Removable media were enumerated.
     RemovableDevicesLoaded(Vec<crate::devices::RemovableDevice>),
@@ -334,6 +338,7 @@ pub(crate) enum Msg {
     },
 
     StorageLoaded(Result<crate::storage::Inventory, String>),
+    ServerSharesLoaded(Vec<crate::server_link::ServerSnapshot>),
     MountDiskImage(PathBuf),
     OpenStorage(String),
     UnmountStorage(String),
@@ -446,15 +451,10 @@ pub(crate) enum Msg {
     InlineRenameBlurred,
     // Escape in the in-place rename field.
     CancelInlineRename,
-    BulkRenameFindChanged(String),
-    BulkRenameReplaceChanged(String),
-    BulkRenameTemplateChanged(String),
-    // The `Numbering` start value. `0` is honoured literally.
-    BulkRenameStartChanged(u32),
-    BulkRenameStepChanged(u32),
-    BulkRenamePadChanged(u32),
-    // Restore the rule fields, keeping the files being renamed.
-    ResetBulkRename,
+    // Something happened in the field that builds the new name.
+    BulkRenameName(enzui_widgets::token_field::TokenFieldEvent),
+    BulkRenameAdd(Piece),
+    BulkRenameOption(PieceOption),
     // Apply the renames the preview shows, on a worker.
     ApplyBulkRename,
     // The rename batch finished. The activity center refuses a reply for a
@@ -559,8 +559,6 @@ pub(crate) enum Msg {
     // Resolve the conflict on screen.
     ResolveConflict(ConflictChoice),
     SetApplyToAllConflicts(bool),
-    PauseConflicts,
-    ResumeConflicts,
     // Abandon the rest of the batch.
     CancelConflicts,
     // A batch of conflict decisions finished off-thread.
@@ -588,14 +586,15 @@ pub(crate) enum Msg {
         outcome: crate::mime_query::MimeQueryOutcome,
     },
     CloseOpenWith,
-    // Select the application at this index in the chooser.
-    SelectOpenCandidate(usize),
-    SetOpenBehavior(crate::open_with::OpenBehavior),
-    // The "Or type a command" field changed.
-    OpenWithCommandChanged(String),
-    // Launch the chosen command on a worker and close the dialog; the result
-    // arrives as `OpenWithLaunched`. With "Always this app" the choice also
-    // becomes the type's default, for the session and on disk.
+    // Open the path, and the other selected files, with this app.
+    OpenWithApp(PathBuf, String),
+    OpenWithChooser(enzui_widgets::app_chooser::AppChooserEvent),
+    SetOpenWithAlways(bool),
+    // The typed command, or `None` to go back to the apps.
+    SetOpenWithCommand(Option<String>),
+    // Launch the choice on a worker and close the dialog; the result arrives as
+    // `OpenWithLaunched`. With "Always use this app" the choice also becomes the
+    // type's default, for the session and on disk.
     ConfirmOpenWith,
     // Saving the default application finished. A failure is shown; the
     // session keeps the choice regardless.
@@ -642,6 +641,7 @@ pub(crate) enum Msg {
     CancelNetworkOperation,
 
     ToggleSearch,
+    CloseSearch,
     SearchChanged(String),
     // Search subfolders too (`true`, starting the background walk) or only
     // the loaded folder.
@@ -860,6 +860,8 @@ pub(crate) enum Msg {
     // Space in a window: preview the selected file, or close the preview
     // window it was pressed in.
     PreviewSelection(iced::window::Id),
+    // Enter in a window with no focused control: open the selected entry.
+    OpenSelection(iced::window::Id),
 
     // A titlebar gesture (close, move, maximize, minimize, system menu), run
     // through `WindowCommand::into_task`.
@@ -872,8 +874,6 @@ pub(crate) enum Msg {
     // The View Settings navigation chose a page, by the id that
     // [`crate::model::SettingsSection::from_id`] maps back.
     SelectSettingsPage(String),
-    // Back from a settings page to the page list (narrow windows).
-    SettingsStackedBack,
 
     ToggleFeature(crate::features::FeatureId),
     BeginInstallExtension,
@@ -1072,15 +1072,11 @@ pub(crate) enum Msg {
     // Undo and Redo replies from an earlier attempt are dropped.
     UndoLastOperation,
     RedoLastUndone,
-    UndoOperationFinished {
+    JournalAttemptFinished {
         attempt: crate::journal::AttemptId,
-        entry: Box<crate::journal::JournalEntry>,
-        activity: crate::activity::FileActivity,
-        result: crate::journal::InverseResult,
-    },
-    RedoOperationFinished {
-        attempt: crate::journal::AttemptId,
-        entry: Box<crate::journal::JournalEntry>,
+        direction: crate::journal::JournalDirection,
+        entries: Vec<crate::journal::JournalEntry>,
+        applied: usize,
         activity: crate::activity::FileActivity,
         result: crate::journal::InverseResult,
     },
@@ -1091,6 +1087,7 @@ pub(crate) enum Msg {
         choice: crate::journal::JournalConflictChoice,
     },
 
+    NoticeSent,
     Noop,
 }
 

@@ -1,6 +1,5 @@
 use super::transfer_tests::TempDir;
 use super::*;
-use enzui_core::download::Phase;
 use enzui_core::portal::PortalResponse;
 use enzui_core::portal::backend::{BackendReply, MockBackend};
 

@@ -32,7 +32,7 @@ impl App {
             || "files-app-context-menu".to_owned(),
             |open| format!("files-app-context-menu-{}", open.generation),
         );
-        host = host.id_prefix(prefix).menu_width(320.0);
+        host = host.id_prefix(prefix);
         if let Some(label) = context_menu::menu_label(&self.model) {
             host = host.label(label);
         }
@@ -69,11 +69,7 @@ impl App {
                 use ActiveGenericDialog as Dialog;
                 let label = match key {
                     Dialog::Conflict => crate::i18n::tr("File conflict"),
-                    Dialog::BulkRename => self
-                        .model
-                        .bulk_rename
-                        .as_ref()
-                        .map_or_else(|| crate::i18n::tr("Rename"), |state| state.title()),
+                    Dialog::BulkRename => crate::i18n::tr("Rename"),
                     Dialog::Properties => crate::i18n::tr("Properties"),
                     Dialog::OpenWith => crate::i18n::tr("Open With"),
                     Dialog::Attach => match self.model.attach.as_ref() {
@@ -119,7 +115,7 @@ impl App {
                         }
                         _ => crate::i18n::tr(crate::dialog::VERSIONS_TITLE),
                     },
-                    Dialog::ViewSettings => crate::i18n::tr("Settings"),
+                    Dialog::ViewSettings | Dialog::ExtensionSettings => crate::i18n::tr("Settings"),
                 };
                 host.label(label).alert(*key == Dialog::Conflict)
             },
@@ -151,12 +147,7 @@ impl App {
     fn generic_dialog_surface(&self, window: iced::Size) -> Element<'_, Msg> {
         if let Some(queue) = &self.model.conflicts {
             // First: a paused paste hidden behind another dialog could not finish.
-            dialog::conflicts(
-                self.shared.themes.theme(),
-                queue,
-                self.model.conflicts_busy,
-                window,
-            )
+            dialog::conflicts(&self.model, queue, self.model.conflicts_busy)
         } else if let Some(asked) = &self.model.mount_question {
             dialog::mount_question(self.shared.themes.theme(), &asked.question, window)
         } else if let Some(state) = &self.model.unlock {
@@ -179,12 +170,7 @@ impl App {
                 window,
             )
         } else if let Some(state) = &self.model.bulk_rename {
-            dialog::bulk_rename(
-                self.shared.themes.theme(),
-                state,
-                self.model.bulk_rename_busy,
-                window,
-            )
+            dialog::bulk_rename(state, self.model.bulk_rename_busy, window)
         } else if let Some((id, op)) = &self.model.pending_device_confirm {
             let label = self
                 .model
@@ -199,10 +185,8 @@ impl App {
         } else if let Some(info) = &self.model.properties {
             // Viewport-sized so the metadata can reflow to one column at 375.
             dialog::properties(
-                self.shared.themes.theme(),
+                &self.model,
                 info,
-                crate::icon::properties_art(&self.model, info),
-                self.model.properties_perms_expanded,
                 // `Apply Permissions` stays inert until a bit is edited.
                 self.model.permissions_dirty(),
                 (self.model.history_available
@@ -213,10 +197,15 @@ impl App {
                     dir: info.size_text == "\u{2014}",
                     exclusion: crate::history::exclusion(&self.model.history_excluded, &info.path),
                 }),
+                crate::server_link::for_path(
+                    &self.model.server_shares,
+                    &self.model.storage_locations,
+                    &info.path,
+                ),
                 window,
             )
         } else if let Some(ow) = &self.model.open_with {
-            dialog::open_with(self.shared.themes.theme(), ow, window)
+            dialog::open_with(&self.model, ow, window)
         } else if let Some(attach) = &self.model.attach {
             dialog::attach(self.shared.themes.theme(), attach, window)
         } else if self.shared.download_dialog_owner == self.slot
@@ -228,6 +217,12 @@ impl App {
                 self.model.shared.downloads.backend,
                 window,
             )
+        } else if self.model.view_settings_open && self.model.downloads_settings_open {
+            dialog::downloads_settings(&self.model)
+        } else if self.model.view_settings_open
+            && let Some(id) = &self.model.extension_expanded
+        {
+            dialog::extension_settings(&self.model, id)
         } else if self.model.select_matching_open {
             dialog::select_matching(self.shared.themes.theme(), &self.model, window)
         } else if self.model.shortcuts_open {
@@ -329,6 +324,7 @@ impl App {
         subscriptions.push(self.dir_watch.arm_subscription());
         if !self.model.storage_capture {
             subscriptions.push(crate::storage::subscription().map(Msg::StorageLoaded));
+            subscriptions.push(crate::server_link::subscription().map(Msg::ServerSharesLoaded));
         }
         if self.archive_work.has_active() {
             subscriptions.push(

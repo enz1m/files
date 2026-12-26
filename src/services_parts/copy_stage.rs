@@ -25,16 +25,16 @@ fn identity(metadata: &Metadata) -> (u64, u64) {
 
 fn journal() -> Option<&'static SecureRoot> {
     static ROOT: OnceLock<Option<SecureRoot>> = OnceLock::new();
-    ROOT.get_or_init(|| {
-        let root = SecureRoot::open(&dirs::state_dir()?.join("enzim-files/copy-stages")).ok()?;
-        recover(&root);
-        Some(root)
-    })
-    .as_ref()
+    ROOT.get_or_init(|| SecureRoot::open(&dirs::state_dir()?.join("enzim-files/copy-stages")).ok())
+        .as_ref()
 }
 
+// Runs at the start and whenever a drive is mounted: a drive pulled out during a
+// copy still holds the unfinished part when it comes back.
 pub(crate) fn recover_copy_stages() {
-    journal();
+    if let Some(root) = journal() {
+        recover(root);
+    }
 }
 
 fn directory(path: &Path) -> io::Result<File> {
@@ -48,10 +48,30 @@ fn directory(path: &Path) -> io::Result<File> {
     .map_err(io::Error::from)
 }
 
-fn cleanup(parent: &File, name: &OsStr, stage_id: (u64, u64)) -> io::Result<()> {
+pub(crate) fn is_stage_path(path: &Path) -> bool {
+    path.parent()
+        .and_then(Path::file_name)
+        .is_some_and(is_stage_name)
+}
+
+fn is_stage_name(name: &OsStr) -> bool {
+    name.as_encoded_bytes().starts_with(b".files-app-stage.")
+}
+
+// FAT and exFAT number files anew whenever the drive is connected.
+fn renumbers_files(directory: &File) -> bool {
+    const EXFAT_SUPER_MAGIC: rustix::fs::FsWord = 0x2011_bab0;
+    rustix::fs::fstatfs(directory).is_ok_and(|fs| {
+        fs.f_type == libc::MSDOS_SUPER_MAGIC as rustix::fs::FsWord || fs.f_type == EXFAT_SUPER_MAGIC
+    })
+}
+
+fn cleanup(parent: &File, name: &OsStr, stage_id: Option<(u64, u64)>) -> io::Result<()> {
     let path = PathBuf::from(format!("/proc/self/fd/{}", parent.as_raw_fd())).join(name);
     match path.symlink_metadata() {
-        Ok(metadata) if metadata.is_dir() && identity(&metadata) == stage_id => {
+        Ok(metadata)
+            if metadata.is_dir() && stage_id.is_none_or(|id| identity(&metadata) == id) =>
+        {
             remove_copied_stage(&path)
         }
         Ok(_) => Ok(()),
@@ -67,7 +87,7 @@ fn recover(root: &SecureRoot) {
     };
     for entry in entries {
         let name = &entry.name;
-        if !name.as_encoded_bytes().starts_with(b".files-app-stage.") {
+        if !is_stage_name(name) {
             continue;
         }
         let Ok(file) = root.open_entry_read(name) else {
@@ -93,10 +113,13 @@ fn recover(root: &SecureRoot) {
         let Ok(parent) = directory(&path) else {
             continue;
         };
-        if parent
-            .metadata()
-            .is_ok_and(|metadata| identity(&metadata) == record.parent_id)
-            && cleanup(&parent, name, record.stage_id).is_ok()
+        // The recorded name is unique to its copy, so it stands in for a lost number.
+        let renumbered = renumbers_files(&parent);
+        if (renumbered
+            || parent
+                .metadata()
+                .is_ok_and(|metadata| identity(&metadata) == record.parent_id))
+            && cleanup(&parent, name, (!renumbered).then_some(record.stage_id)).is_ok()
         {
             let _ = root.unlink_entry_if_identity(name, identity(&metadata));
         }
@@ -208,7 +231,7 @@ impl std::ops::Deref for CopyStage {
 
 impl Drop for StageOwner {
     fn drop(&mut self) {
-        if cleanup(&self.parent, &self.name, self.stage_id).is_ok()
+        if cleanup(&self.parent, &self.name, Some(self.stage_id)).is_ok()
             && let Some(receipt) = &self.receipt
         {
             receipt.remove(&self.name);

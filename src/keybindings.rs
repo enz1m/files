@@ -61,6 +61,7 @@ pub(crate) enum FilesAction {
     // Create a new folder in the current directory (`Ctrl+Shift+N`).
     NewFolder,
     // Create a new empty file in the current directory (`Ctrl+N`).
+    NewWindow,
     NewFile,
     // Move the current selection to the Trash (`Delete`).
     MoveToTrash,
@@ -212,10 +213,16 @@ pub(crate) static ALL_BINDINGS: LazyLock<Vec<FilesBinding>> = LazyLock::new(|| {
             Shortcut::new(Modifier::CTRL | Modifier::SHIFT, 'n'),
         ),
         command(
+            "files.new-window",
+            FilesAction::NewWindow,
+            "New window",
+            Shortcut::new(Modifier::CTRL, 'n'),
+        ),
+        command(
             "files.new-file",
             FilesAction::NewFile,
             "New file",
-            Shortcut::new(Modifier::CTRL, 'n'),
+            Shortcut::new(Modifier::CTRL | Modifier::ALT, 'n'),
         ),
         command(
             "files.move-to-trash",

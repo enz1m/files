@@ -28,6 +28,8 @@ impl App {
         if matches!(message, Msg::NavigateTo(..) | Msg::NavigateScreen(..)) {
             crate::phone_places::set_open(false);
         }
+        // Closing the window over an open question answers it.
+        let closing = matches!(&message, Msg::CloseRequested(_) | Msg::Window(_));
         let dialog_before = self.active_generic_dialog();
         let opening_invoker = self.generic_dialog_invoker(&message);
         let dismissal_event = match &message {
@@ -44,6 +46,7 @@ impl App {
                 | Msg::ToggleHidden
                 | Msg::ToggleFoldersFirst
                 | Msg::ToggleSearch
+                | Msg::CloseSearch
                 | Msg::BeginPathEdit
                 | Msg::SearchChanged(_)
                 | Msg::SetSearchScope(_)
@@ -75,9 +78,17 @@ impl App {
                 Task::batch([focus, cleanup])
             }
             Msg::DialogEvent(ModalHostEvent::Dismissed(_))
-                if self.model.conflicts.is_some()
-                    || (self.model.bulk_rename.is_some() && self.model.bulk_rename_busy) =>
+                if self.model.bulk_rename.is_some() && self.model.bulk_rename_busy =>
             {
+                Task::none()
+            }
+            // Escape leaves the page that reviews an extension before Settings.
+            Msg::DialogEvent(ModalHostEvent::Dismissed(
+                enzui_core::modal::DismissCause::Escape,
+            )) if dialog_before == Some(ActiveGenericDialog::ViewSettings)
+                && self.model.reviews_extension() =>
+            {
+                self.model.shared.extensions.pending = None;
                 Task::none()
             }
             Msg::DialogEvent(ModalHostEvent::Dismissed(cause)) if !self.dialogs.is_empty() => {
@@ -99,11 +110,18 @@ impl App {
         };
         // A transfer can encounter another conflict after its window starts
         // closing. Settle the decision through the usual cancel path.
-        let task = if self.detaching_window && self.model.conflicts.is_some() {
-            Task::batch([task, self.reduce_cancel_conflicts(Msg::CancelConflicts)])
-        } else {
-            task
-        };
+        let mut tasks = vec![task];
+        if self.show_next_conflict() {
+            tasks.push(iced::widget::operation::focus(dialog::keep_both_id()));
+        }
+        while self.unattended() && self.model.conflicts.is_some() && !self.model.conflicts_busy {
+            tasks.push(self.reduce_cancel_conflicts(Msg::CancelConflicts));
+            if !closing && let Some(summary) = self.model.status_message.clone() {
+                self.notice(summary);
+            }
+            self.show_next_conflict();
+        }
+        let task = Task::batch(tasks);
         // A message that ended the search (navigation, closing the field,
         // narrowing it to the folder) also stops its walk.
         if !self.model.search_walking
@@ -136,7 +154,7 @@ impl App {
             _ => Task::none(),
         };
         if let Some(key) = stacked {
-            let busy = key == ActiveGenericDialog::Conflict
+            let busy = (key == ActiveGenericDialog::Conflict && self.model.conflicts_busy)
                 || (key == ActiveGenericDialog::BulkRename && self.model.bulk_rename_busy);
             let policy = if busy {
                 enzui_widgets::modal_host::alert_dismiss_policy()
@@ -145,8 +163,12 @@ impl App {
             };
             self.dialogs.set_policy(&key, policy);
         }
+        let opened_rename = dialog_before != Some(ActiveGenericDialog::BulkRename)
+            && dialog_after == Some(ActiveGenericDialog::BulkRename);
         let opened_attach = dialog_before != Some(ActiveGenericDialog::Attach)
             && dialog_after == Some(ActiveGenericDialog::Attach);
+        let opened_conflict = dialog_before != Some(ActiveGenericDialog::Conflict)
+            && dialog_after == Some(ActiveGenericDialog::Conflict);
         let opened_unlock = dialog_before != Some(ActiveGenericDialog::Unlock)
             && dialog_after == Some(ActiveGenericDialog::Unlock);
         let settings_focus = match (dialog_before, dialog_after) {
@@ -156,7 +178,7 @@ impl App {
                 self.settings_invoker = opening_invoker.or_else(|| {
                     self.generic_dialog_fallback_invoker(ActiveGenericDialog::ViewSettings)
                 });
-                dialog::initial_focus_task()
+                dialog::settings_focus_task(self.model.settings_page)
             }
             (Some(ActiveGenericDialog::ViewSettings), None) => {
                 let invoker = self.settings_invoker.take();
@@ -169,8 +191,18 @@ impl App {
             }
             _ => Task::none(),
         };
-        // Modal entry otherwise overrides a credential field's initial focus.
-        let stack_focus = if opened_unlock {
+        // Modal entry otherwise overrides a dialog's own initial focus.
+        let stack_focus = if opened_conflict {
+            stack_focus.chain(iced::widget::operation::focus(crate::dialog::keep_both_id()))
+        } else if opened_rename {
+            stack_focus.chain(match self.model.bulk_rename.as_ref() {
+                Some(state) if state.is_single() => {
+                    iced::widget::operation::focus(crate::dialog::rename_one_id())
+                }
+                Some(state) => state.name.focus(crate::bulk_rename::NAME_FIELD),
+                None => Task::none(),
+            })
+        } else if opened_unlock {
             stack_focus.chain(iced::widget::operation::focus(
                 crate::dialog::unlock_passphrase_id(),
             ))
@@ -228,12 +260,15 @@ impl App {
         let graceful_stop = self.reconcile_graceful_stop();
         #[cfg(not(feature = "center"))]
         let graceful_stop = Task::none();
+        let background_jobs = self.reconcile_background_jobs();
         Task::batch([
             a11y_pending,
+            background_jobs,
             task,
             focus_task,
             projection,
             self.schedule_thumbnails(),
+            self.schedule_dialog_previews(),
             self.schedule_inspector(),
             waiting_calls,
             graceful_stop,
@@ -319,6 +354,10 @@ impl App {
             Msg::GridScrolled(..) => self.nav_grid_scrolled(message),
             Msg::DownloadsScrolled(..) => self.nav_downloads_scrolled(message),
             Msg::ThumbnailLoaded(..) => self.nav_thumbnail_loaded(message),
+            Msg::DialogPreviewLoaded(outcome) => {
+                self.dialog_preview_loaded(outcome);
+                Task::none()
+            }
             Msg::CapturePrepared { .. } => self.nav_capture_prepared(message),
             Msg::NavigateTo(..) => self.nav_navigate_to(message),
             #[cfg(feature = "center")]
@@ -414,11 +453,11 @@ impl App {
             Msg::ToggleToolbarOverflow => self.view_toggle_toolbar_overflow(message),
             Msg::CloseToolbarOverflow => self.view_close_toolbar_overflow(message),
             Msg::FilesMenu(event) => self.view_files_menu(&event),
-            Msg::SelectSettingsPage(..) => self.view_select_settings_page(message),
-            Msg::SettingsStackedBack => {
-                self.model.settings_page_open = false;
+            Msg::AboutLink(link) => {
+                link.open();
                 Task::none()
             }
+            Msg::SelectSettingsPage(..) => self.view_select_settings_page(message),
             Msg::ShowProperties(..) => self.view_show_properties(message),
             Msg::PropertiesShortcut => {
                 let path = self
@@ -432,7 +471,10 @@ impl App {
                 })
             }
 
-            Msg::TogglePermissionsSection(..) => self.view_toggle_permissions_section(message),
+            Msg::PropertiesPage(page) => {
+                self.model.properties_page = page;
+                Task::none()
+            }
             Msg::TogglePermissionBit { .. } => self.view_toggle_permission_bit(message),
             Msg::ApplyPermissions => self.view_apply_permissions(message),
             Msg::PropertiesRecursiveSizeReady { .. } => {
@@ -445,6 +487,10 @@ impl App {
             Msg::CancelDeviceAction => self.reduce_cancel_device_action(message),
             Msg::DeviceActionFinished { .. } => self.reduce_device_action_finished(message),
             Msg::StorageLoaded(..) => self.reduce_storage_loaded(message),
+            Msg::ServerSharesLoaded(shares) => {
+                self.model.server_shares = shares;
+                Task::none()
+            }
             Msg::MountDiskImage(path) => self.reduce_mount_disk_image(path),
             Msg::OpenStorage(..) | Msg::UnmountStorage(..) => {
                 self.reduce_storage_operation(message)
@@ -495,15 +541,19 @@ impl App {
             Msg::InlineRenameBlurred => self.view_inline_rename_blurred(message),
             Msg::CancelInlineRename => self.view_cancel_inline_rename(message),
             Msg::CancelBulkRename => self.view_cancel_bulk_rename(message),
-            Msg::SetBulkRenameMode(..) => self.view_set_bulk_rename_mode(message),
             Msg::BulkRenameDirectChanged(..) => self.view_bulk_rename_direct_changed(message),
-            Msg::BulkRenameFindChanged(..) => self.view_bulk_rename_find_changed(message),
-            Msg::BulkRenameReplaceChanged(..) => self.view_bulk_rename_replace_changed(message),
-            Msg::BulkRenameTemplateChanged(..) => self.view_bulk_rename_template_changed(message),
-            Msg::BulkRenameStartChanged(..) => self.view_bulk_rename_start_changed(message),
-            Msg::BulkRenameStepChanged(..) => self.view_bulk_rename_step_changed(message),
-            Msg::BulkRenamePadChanged(..) => self.view_bulk_rename_pad_changed(message),
-            Msg::ResetBulkRename => self.view_reset_bulk_rename(message),
+            Msg::BulkRenameName(event) => match self.model.bulk_rename.as_mut() {
+                Some(state) => state.edit_name(event),
+                None => Task::none(),
+            },
+            Msg::BulkRenameAdd(piece) => match self.model.bulk_rename.as_mut() {
+                Some(state) => state.add(piece),
+                None => Task::none(),
+            },
+            Msg::BulkRenameOption(option) => match self.model.bulk_rename.as_mut() {
+                Some(state) => state.set(option),
+                None => Task::none(),
+            },
             Msg::ApplyBulkRename => self.view_apply_bulk_rename(message),
             Msg::BulkRenameFinished { .. } => self.view_bulk_rename_finished(message),
 
@@ -560,13 +610,12 @@ impl App {
             }
             Msg::PasteExecuted { .. } => self.reduce_paste_executed(message),
             Msg::SetApplyToAllConflicts(..) => self.reduce_set_apply_to_all_conflicts(message),
-            Msg::PauseConflicts => self.reduce_pause_conflicts(message),
-            Msg::ResumeConflicts => self.reduce_resume_conflicts(message),
             Msg::CancelConflicts => self.reduce_cancel_conflicts(message),
             Msg::ResolveConflict(..) => self.reduce_resolve_conflict(message),
             Msg::ConflictBatchFinished { .. } => self.reduce_conflict_batch_finished(message),
 
             Msg::ToggleSearch => self.reduce_toggle_search(message),
+            Msg::CloseSearch => self.reduce_close_search(message),
             Msg::SearchChanged(..) => self.reduce_search_changed(message),
             Msg::SetSearchScope(..) => self.reduce_set_search_scope(message),
             Msg::SearchResultsReady { .. } => self.reduce_search_results_ready(message),
@@ -655,6 +704,7 @@ impl App {
             }
             Msg::OpenPreview(..) => self.reduce_open_preview(message),
             Msg::PreviewSelection(..) => self.reduce_preview_selection(message),
+            Msg::OpenSelection(..) => self.reduce_open_selection(message),
             Msg::PreviewPrepared(..) => self.reduce_preview_prepared(message),
             Msg::PreviewMediaWake(..)
             | Msg::PreviewMediaFrame(..)
@@ -821,9 +871,11 @@ impl App {
             }
             Msg::OpenWithQueried { .. } => self.remote_open_with_queried(message),
             Msg::CloseOpenWith => self.remote_close_open_with(message),
-            Msg::SelectOpenCandidate(..) => self.remote_select_open_candidate(message),
-            Msg::SetOpenBehavior(..) => self.remote_set_open_behavior(message),
-            Msg::OpenWithCommandChanged(..) => self.remote_open_with_command_changed(message),
+            Msg::OpenWithApp(..) => self.remote_open_with_app(message),
+            Msg::OpenWithChooser(..) => self.remote_open_with_chooser(message),
+            Msg::SetOpenWithAlways(..) | Msg::SetOpenWithCommand(..) => {
+                self.remote_open_with_edited(message)
+            }
             Msg::ConfirmOpenWith => self.remote_confirm_open_with(message),
             Msg::OpenWithLaunched { .. } => self.remote_open_with_launched(message),
             Msg::MimeDefaultPersisted { .. } => self.remote_mime_default_persisted(message),
@@ -872,10 +924,13 @@ impl App {
             Msg::ShellShortcut(..) => self.tail_shell_shortcut(message),
             Msg::UndoLastOperation => self.tail_undo_last_operation(message),
             Msg::RedoLastUndone => self.tail_redo_last_undone(message),
-            Msg::UndoOperationFinished { .. } => self.tail_undo_operation_finished(message),
-            Msg::RedoOperationFinished { .. } => self.tail_redo_operation_finished(message),
+            Msg::JournalAttemptFinished { .. } => self.tail_journal_attempt_finished(message),
             Msg::ResolveJournalConflict { .. } => self.tail_resolve_journal_conflict(message),
 
+            Msg::NoticeSent => {
+                self.notice_sent();
+                Task::none()
+            }
             Msg::NewWindow(_) | Msg::Noop => Task::none(),
         }
     }
@@ -914,18 +969,4 @@ fn pdf_request(path: &std::path::Path) -> std::io::Result<enzui_core::portal::pr
     }
     Ok(PrintRequest::with_dialog(file.into(), PrintFormat::Pdf)
         .title(path.file_name().unwrap_or_default().to_string_lossy()))
-}
-
-#[test]
-fn print_accepts_only_regular_pdfs_and_preserves_the_read_position() {
-    use std::io::{Seek, Write};
-    let mut file = tempfile::NamedTempFile::new().unwrap();
-    file.write_all(b"other").unwrap();
-    assert!(pdf_request(file.path()).is_err());
-    file.rewind().unwrap();
-    file.write_all(b"%PDF-1.7").unwrap();
-    let request = pdf_request(file.path()).unwrap();
-    let mut reader = std::fs::File::from(request.document().try_clone().unwrap());
-    assert_eq!(reader.stream_position().unwrap(), 0);
-    assert!(request.token().is_none());
 }

@@ -101,8 +101,14 @@ impl App {
     // Error and warning toasts announce as alerts; identical messages coalesce.
     pub(crate) fn post_status(&mut self, text: impl Into<String>, tone: ToastTone) {
         let text = self.note_status(text);
-        self.toasts
-            .push(ToastSpec::new(text.clone()).tone(tone).coalesce_key(text));
+        if self.unattended() && matches!(tone, ToastTone::Error | ToastTone::Warning) {
+            self.notice(text.clone());
+        }
+        let mut spec = ToastSpec::new(text.clone()).tone(tone).coalesce_key(text);
+        if tone == ToastTone::Error {
+            spec = spec.duration(std::time::Duration::from_secs(6));
+        }
+        self.toasts.push(spec);
     }
 
     // Reports how a tracked operation ended. Completion and cancellation only
@@ -141,7 +147,7 @@ impl App {
     }
 
     pub(super) fn note_status(&mut self, text: impl Into<String>) -> String {
-        let text = text.into();
+        let text = crate::services::strip_os_errors(&text.into());
         self.model.status_message = Some(text.clone());
         text
     }
@@ -441,6 +447,10 @@ impl App {
             && self.model.shared.downloads.add.is_some()
         {
             Some(ActiveGenericDialog::AddDownload)
+        } else if self.model.view_settings_open
+            && (self.model.downloads_settings_open || self.model.extension_expanded.is_some())
+        {
+            Some(ActiveGenericDialog::ExtensionSettings)
         } else if self.model.view_settings_open {
             Some(ActiveGenericDialog::ViewSettings)
         } else if self.model.select_matching_open {
@@ -520,7 +530,7 @@ impl App {
                 .model
                 .open_with
                 .as_ref()
-                .and_then(|state| state.target_path.as_deref())
+                .and_then(|state| state.files.last())
                 .map(|path| match self.model.view_mode {
                     model::ViewMode::List => context_menu::list_row_id(path),
                     model::ViewMode::Grid => context_menu::grid_tile_id(path),
@@ -538,6 +548,14 @@ impl App {
                 view::shell::ACTIVITY_OVERFLOW_ID,
             )),
             ActiveGenericDialog::ViewSettings => Some(view_settings_invoker_id()),
+            ActiveGenericDialog::ExtensionSettings if self.model.downloads_settings_open => Some(
+                crate::dialog::extension_settings_invoker_id(crate::dialog::DOWNLOADS_SETTINGS),
+            ),
+            ActiveGenericDialog::ExtensionSettings => self
+                .model
+                .extension_expanded
+                .as_deref()
+                .map(crate::dialog::extension_settings_invoker_id),
             ActiveGenericDialog::SelectMatching => active_row(),
             ActiveGenericDialog::Shortcuts => None,
             ActiveGenericDialog::DeviceConfirm => None,

@@ -73,6 +73,27 @@ pub(crate) fn classify_event_with_status(
             })
         }
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Enter),
+            modifiers,
+            repeat: false,
+            ..
+        }) if status == iced::event::Status::Ignored && modifiers.is_empty() => {
+            Some(Msg::OpenSelection(window))
+        }
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
+            modifiers,
+            repeat: false,
+            ..
+        }) if status == iced::event::Status::Ignored
+            && !modifiers.control()
+            && !modifiers.alt()
+            && !modifiers.logo()
+            && !modifiers.shift() =>
+        {
+            Some(Msg::CloseSearch)
+        }
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::F1),
             ..
         }) => Some(Msg::OpenShortcuts),
@@ -100,6 +121,7 @@ pub(crate) fn classify_event_with_status(
                         keybindings::FilesAction::GoForward => Msg::GoForward,
                         keybindings::FilesAction::GoUp => Msg::GoUp,
                         keybindings::FilesAction::NewFolder => Msg::NewFolder,
+                        keybindings::FilesAction::NewWindow => Msg::NewWindow(None),
                         keybindings::FilesAction::NewFile => Msg::NewFile,
                         keybindings::FilesAction::MoveToTrash => Msg::TrashSelection,
                         keybindings::FilesAction::AskPermanentDelete => Msg::AskPermanentDelete,
@@ -191,9 +213,16 @@ pub(crate) async fn load_prepared_dir(
     mut preview: Option<iced::futures::channel::oneshot::Sender<Vec<model::FileEntry>>>,
 ) -> (
     Option<std::time::SystemTime>,
+    bool,
     Result<(Vec<model::FileEntry>, model::FileEntryProvider), String>,
 ) {
     let mut retry_delays = [200, 500, 1000, 2000].into_iter();
+    // Mounts outside the home folder can return after startup.
+    let mut missing_retries = if path.starts_with(services::home_dir()) {
+        1
+    } else {
+        usize::MAX
+    };
     loop {
         let path = path.clone();
         let policy = policy.clone();
@@ -219,12 +248,26 @@ pub(crate) async fn load_prepared_dir(
                 (mtime, result)
             })
             .await;
+        let missing = result
+            .as_ref()
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
         if result.as_ref().is_err_and(retryable_listing_error)
+            && (!missing || missing_retries > 0)
             && let Some(milliseconds) = retry_delays.next()
         {
+            if missing {
+                missing_retries -= 1;
+            }
             crate::shell_work::delay(std::time::Duration::from_millis(milliseconds)).await;
         } else {
-            return (mtime, result.map_err(|error| error.to_string()));
+            let result = result.map_err(|error| {
+                if missing {
+                    crate::i18n::tr("This folder no longer exists.").to_owned()
+                } else {
+                    services::first_line(&error)
+                }
+            });
+            return (mtime, missing, result);
         }
     }
 }
@@ -252,6 +295,13 @@ fn retryable_listing_error(error: &std::io::Error) -> bool {
 pub(crate) fn load_drives() -> impl std::future::Future<Output = Vec<model::Drive>> + Send + 'static
 {
     crate::shell_work::run(services::list_drives)
+}
+
+pub(crate) fn clean_unfinished_copies() -> Task<Msg> {
+    Task::perform(
+        crate::shell_work::run(services::recover_copy_stages),
+        |()| Msg::Noop,
+    )
 }
 
 // Lists home Trash and admitted mount-local Trash directories off the render
@@ -286,16 +336,31 @@ pub(crate) fn restore_trash_entry(
     })
 }
 
-// Returns the verdict paired with the carried entry so the reply
-// arm can route the entry back to the right stack on any outcome.
-pub(crate) fn apply_inverse_async(
-    op: journal::InverseOp,
-    entry: journal::JournalEntry,
-) -> impl std::future::Future<Output = (journal::InverseResult, journal::JournalEntry)> + Send + 'static
-{
+// Applies the batch in order up to the first entry that is refused. Returns
+// the entries with the number applied, so the reply can route each one back
+// to the right stack.
+pub(crate) fn apply_journal_entries(
+    direction: journal::JournalDirection,
+    mut entries: Vec<journal::JournalEntry>,
+) -> impl std::future::Future<Output = (Vec<journal::JournalEntry>, usize, journal::InverseResult)>
++ Send
++ 'static {
     crate::shell_work::run(move || {
-        let result = journal::apply_inverse(&op);
-        (result, entry)
+        let mut result = journal::InverseResult::Applied;
+        let mut applied = 0;
+        for entry in &mut entries {
+            let op = match direction {
+                journal::JournalDirection::Undo => journal::compute_inverse(entry),
+                journal::JournalDirection::Redo => journal::compute_redo(entry),
+            };
+            result = journal::apply_inverse(&op);
+            if result != journal::InverseResult::Applied {
+                break;
+            }
+            journal::adopt_landed_identity(entry, direction);
+            applied += 1;
+        }
+        (entries, applied, result)
     })
 }
 
@@ -473,63 +538,85 @@ impl JournalAdmissionTally {
     }
 }
 
-// Names paths but never file bytes.
-pub(crate) fn describe_conflict(conflict: &journal::InverseConflict) -> String {
-    match conflict {
-        journal::InverseConflict::IdentityChanged { path, .. } => crate::i18n::format(
-            "files-the-file-at-was-replaced-or-319c2104",
-            &[("arg0", (path.display()).to_string())],
-        ),
-        journal::InverseConflict::DestinationOccupied { to } => crate::i18n::format(
-            "files-is-now-occupied-bd2d43f1",
-            &[("arg0", (to.display()).to_string())],
-        ),
-        journal::InverseConflict::RollbackUncertain { .. } => {
-            crate::i18n::tr("an unexpected entry was moved and the rollback custody is uncertain")
-                .to_owned()
+fn shown_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}
+
+// What the blocked Undo or Redo of `op` could not do.
+pub(crate) fn describe_blocked(op: &journal::OpRecord, undo: bool) -> String {
+    let (id, name, to) = match (op, undo) {
+        (journal::OpRecord::Rename { src, dst, .. }, true) => {
+            ("files-blocked-rename-back", dst, Some(src))
         }
-        journal::InverseConflict::TrashMetadataRetireFailed { .. } => crate::i18n::tr(
-            "the payload was returned to the trash because its metadata could not be retired; \
-             retry after clearing the fault",
-        )
-        .to_owned(),
-        journal::InverseConflict::TrashMetadataTwinChanged { .. } => crate::i18n::tr(
-            "the payload was returned to the trash because the trash metadata is now a foreign \
-             entry; the foreign bytes were left in place",
-        )
-        .to_owned(),
-        journal::InverseConflict::TrashUndoSettlementUncertain { .. } => crate::i18n::tr(
-            "the payload was returned to its original location and the trash metadata state is \
-             uncertain; retry after clearing the fault",
-        )
-        .to_owned(),
-        journal::InverseConflict::TrashMetadataPublishOccupied { .. } => crate::i18n::tr(
-            "the payload was returned to its original location because the trash metadata slot \
-             is occupied by a foreign entry; clear the conflict and retry",
-        )
-        .to_owned(),
-        journal::InverseConflict::TrashMetadataPublishFailed { .. } => crate::i18n::tr(
-            "the payload was returned to its original location because the trash metadata could \
-             not be published; retry after clearing the fault",
-        )
-        .to_owned(),
-        journal::InverseConflict::TrashPublishSettlementUncertain { .. } => crate::i18n::tr(
-            "the payload is in the trash and the trash metadata state is uncertain; \
-             retry after clearing the fault",
-        )
-        .to_owned(),
-        journal::InverseConflict::CrossFilesystemInverseUncertain { at } => crate::i18n::format(
-            "files-a-cross-filesystem-inverse-to-cannot-64b9717a",
-            &[("arg0", (at.display()).to_string())],
-        ),
+        (journal::OpRecord::Rename { src, dst, .. }, false) => {
+            ("files-blocked-rename-again", src, Some(dst))
+        }
+        (journal::OpRecord::Trash { origin, .. }, true) => {
+            ("files-blocked-bring-back", origin, None)
+        }
+        (journal::OpRecord::Trash { origin, .. }, false) => {
+            ("files-blocked-trash-again", origin, None)
+        }
+        (journal::OpRecord::Move { dst, .. }, true) => ("files-blocked-move-back", dst, None),
+        (journal::OpRecord::Move { src, .. }, false) => ("files-blocked-move-again", src, None),
+        (journal::OpRecord::Copy { dst, .. }, _) => ("files-blocked-remove-copy", dst, None),
+        (journal::OpRecord::Replace { dst, .. }, true) => ("files-blocked-unreplace", dst, None),
+        (journal::OpRecord::Replace { dst, .. }, false) => {
+            ("files-blocked-replace-again", dst, None)
+        }
+    };
+    let mut values = vec![("name", shown_name(name))];
+    values.extend(to.map(|to| ("to", shown_name(to))));
+    crate::i18n::format(id, &values)
+}
+
+// Names files and folders but never file bytes.
+pub(crate) fn describe_conflict(conflict: &journal::InverseConflict) -> String {
+    let in_folder = |id, path: &Path| {
+        let folder = path.parent().map(shown_name).unwrap_or_default();
+        crate::i18n::format(id, &[("name", shown_name(path)), ("folder", folder)])
+    };
+    match conflict {
+        journal::InverseConflict::IdentityChanged {
+            path, actual: None, ..
+        } => in_folder("files-conflict-gone", path),
+        journal::InverseConflict::IdentityChanged { path, .. } => {
+            in_folder("files-conflict-other-file", path)
+        }
+        journal::InverseConflict::DestinationOccupied { to } => {
+            in_folder("files-conflict-name-taken", to)
+        }
+        journal::InverseConflict::RollbackUncertain { at, .. } => {
+            in_folder("files-conflict-changed-meanwhile", at)
+        }
+        journal::InverseConflict::TrashMetadataRetireFailed { .. } => {
+            crate::i18n::format("files-conflict-trash-record-stuck", &[])
+        }
+        journal::InverseConflict::TrashMetadataTwinChanged { .. } => {
+            crate::i18n::format("files-conflict-trash-record-changed", &[])
+        }
+        journal::InverseConflict::TrashUndoSettlementUncertain { .. } => {
+            crate::i18n::format("files-conflict-trash-still-listed", &[])
+        }
+        journal::InverseConflict::TrashMetadataPublishOccupied { .. } => {
+            crate::i18n::format("files-conflict-trash-record-taken", &[])
+        }
+        journal::InverseConflict::TrashMetadataPublishFailed { .. } => {
+            crate::i18n::format("files-conflict-trash-not-writable", &[])
+        }
+        journal::InverseConflict::TrashPublishSettlementUncertain { .. } => {
+            crate::i18n::format("files-conflict-trash-not-listed", &[])
+        }
         journal::InverseConflict::ParentUnavailable { parent } => crate::i18n::format(
-            "files-the-original-folder-is-no-longer-17ce2cfd",
-            &[("arg0", (parent.display()).to_string())],
+            "files-conflict-folder-gone",
+            &[("folder", shown_name(parent))],
         ),
-        journal::InverseConflict::TrashItemUnavailable { trashed_path, .. } => crate::i18n::format(
-            "files-the-trash-entry-at-is-no-a68f9a27",
-            &[("arg0", (trashed_path.display()).to_string())],
-        ),
+        journal::InverseConflict::TrashItemUnavailable { .. } => {
+            crate::i18n::format("files-conflict-not-in-trash", &[])
+        }
     }
 }
 

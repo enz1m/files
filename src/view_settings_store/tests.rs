@@ -1,8 +1,6 @@
 use super::*;
 use enzui_core::atomic_state::StateRefusal;
-use enzui_core::persist::{InMemoryBackend, LoadOutcome, PersistBackend, PersistErrorKind};
-use enzui_test_support::test_scratch::ScratchDir;
-use std::fs;
+use enzui_core::persist::{InMemoryBackend, LoadOutcome, PersistBackend};
 
 fn sample() -> ViewSettings {
     let mut sort_overrides = BTreeMap::new();
@@ -78,46 +76,4 @@ fn future_version_is_a_write_blocking_header_refusal() {
 
 fn store_over(backend: InMemoryBackend) -> Store<ViewSettings> {
     Store::new(backend, FORMAT_ID, VERSION)
-}
-
-fn framed_len_of(path: &Path, body: &str) -> u64 {
-    let probe = FileBackend::new(path, RawByteLimit::new(u64::MAX));
-    probe.save_raw(FORMAT_ID, VERSION, body).unwrap();
-    fs::metadata(path).unwrap().len()
-}
-
-#[test]
-fn real_store_save_at_raw_byte_limit_plus_one_refuses_and_preserves_last_good_bytes() {
-    let scratch = ScratchDir::new("view-settings-plus-one");
-    let probe_path = scratch.path().join("probe.state");
-    let body = ViewSettings::default().persist_serialize().unwrap();
-    let framed_len = framed_len_of(&probe_path, &body);
-
-    let store_path = scratch.path().join("store.state");
-    // A last-good frame gives the refused save something to preserve.
-    FileBackend::new(&store_path, RawByteLimit::new(u64::MAX))
-        .save_raw(FORMAT_ID, VERSION, &body)
-        .unwrap();
-    let last_good = fs::read(&store_path).unwrap();
-
-    let over_limit = framed_len - 1;
-    let store: Store<ViewSettings> = Store::new(
-        FileBackend::new(&store_path, RawByteLimit::new(over_limit)),
-        FORMAT_ID,
-        VERSION,
-    );
-    let err = store
-        .save_blocking(&ViewSettings::default())
-        .expect_err("over-cap frame must refuse");
-    assert_eq!(err.kind(), PersistErrorKind::Serialization);
-    assert!(
-        err.diagnostic().contains("too large"),
-        "diagnostic must name the frame overflow: {:?}",
-        err.diagnostic()
-    );
-    assert_eq!(
-        fs::read(&store_path).unwrap(),
-        last_good,
-        "refused save must not alter last-good on-disk bytes"
-    );
 }

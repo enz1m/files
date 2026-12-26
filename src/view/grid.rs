@@ -6,6 +6,7 @@ use enzui_core::drag_autoscroll::AutoScroll;
 use enzui_core::virtual_grid::TileGrid;
 use enzui_core::virtual_sequence::{Anchor, ItemProvider, PixelOverscan};
 use enzui_theme::EnzTheme;
+use enzui_theme::text_scale::{self, ui_px};
 use enzui_widgets::context_target::enz_context_target;
 use enzui_widgets::drag_autoscroll_host::enz_drag_autoscroll_host;
 use enzui_widgets::drag_drop_host::DragHostChannel;
@@ -50,7 +51,8 @@ pub(crate) fn zoomed_glyph_band(model: &Model, theme: &EnzTheme) -> f32 {
 // The minimum tile width at the grid's zoom level; only the glyph growth is
 // added, so the name keeps its width at every level.
 pub(crate) fn grid_tile_width(model: &Model, theme: &EnzTheme) -> f32 {
-    GRID_TILE_W + zoomed_glyph_size(model, theme) - tile_glyph_size(theme)
+    text_scale::effective().apply_px(GRID_TILE_W) + zoomed_glyph_size(model, theme)
+        - tile_glyph_size(theme)
 }
 
 // [`view`] registering on `channel`, whose host the caller places; see
@@ -286,11 +288,16 @@ fn searching_everywhere(model: &Model) -> bool {
 // The metadata band's height excluding the gap above, from the framework's
 // line-height ramp so a typography retune cannot clip the second line.
 pub(crate) fn grid_info_band(model: &Model) -> f32 {
-    grid_info_lines(model) as f32 * TextSize::Caption2.line_height_px()
+    grid_info_lines(model) as f32 * ui_px(TextSize::Caption2.line_height_px())
 }
 
 pub(crate) fn grid_tile_height(model: &Model, theme: &EnzTheme) -> f32 {
-    let zoomed = GRID_TILE_H + zoomed_glyph_band(model, theme) - tile_glyph_band(theme);
+    // Room for the name's two lines at the text size.
+    let name =
+        2.0 * TextSize::Caption.line_height_px() * enzui_theme::text_defaults::font_size_factor();
+    let zoomed = GRID_TILE_H + text_scale::effective().apply_px(name) - name
+        + zoomed_glyph_band(model, theme)
+        - tile_glyph_band(theme);
     let lines = grid_info_lines(model);
     if lines == 0 {
         zoomed
@@ -350,7 +357,7 @@ fn tile<'a>(
     if let Some(state) = model
         .inline_rename
         .as_ref()
-        .filter(|state| state.targets.first() == Some(&entry.path))
+        .filter(|state| state.edits(&entry.path))
     {
         // The rename field sits outside the pressable so it receives input.
         return container(

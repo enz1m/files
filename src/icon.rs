@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use enzui_icons::file_type::{FileTypeTable, icon_for_mime, tone_for_mime};
 use enzui_theme::Palette;
 use enzui_widgets::file_icon::{FileIconQuery, themed_file_icon, themed_icon};
+use enzui_widgets::file_preview::{EnzFilePreview, enz_file_preview};
 use enzui_widgets::icon::IconSource;
 use iced::Color;
 
@@ -373,25 +374,44 @@ pub(crate) fn row_file_icon<'a>(
     }
 }
 
-// The icon beside the Properties title.
-pub(crate) const PROPERTIES_ART: f32 = 48.0;
-
-// Theme artwork for the Properties title: the folder's icon, or the file's
-// type icon when the view draws theme art.
-pub(crate) fn properties_art(
-    model: &crate::model::Model,
-    info: &crate::model::PropertiesInfo,
-) -> Option<IconSource> {
-    if info.icon == "folder" {
-        return folder_art(&info.path, PROPERTIES_ART);
-    }
-    if !model.shared.colored_file_icons {
-        return None;
-    }
-    let query = if info.mime_type.is_empty() {
-        FileIconQuery::file_name(info.name.clone())
+// The icon beside a one-line row for an item known by name.
+pub(crate) fn line_file_icon<'a>(
+    name: &str,
+    is_dir: bool,
+) -> iced::Element<'a, crate::message::Msg> {
+    use enzui_widgets::icon_slot::enz_icon_slot;
+    const SIZE: f32 = 20.0;
+    let query = if is_dir {
+        FileIconQuery::directory()
     } else {
-        FileIconQuery::mime(info.mime_type.clone())
+        FileIconQuery::file_name(name)
     };
-    themed_file_icon(&query, PROPERTIES_ART)
+    match themed_file_icon(&query, SIZE) {
+        Some(art) => art.into_element(SIZE),
+        None => enz_icon_slot(query.glyph())
+            .icon_size(16.0)
+            .slot_width(SIZE)
+            .into_element(),
+    }
+}
+
+// A file's picture, or its icon as the listing draws it, for a dialog.
+pub(crate) fn item_preview(
+    model: &crate::model::Model,
+    path: &Path,
+    name: &str,
+    mime: &str,
+    is_dir: bool,
+) -> EnzFilePreview {
+    let query = if is_dir {
+        FileIconQuery::directory()
+    } else if mime.is_empty() {
+        FileIconQuery::file_name(name)
+    } else {
+        FileIconQuery::mime(mime)
+    };
+    enz_file_preview(query)
+        .thumbnail(model.dialog_preview(path))
+        .icon(is_dir.then(|| folder_art(path, 72.0)).flatten())
+        .themed(model.shared.colored_file_icons)
 }

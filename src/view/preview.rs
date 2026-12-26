@@ -65,7 +65,8 @@ fn preview_body<'a>(
                     "chevron-left",
                     Msg::PreviewPdfPage(id, page.index.saturating_sub(1))
                 )
-                .label(crate::i18n::tr("Previous page"))
+                .aria_label(crate::i18n::tr("Previous page"))
+                .tooltip("")
                 .enabled(page.index > 0 && pending.is_none())
                 .into_element(),
                 enz_text(crate::i18n::format(
@@ -80,7 +81,8 @@ fn preview_body<'a>(
                     "chevron-right",
                     Msg::PreviewPdfPage(id, page.index.saturating_add(1))
                 )
-                .label(crate::i18n::tr("Next page"))
+                .aria_label(crate::i18n::tr("Next page"))
+                .tooltip("")
                 .enabled(page.index + 1 < page.count && pending.is_none())
                 .into_element(),
             ]

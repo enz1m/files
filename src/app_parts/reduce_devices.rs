@@ -371,9 +371,24 @@ impl App {
                         mount: location.mount.clone(),
                     })
                     .collect();
+                let mounted = locations.iter().any(|next| {
+                    next.mount.is_some()
+                        && !self
+                            .model
+                            .storage_locations
+                            .iter()
+                            .any(|location| location.mount == next.mount)
+                });
                 self.model.storage_locations = locations;
                 self.follow_cloud_sign_in();
-                let refresh = Task::perform(load_drives(), Msg::DrivesLoaded);
+                let refresh = Task::batch([
+                    Task::perform(load_drives(), Msg::DrivesLoaded),
+                    if mounted {
+                        clean_unfinished_copies()
+                    } else {
+                        Task::none()
+                    },
+                ]);
                 if let Some((name, expected)) = departed {
                     if !expected {
                         self.post_status(
@@ -432,7 +447,18 @@ impl App {
             return Task::none();
         };
         if opening && let Some(root) = location.mount {
-            return self.nav_navigate_to(Msg::NavigateTo(root));
+            let nav = self.nav_navigate_to(Msg::NavigateTo(root));
+            if location
+                .service
+                .as_ref()
+                .is_some_and(|service| service.group.is_some())
+            {
+                let refresh = Task::perform(crate::server_link::refresh_once(), |shares| {
+                    shares.map_or(Msg::Noop, Msg::ServerSharesLoaded)
+                });
+                return Task::batch([nav, refresh]);
+            }
+            return nav;
         }
         if opening && location.kind == crate::desktop_storage::Kind::Phone && !location.can_mount {
             self.post_status(crate::i18n::tr("Phone storage support is unavailable. Unlock the phone and select File Transfer, or install the phone mount helper."), ToastTone::Info);

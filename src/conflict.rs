@@ -34,6 +34,7 @@ impl ConflictKind {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ConflictChoice {
     Skip,
+    KeepBoth,
     Replace,
     Merge,
     // Write to a destination planned as free, never replacing what is there.
@@ -149,6 +150,7 @@ pub(crate) struct MergeRemainder {
 pub(crate) struct PastePlan {
     // `(src, dst)` pairs whose destination is free.
     pub(crate) clear: Vec<(PathBuf, PathBuf)>,
+    // Free folder destinations whose bytes have to be copied.
     pub(crate) copy_folders: std::collections::BTreeSet<PathBuf>,
     // Destinations that already exist and need a decision.
     pub(crate) conflicts: Vec<Conflict>,
@@ -176,11 +178,22 @@ pub(crate) struct ResolvedItem {
 // Capture the undo identity on the transfer worker, before later items
 // or a conflict dialog can delay observation of the destination.
 fn moved_identity(outcome: &ItemOutcome, dst: &Path) -> Option<crate::journal::InodeIdent> {
-    if matches!(outcome, ItemOutcome::Moved) {
+    if matches!(outcome, ItemOutcome::Moved | ItemOutcome::Copied) {
         crate::journal::InodeIdent::of(dst).ok()
     } else {
         None
     }
+}
+
+// What the dialog shows of one side of a conflict, read when it was planned.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct ItemInfo {
+    pub(crate) is_dir: bool,
+    pub(crate) mime: String,
+    pub(crate) size: u64,
+    pub(crate) modified: Option<std::time::SystemTime>,
+    // The type and size of a file, or what a folder holds.
+    pub(crate) summary: String,
 }
 
 // One conflict awaiting a decision.
@@ -189,10 +202,10 @@ pub(crate) struct Conflict {
     pub(crate) src: PathBuf,
     pub(crate) dst: PathBuf,
     pub(crate) kind: ConflictKind,
-    // The existing destination, rendered on the `Original:` line.
-    pub(crate) dst_detail: String,
-    // The incoming source, rendered on the `New:` line.
-    pub(crate) src_detail: String,
+    // The existing destination, as the dialog shows it.
+    pub(crate) dst_info: ItemInfo,
+    // The incoming source, as the dialog shows it.
+    pub(crate) src_info: ItemInfo,
     // Found inside a merged folder rather than among the pasted items.
     pub(crate) nested: bool,
 }
@@ -206,7 +219,15 @@ impl Conflict {
     }
 }
 
-// A paused paste: the conflict currently on screen plus everything behind it.
+// An operation stopped at a question the person has not answered.
+pub(crate) struct WaitingConflict {
+    pub(crate) activity: crate::activity::FileActivity,
+    pub(crate) queue: ConflictQueue,
+    // The Trash entry being put back, for a restore.
+    pub(crate) restore: Option<crate::trash::TrashEntry>,
+}
+
+// A waiting paste: the conflict currently on screen plus everything behind it.
 #[derive(Clone, Debug)]
 pub(crate) struct ConflictQueue {
     // The destination directory, shown as "Destination folder".
@@ -224,8 +245,9 @@ pub(crate) struct ConflictQueue {
     // Cut source folders that merges left behind, deepest first, for removal
     // once their remaining entries are resolved.
     pub(crate) merged_sources: Vec<PathBuf>,
-    pub(crate) paused: bool,
     pub(crate) cancelled: bool,
+    // Top-level items of the whole paste, including ones a cancel left out.
+    pub(crate) planned: usize,
 }
 
 impl ConflictQueue {
@@ -241,7 +263,9 @@ impl ConflictQueue {
         plan: PastePlan,
         perform: &mut impl FnMut(&Path, &Path, ConflictChoice, ClipMode) -> ItemOutcome,
     ) -> Self {
+        let planned = plan.clear.len() + plan.conflicts.len() + plan.refused.len();
         let mut queue = Self::new(dest_dir, clip_mode, plan.conflicts);
+        queue.planned = planned;
         // Prepended: these precede every decision in resolution order.
         let mut moved: Vec<ResolvedItem> = Vec::with_capacity(plan.clear.len());
         for (src, dst) in plan.clear {
@@ -288,6 +312,7 @@ impl ConflictQueue {
         clip_mode: ClipMode,
         mut conflicts: Vec<Conflict>,
     ) -> Self {
+        let planned = conflicts.len();
         let current = if conflicts.is_empty() {
             None
         } else {
@@ -302,8 +327,8 @@ impl ConflictQueue {
             sticky: StickyDecision::default(),
             resolved: Vec::new(),
             merged_sources: Vec::new(),
-            paused: false,
             cancelled: false,
+            planned,
         }
     }
 
@@ -311,37 +336,14 @@ impl ConflictQueue {
         self.current.is_some()
     }
 
-    // The primary button's label for the current conflict, or `Replace` when empty.
-    pub(crate) fn primary_label(&self) -> &'static str {
-        self.current
-            .as_ref()
-            .map_or_else(|| crate::i18n::tr("Replace"), |c| c.kind.primary_label())
-    }
-
-    // The `1 of 3`-style position for the dialog subtitle.
-    pub(crate) fn position_label(&self) -> String {
-        let done = self.resolved.len();
-        let total = done + usize::from(self.current.is_some()) + self.remaining.len();
-        crate::i18n::format(
-            "files-of-f16446b9",
-            &[
-                ("arg0", (done + 1).to_string()),
-                ("arg1", (total.max(1)).to_string()),
-            ],
-        )
+    // Whether the conflict on screen is the whole operation, so that skipping
+    // it and cancelling mean the same.
+    pub(crate) fn is_single(&self) -> bool {
+        self.resolved.is_empty() && self.remaining.is_empty()
     }
 
     pub(crate) fn set_apply_to_all(&mut self, on: bool) {
         self.apply_to_all = on;
-    }
-
-    // Pauses the batch; the current conflict stays and the queue does not advance.
-    pub(crate) fn pause(&mut self) {
-        self.paused = true;
-    }
-
-    pub(crate) fn resume(&mut self) {
-        self.paused = false;
     }
 
     // Abandons the rest of the batch; already resolved items stay, as this is not
@@ -354,16 +356,12 @@ impl ConflictQueue {
 
     // Resolves the current conflict with `choice`, then advances.
     //
-    // `perform` runs the operation and reports the outcome. Does nothing while
-    // paused.
+    // `perform` runs the operation and reports the outcome.
     pub(crate) fn resolve(
         &mut self,
         choice: ConflictChoice,
         perform: &mut impl FnMut(&Path, &Path, ConflictChoice, ClipMode) -> ItemOutcome,
     ) {
-        if self.paused {
-            return;
-        }
         let Some(conflict) = self.current.take() else {
             return;
         };
@@ -373,11 +371,11 @@ impl ConflictQueue {
             self.sticky.record(conflict.kind, choice);
             self.apply_to_all = false;
         }
-        let outcome = self.perform_one(&conflict, choice, perform);
+        let (dst, outcome) = self.perform_one(&conflict, choice, perform);
         self.resolved.push(ResolvedItem {
-            moved_identity: moved_identity(&outcome, &conflict.dst),
+            moved_identity: moved_identity(&outcome, &dst),
             src: conflict.src,
-            dst: conflict.dst,
+            dst,
             outcome,
             nested: conflict.nested,
         });
@@ -392,11 +390,11 @@ impl ConflictQueue {
             match self.sticky.resolve(next.kind) {
                 Some(choice) => {
                     self.remaining.remove(0);
-                    let outcome = self.perform_one(&next, choice, perform);
+                    let (dst, outcome) = self.perform_one(&next, choice, perform);
                     self.resolved.push(ResolvedItem {
-                        moved_identity: moved_identity(&outcome, &next.dst),
+                        moved_identity: moved_identity(&outcome, &dst),
                         src: next.src,
-                        dst: next.dst,
+                        dst,
                         outcome,
                         nested: next.nested,
                     });
@@ -419,11 +417,20 @@ impl ConflictQueue {
         conflict: &Conflict,
         choice: ConflictChoice,
         perform: &mut impl FnMut(&Path, &Path, ConflictChoice, ClipMode) -> ItemOutcome,
-    ) -> ItemOutcome {
+    ) -> (PathBuf, ItemOutcome) {
         if choice == ConflictChoice::Skip {
-            return ItemOutcome::Skipped;
+            return (conflict.dst.clone(), ItemOutcome::Skipped);
         }
-        match perform(&conflict.src, &conflict.dst, choice, self.clip_mode) {
+        let (target_dst, effective_choice) = if choice == ConflictChoice::KeepBoth {
+            let parent = conflict.dst.parent().unwrap_or(&self.dest_dir);
+            (
+                unique_sibling_path(&conflict.src, parent),
+                ConflictChoice::Place,
+            )
+        } else {
+            (conflict.dst.clone(), choice)
+        };
+        let outcome = match perform(&conflict.src, &target_dst, effective_choice, self.clip_mode) {
             cancelled @ ItemOutcome::Cancelled { .. } => {
                 self.cancel();
                 cancelled
@@ -434,7 +441,8 @@ impl ConflictQueue {
                 ItemOutcome::Merged
             }
             outcome => outcome,
-        }
+        };
+        (target_dst, outcome)
     }
 
     // Counts top-level items whose destination was actually changed.
@@ -461,7 +469,12 @@ impl ConflictQueue {
 
     pub(crate) fn summary(&self) -> String {
         if self.cancelled {
-            return crate::i18n::tr("Paste cancelled").to_owned();
+            let done = self.completed_items();
+            return if done == 0 && self.changed_anything() {
+                stopped_partly(self.clip_mode)
+            } else {
+                stopped(self.clip_mode, done, self.planned)
+            };
         }
         let moved = self
             .resolved
@@ -542,6 +555,31 @@ impl ConflictQueue {
     }
 }
 
+// The message for a cancelled paste, naming how much of it was done.
+pub(crate) fn stopped(mode: ClipMode, done: usize, planned: usize) -> String {
+    let id = match (mode, done) {
+        (ClipMode::Cut, 0) => "files-stopped-nothing-moved",
+        (ClipMode::Copy, 0) => "files-stopped-nothing-copied",
+        (ClipMode::Cut, _) => "files-stopped-moved",
+        (ClipMode::Copy, _) => "files-stopped-copied",
+    };
+    crate::i18n::format(
+        id,
+        &[("done", done.to_string()), ("total", planned.to_string())],
+    )
+}
+
+// A merge was stopped after some of the folder's contents had landed.
+fn stopped_partly(mode: ClipMode) -> String {
+    crate::i18n::format(
+        match mode {
+            ClipMode::Cut => "files-stopped-partly-moved",
+            ClipMode::Copy => "files-stopped-partly-copied",
+        },
+        &[],
+    )
+}
+
 // Classifies a `src` / `dst` pair. Reads the filesystem, so `services` calls it.
 pub(crate) fn classify(src: &Path, dst: &Path) -> ConflictKind {
     // A link to a folder is not a folder to merge: merging through it would
@@ -557,6 +595,37 @@ pub(crate) fn classify(src: &Path, dst: &Path) -> ConflictKind {
 pub(crate) fn is_real_dir(path: &Path) -> bool {
     path.symlink_metadata()
         .is_ok_and(|metadata| metadata.is_dir())
+}
+
+// First free numbered sibling in `dest_dir` for keeping both entries.
+pub(crate) fn unique_sibling_path(src: &Path, dest_dir: &Path) -> PathBuf {
+    let name = src.file_name().map_or_else(
+        || "Copy".to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    );
+    let is_dir = is_real_dir(src);
+    let stem = if is_dir {
+        name.as_str().into()
+    } else {
+        src.file_stem()
+            .map_or_else(|| name.as_str().into(), |stem| stem.to_string_lossy())
+    };
+    let extension = (!is_dir)
+        .then(|| src.extension().map(|extension| extension.to_string_lossy()))
+        .flatten();
+
+    (2..)
+        .map(|index| {
+            let candidate = match extension.as_deref() {
+                Some(extension) if !extension.is_empty() => {
+                    format!("{stem} ({index}).{extension}")
+                }
+                _ => format!("{stem} ({index})"),
+            };
+            dest_dir.join(candidate)
+        })
+        .find(|candidate| candidate.symlink_metadata().is_err())
+        .expect("an unbounded numeric suffix must eventually be free")
 }
 
 #[cfg(test)]

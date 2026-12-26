@@ -1,308 +1,282 @@
 // Conflicts, open-with, attach, downloads, matching, activity, shortcuts.
 
 use super::*;
+use enzui_theme::text_scale::ui_px;
 use iced::widget::column;
+
+// Keep both has the first focus, so Enter never replaces anything.
+pub(crate) fn keep_both_id() -> iced::advanced::widget::Id {
+    iced::advanced::widget::Id::new("files-app-conflict-keep-both")
+}
+
+// One side of a conflict: where it is, when it changed and what it is.
+fn conflict_card(
+    model: &Model,
+    heading: String,
+    path: &std::path::Path,
+    name: &str,
+    info: &crate::conflict::ItemInfo,
+) -> enzui_widgets::EnzFileCard {
+    enz_file_card(
+        heading,
+        crate::icon::item_preview(model, path, name, &info.mime, info.is_dir),
+    )
+    .detail(
+        info.modified
+            .map(crate::services::format_time)
+            .unwrap_or_default(),
+    )
+    .detail(info.summary.clone())
+}
 
 // The conflict-resolution dialog.
 //
-// The primary label and message both derive from the conflict kind, so `Merge`
-// and `Replace` always match their operation.
+// The replacing button's label and message both derive from the conflict kind,
+// so `Merge` and `Replace` always match their operation.
 pub(crate) fn conflicts<'a>(
-    theme: &EnzTheme,
+    model: &Model,
     queue: &crate::conflict::ConflictQueue,
     busy: bool,
-    window: Size,
 ) -> Element<'a, Msg> {
-    use crate::conflict::ConflictChoice;
+    use crate::conflict::{ClipMode, ConflictChoice};
 
-    let sp = &theme.spacing;
     let Some(current) = queue.current.as_ref() else {
-        return iced::widget::Space::new().into();
+        return Space::new().into();
     };
-    let checkbox_tokens = CheckboxTokens::from_palette(&theme.palette);
-
-    let comparison = reflow_pair(
-        enz_labeled_content_compact(crate::i18n::tr("Existing"))
-            .value(current.dst_detail.clone())
-            .into_element(),
-        enz_labeled_content_compact(crate::i18n::tr("Incoming"))
-            .value(current.src_detail.clone())
-            .into_element(),
-        360.0,
-        PairArm {
-            spacing: sp.md(),
-            leading_width: Length::Fill,
-            ..PairArm::default()
-        },
-        PairArm {
-            spacing: sp.sm(),
-            ..PairArm::default()
-        },
+    let name = current.name();
+    let folder = current.dst.parent().unwrap_or(&queue.dest_dir);
+    let folder = folder
+        .file_name()
+        .map_or_else(|| folder.to_string_lossy(), |name| name.to_string_lossy())
+        .into_owned();
+    let restoring = model.pending_trash_restore.is_some();
+    let merging = current.kind.is_merge();
+    let incoming = match queue.clip_mode {
+        _ if restoring => crate::i18n::tr("From the Trash"),
+        ClipMode::Copy => crate::i18n::tr("The one you’re copying"),
+        ClipMode::Cut => crate::i18n::tr("The one you’re moving"),
+    };
+    let comparison = enz_file_comparison(
+        conflict_card(
+            model,
+            crate::i18n::format("files-conflict-already-in", &[("folder", folder)]),
+            &current.dst,
+            &name,
+            &current.dst_info,
+        ),
+        conflict_card(
+            model,
+            incoming.to_owned(),
+            &current.src,
+            &name,
+            &current.src_info,
+        ),
     );
-    let comparison: Element<'a, Msg> = enz_surface(comparison)
-        .fill_width()
-        .tone(SurfaceTone::SurfaceAlt)
-        .radius_resolved(|theme| {
-            enzui_widgets::theme_lookup::shape_radius(theme, |shape| shape.card).into()
-        })
-        .padding(sp.sm())
-        .into_element();
-
-    let apply_all = enz_checkbox(
-        queue.apply_to_all,
-        crate::i18n::tr("Apply to all remaining conflicts"),
-        Msg::SetApplyToAllConflicts,
-    )
-    .tokens(checkbox_tokens)
-    .into_element();
-
-    let mut body = column![
-        enz_text(crate::i18n::format(
-            "files-already-exists-f61b07b3",
-            &[("arg0", current.name())]
-        ))
-        .size(TextSize::Body)
-        .into_element(),
-        enz_labeled_content_compact(crate::i18n::tr("Destination folder"))
-            .value(
-                current
-                    .dst
-                    .parent()
-                    .unwrap_or(&queue.dest_dir)
-                    .display()
-                    .to_string(),
-            )
-            .into_element(),
-        enz_text(queue.position_label())
-            .size(TextSize::Footnote)
-            .tone(TextTone::Muted)
-            .into_element(),
-        comparison,
-    ]
-    .spacing(sp.sm())
-    .width(Length::Fill);
+    let mut body = column![comparison]
+        .spacing(SpaceToken::Lg.px())
+        .width(Length::Fill);
     if !queue.remaining.is_empty() {
-        body = body.push(apply_all);
+        body = body.push(
+            enz_checkbox(
+                queue.apply_to_all,
+                crate::i18n::tr("Apply to all remaining conflicts"),
+                Msg::SetApplyToAllConflicts,
+            )
+            .enabled(!busy)
+            .into_element(),
+        );
     }
-    let body = body.into();
-
-    let mut actions = vec![Action::new(
-        crate::i18n::tr("Cancel"),
-        ButtonKind::Quiet,
-        Msg::CancelConflicts,
-    )];
-    // Only the opposite of the current pause state is offered.
-    if queue.paused {
-        actions.push(Action::new(
-            crate::i18n::tr("Resume"),
-            ButtonKind::Accent,
-            Msg::ResumeConflicts,
+    // A running copy can still be cancelled between files.
+    let stop = !busy || queue.clip_mode == ClipMode::Copy;
+    let mut dialog = enz_task_dialog(crate::i18n::format(
+        if merging {
+            "files-conflict-merge"
+        } else {
+            "files-conflict-replace"
+        },
+        &[("name", name)],
+    ))
+    .width(CONFLICT_WIDTH)
+    .content(body);
+    if merging {
+        dialog = dialog.subtitle(crate::i18n::tr(
+            "Merging adds what’s inside to the folder that is already there.",
         ));
+    }
+    dialog = if queue.is_single() {
+        dialog.action(dialog_action(crate::i18n::tr("Cancel"), Msg::CancelConflicts).enabled(stop))
     } else {
-        actions.push(Action::new(
-            crate::i18n::tr("Pause"),
-            ButtonKind::Quiet,
-            Msg::PauseConflicts,
-        ));
-        actions.push(Action::new(
-            crate::i18n::tr("Skip"),
-            ButtonKind::Quiet,
-            Msg::ResolveConflict(ConflictChoice::Skip),
-        ));
-        actions.push(Action::new(
-            // Through the queue, so the label and choice read the same kind.
-            queue.primary_label(),
-            ButtonKind::Accent,
-            Msg::ResolveConflict(ConflictChoice::primary_for(current.kind)),
-        ));
-    }
-
-    for action in &mut actions {
-        action.enabled &= !busy
-            || (queue.clip_mode == crate::conflict::ClipMode::Copy
-                && matches!(action.message, Msg::CancelConflicts));
-    }
-    present(
-        theme,
-        crate::i18n::tr("File conflict"),
-        body,
-        actions,
-        window,
-    )
+        dialog
+            .action(
+                dialog_action(
+                    match queue.clip_mode {
+                        ClipMode::Copy => crate::i18n::tr("Stop copying"),
+                        ClipMode::Cut => crate::i18n::tr("Stop moving"),
+                    },
+                    Msg::CancelConflicts,
+                )
+                .leading()
+                .enabled(stop),
+            )
+            .action(
+                dialog_action(
+                    crate::i18n::tr("Skip"),
+                    Msg::ResolveConflict(ConflictChoice::Skip),
+                )
+                .enabled(!busy),
+            )
+    };
+    dialog
+        .action(
+            dialog_action(
+                current.kind.primary_label(),
+                Msg::ResolveConflict(ConflictChoice::primary_for(current.kind)),
+            )
+            .enabled(!busy),
+        )
+        .action(
+            dialog_action(
+                crate::i18n::tr("Keep both"),
+                Msg::ResolveConflict(ConflictChoice::KeepBoth),
+            )
+            .kind(ButtonKind::Accent)
+            .enabled(!busy)
+            .id(keep_both_id()),
+        )
+        .into_surface()
 }
 
+const CONFLICT_WIDTH: f32 = 460.0;
+
+const OPEN_WITH_WIDTH: f32 = 480.0;
+// What the dialog and the window around it need besides the list of apps:
+// distances, and what grows with the text.
+const OPEN_WITH_SPACES: f32 = 208.0;
+const OPEN_WITH_TEXT: f32 = 100.0;
+// The subtitle's second line in a narrow window.
+const OPEN_WITH_SECOND_LINE: f32 = 20.0;
+// Below this width the buttons are stacked and the check box takes two lines.
+const OPEN_WITH_BUTTONS: f32 = 370.0;
+const OPEN_WITH_STACKED_BUTTONS: f32 = 110.0;
+const OPEN_WITH_PICTURE: f32 = 40.0;
+
 pub(crate) fn open_with<'a>(
-    theme: &EnzTheme,
+    model: &Model,
     state: &'a crate::open_with::OpenWithState,
     window: Size,
 ) -> Element<'a, Msg> {
-    use crate::open_with::{behavior_from_index, behavior_index};
-
-    let sp = &theme.spacing;
-    let radio_tokens = RadioTokens::from_palette(&theme.palette);
-
-    // One subtitle names the file; the dialog title already says "Open With".
-    let header = enz_text(state.chooser_subtitle())
-        .size(TextSize::Footnote)
-        .tone(TextTone::Muted)
-        .into_element();
-
-    // One compact row per application: its icon, its name, and what it is
-    // to this file.
-    let mut chooser = column![].spacing(2.0).width(Length::Fill);
-    use crate::open_with::{CandidateIcon, CandidateState};
-    match &state.candidate_state {
-        CandidateState::Loading => {
-            chooser = chooser.push(
-                enz_text(crate::i18n::tr("Finding installed applications\u{2026}"))
-                    .size(TextSize::Caption)
-                    .tone(TextTone::Muted)
-                    .into_element(),
-            );
-        }
-        CandidateState::Empty => {
-            chooser = chooser.push(
-                enz_text(crate::i18n::format(
-                    "files-no-installed-applications-advertise-support-for-8c46555f",
-                    &[("arg0", (state.mime).clone())],
+    let picture = state.files.last().map(|path| {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        crate::icon::item_preview(model, path, &name, &state.mime, false)
+            .icon_size(ui_px(OPEN_WITH_PICTURE))
+            .width(ui_px(OPEN_WITH_PICTURE))
+            .height(ui_px(OPEN_WITH_PICTURE))
+            .into_element()
+    });
+    let mut dialog = enz_task_dialog(state.title())
+        .subtitle(state.subtitle())
+        .width(OPEN_WITH_WIDTH);
+    if let Some(picture) = picture {
+        dialog = dialog.leading(picture);
+    }
+    dialog = match &state.command {
+        Some(command) => dialog
+            .content(
+                enz_text_field(
+                    crate::i18n::tr("Command"),
+                    "gimp --new-instance",
+                    command,
+                    |command| Msg::SetOpenWithCommand(Some(command)),
+                )
+                .on_submit(Msg::ConfirmOpenWith)
+                .id(iced::advanced::widget::Id::new(
+                    crate::open_with::COMMAND_ID,
                 ))
-                .size(TextSize::Caption)
-                .tone(TextTone::Muted)
                 .into_element(),
-            );
-        }
-        CandidateState::Unavailable(reason) => {
-            chooser = chooser.push(
-                enz_text(reason)
-                    .size(TextSize::Caption)
-                    .tone(TextTone::Danger)
-                    .into_element(),
-            );
-        }
-        CandidateState::Ready => {}
-    }
-    if let Some(notice) = &state.default_notice {
-        chooser = chooser.push(
-            enz_text(notice)
-                .size(TextSize::Caption)
-                .tone(TextTone::Warning)
-                .into_element(),
-        );
-    }
-    const APP_ICON: f32 = 24.0;
-    for (i, cand) in state.candidates.iter().enumerate() {
-        let selected = state.selected == Some(i);
-        let mut icon = enzui_widgets::icon_slot::enz_icon_slot("app-window")
-            .icon_size(if cand.icon.is_some() { APP_ICON } else { 20.0 })
-            .slot_width(APP_ICON)
-            .slot_height(APP_ICON);
-        icon = match &cand.icon {
-            Some(CandidateIcon::Svg(handle)) => icon.icon_source(handle.clone()),
-            Some(CandidateIcon::Raster(handle)) => icon.icon_source(handle.clone()),
-            None => icon,
-        };
-        let icon: Element<'a, Msg> = icon.into();
-        let role = if cand.is_default {
-            Some(crate::i18n::tr("Default"))
-        } else if cand.as_text {
-            Some(crate::i18n::tr("Opens it as text"))
-        } else {
-            None
-        };
-        let mut text = column![
-            enz_text(cand.name.clone())
-                .size(TextSize::Body)
-                .single_line_elided()
-                .into_element()
-        ]
-        .width(Length::Fill);
-        if let Some(role) = role {
-            text = text.push(
-                enz_text(role)
-                    .size(TextSize::Caption)
-                    .tone(TextTone::Muted)
-                    .into_element(),
-            );
-        }
-        let mut content = row![icon, text]
-            .mirrored(crate::i18n::rtl())
-            .spacing(sp.sm())
-            .align_y(iced::Alignment::Center);
-        if selected {
-            content = content.push(
-                enzui_widgets::icon::enz_icon("check")
-                    .size(16.0)
-                    .into_element(),
-            );
-        }
-        chooser = chooser.push(
-            enzui_widgets::list_row_surface::enz_list_row_surface(
-                content,
-                Msg::SelectOpenCandidate(i),
             )
-            .selectable(true)
-            .selected(selected)
-            .row_height(44.0)
-            .label(cand.rendered_name().to_owned())
-            .id_prefix(format!("files-app-open-with-{i}"))
-            .into_element(),
-        );
-    }
-    // A long list scrolls inside the dialog instead of stretching it: up to
-    // seven rows show, plus any status line above them.
-    let chooser: Element<'a, Msg> = if state.candidates.len() > 7 {
-        iced::widget::container(
-            enzui_widgets::scroll_view::enz_scroll_view(chooser).width(Length::Fill),
-        )
-        .height(Length::Fixed(7.0 * 46.0))
-        .into()
-    } else {
-        chooser.into()
+            .action(
+                dialog_action(
+                    crate::i18n::tr("Choose an app"),
+                    Msg::SetOpenWithCommand(None),
+                )
+                .kind(ButtonKind::Quiet)
+                .leading(),
+            ),
+        None => dialog.content(open_with_apps(state, window)).action(
+            dialog_action(
+                // The longer label leaves no room for the other buttons.
+                if window.width < ui_px(OPEN_WITH_WIDTH) {
+                    crate::i18n::tr("Command…")
+                } else {
+                    crate::i18n::tr("Use a command…")
+                },
+                Msg::SetOpenWithCommand(Some(String::new())),
+            )
+            .kind(ButtonKind::Quiet)
+            .leading(),
+        ),
     };
-
-    let behavior = enz_radio_group(
-        crate::i18n::tr("Open Behavior"),
-        crate::i18n::radio_labels("behavior"),
-        Some(behavior_index(state.behavior)),
-        |i| Msg::SetOpenBehavior(behavior_from_index(i)),
-    )
-    .orientation(Orientation::Vertical)
-    .spacing(sp.xs())
-    .tokens(radio_tokens)
-    .option_id_prefix("files-app-open-behavior")
-    .into_element();
-
-    let custom = enz_preferences_row(crate::i18n::tr("Or type a command"))
-        .entry(
-            &state.custom_command,
-            "e.g. vim %f",
-            Msg::OpenWithCommandChanged,
+    dialog
+        .action(dialog_action(crate::i18n::tr("Cancel"), Msg::CloseOpenWith))
+        .action(
+            dialog_action(crate::i18n::tr("Open"), Msg::ConfirmOpenWith)
+                .kind(ButtonKind::Accent)
+                .enabled(state.can_open()),
         )
+        .into_surface()
+}
+
+fn open_with_apps(state: &crate::open_with::OpenWithState, window: Size) -> Element<'_, Msg> {
+    if let Some(failure) = &state.failure {
+        return enzui_widgets::status_page::enz_status_page(crate::i18n::tr(
+            "The installed apps couldn’t be read",
+        ))
+        .description(failure.clone())
+        .icon("triangle-alert")
+        .compact(true)
         .into_element();
-
-    let body: Element<'a, Msg> = column![header, chooser, behavior, custom]
-        .spacing(sp.md())
-        .width(Length::Fill)
-        .into();
-
-    present(
-        theme,
-        crate::i18n::tr("Open With"),
-        body,
-        vec![
-            Action::new(
-                crate::i18n::tr("Cancel"),
-                ButtonKind::Quiet,
-                Msg::CloseOpenWith,
-            ),
-            Action::new(
-                crate::i18n::tr("Open"),
-                ButtonKind::Accent,
-                Msg::ConfirmOpenWith,
-            ),
-        ],
-        window,
+    }
+    let mut height = window.height - OPEN_WITH_SPACES - ui_px(OPEN_WITH_TEXT);
+    if window.width < ui_px(OPEN_WITH_WIDTH) {
+        height -= ui_px(OPEN_WITH_SECOND_LINE);
+    }
+    if window.width < ui_px(OPEN_WITH_BUTTONS) {
+        height -= ui_px(OPEN_WITH_STACKED_BUTTONS);
+    }
+    let apps = enzui_widgets::app_chooser::enz_app_chooser(
+        crate::open_with::CHOOSER_ID,
+        &state.apps,
+        Msg::OpenWithChooser,
     )
+    .loading(state.loading)
+    .max_height(height)
+    .into_element();
+    let divider = enzui_widgets::divider::enz_divider().into_element();
+    if !state.can_remember() {
+        return column![apps, Space::new().height(SpaceToken::Sm.px()), divider]
+            .width(Length::Fill)
+            .into();
+    }
+    let always = enz_checkbox(
+        state.always,
+        crate::i18n::format(
+            "files-open-with-always",
+            &[("kind", state.apps.kind().to_owned())],
+        ),
+        Msg::SetOpenWithAlways,
+    )
+    .wrap(true)
+    .enabled(state.can_open())
+    .into_element();
+    column![
+        apps,
+        Space::new().height(SpaceToken::Sm.px()),
+        divider,
+        Space::new().height(SpaceToken::Md.px()),
+        always,
+    ]
+    .width(Length::Fill)
+    .into()
 }
 
 // The Attach network location dialog.
@@ -790,7 +764,7 @@ pub(crate) fn all_activity<'a>(
                         Msg::ActivityControl(key, control),
                     )
                     .aria_label(control.label())
-                    .tooltip(control.label()),
+                    .tooltip(crate::view::hint(icon, &control.label())),
                 );
             }
             let content = iced::widget::row![lines, buttons]

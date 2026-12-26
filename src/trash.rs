@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::io;
+use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 
 // Which side holds bytes when a trash publication fails after the payload
@@ -501,6 +502,11 @@ pub(crate) fn move_to_trash_as(
             .map_or_else(|_| recorded.to_path_buf(), |parent| parent.join(name)),
         _ => recorded.to_path_buf(),
     };
+    if !is_home && is_without_trash(&orig_abs) {
+        return Err(TrashError::Io(
+            crate::i18n::tr("That cannot be done in this location").to_owned(),
+        ));
+    }
     let encoded_path = if is_home {
         percent_encode_path(&orig_abs)
     } else {
@@ -969,7 +975,7 @@ pub(crate) fn permanent_delete_batch(sources: &[PathBuf]) -> PermanentDeleteOutc
 
 // Permanently deletes Trash entries through the root fds retained at boot.
 //
-// Each unlink is `unlinkat` narrowed to the inode identity captured through
+// Each removal is `unlinkat` narrowed to the inode identity captured through
 // the retained fd. An entry without a retained root, whose root fails
 // revalidation, or whose identity changed is refused and left untouched, so
 // a path substitution under `<trash>` cannot redirect the delete.
@@ -1035,12 +1041,17 @@ pub(crate) fn permanent_delete_batch_descriptor_bound(
                 continue;
             }
         };
-        // A folder goes with everything in it, each name still the one observed.
         let removed = match files_root.unlink_entry_if_identity(payload_name, payload_ident) {
-            Err(err) if err.raw_os_error() == Some(libc::EISDIR) => files_root
-                .ordinary_directory()
-                .and_then(|dir| dir.remove_tree_if_identity(payload_name, payload_ident)),
-            other => other,
+            Err(err) if err.kind() == io::ErrorKind::IsADirectory => {
+                files_root.ordinary_directory().and_then(|directory| {
+                    remove_tree::remove_tree_if_identity(
+                        directory.as_fd(),
+                        payload_name,
+                        payload_ident,
+                    )
+                })
+            }
+            outcome => outcome,
         };
         match removed {
             Ok(true) => {
@@ -1074,6 +1085,8 @@ mod listing;
 #[path = "trash/migrate.rs"]
 mod migrate;
 pub(crate) use migrate::migrate_private_trash;
+#[path = "trash/remove_tree.rs"]
+mod remove_tree;
 #[path = "trash/restore.rs"]
 mod restore;
 
@@ -1084,8 +1097,8 @@ use listing::try_admit_trash_root;
 pub(crate) use listing::{AUTO_EMPTY_DAYS, list_trash, list_trash_roots};
 pub(crate) use listing::{
     DeleteItem, DeleteRequest, MAX_CANDIDATES_SCANNED, MAX_RETAINED_TRASH_ENTRIES, TrashEntry,
-    TrashListing, TrashPayload, delete_trash_entries, empty_expired, list_trash_with_mounts,
-    try_admit_existing_trash_root,
+    TrashListing, TrashPayload, delete_trash_entries, empty_expired, is_without_trash,
+    list_trash_with_mounts, try_admit_existing_trash_root,
 };
 pub(crate) use restore::{PublishError, RestoreError, RetireError, restore_without_replacing};
 pub(crate) use restore::{

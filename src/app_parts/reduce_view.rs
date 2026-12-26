@@ -92,7 +92,7 @@ impl App {
             model::ViewMode::Grid => self.model.grid_scroll_y,
         };
         let viewport =
-            (self.window_height - enzui_widgets::title_bar::DEFAULT_TITLEBAR_HEIGHT).max(120.0);
+            (self.window_height - enzui_widgets::title_bar::titlebar_height()).max(120.0);
         let active = self.model.selection.active().and_then(|path| {
             self.model
                 .projected_entries()
@@ -430,6 +430,7 @@ impl App {
                 }
                 // Superseded by user edits, not refused, so no toast.
                 if moved {
+                    self.restored_folder = Some(self.model.cwd.clone());
                     let screen = self.model.screen.clone();
                     return self.after_screen_change(screen);
                 }
@@ -466,8 +467,6 @@ impl App {
         };
         let was_open = self.model.view_settings_open;
         self.model.view_settings_open = !was_open;
-        // Settings open on the page list in a narrow window.
-        self.model.settings_page_open = false;
         self.close_settings_subpages();
         if was_open {
             // Closing without Apply discards plugin-setting edits.
@@ -485,6 +484,9 @@ impl App {
             unreachable!("misrouted message in view_view_settings_exit_settled");
         };
         settings_surface::finish_exit(self, key);
+        if !self.model.view_settings_open {
+            self.model.shared.extensions.pending = None;
+        }
         Task::none()
     }
 
@@ -525,11 +527,21 @@ impl App {
         Task::none()
     }
 
-    // Leaves any extension or Downloads settings subpage and any shortcut
+    // Closes the extension or Downloads settings and drops what was not saved.
+    pub(crate) fn close_extension_settings(&mut self) {
+        if std::mem::take(&mut self.model.downloads_settings_open) {
+            self.model.shared.downloads.reset_settings_draft();
+        }
+        if let Some(id) = self.model.extension_expanded.take() {
+            self.model.shared.extensions.drafts.remove(&id);
+        }
+    }
+
+    // Leaves any extension or Downloads settings and any shortcut
     // recording.
     fn close_settings_subpages(&mut self) {
-        self.model.extension_expanded = None;
-        self.model.downloads_settings_open = false;
+        self.close_extension_settings();
+        self.model.shared.extensions.pending = None;
         self.model.shortcut_capture = None;
         self.model.shortcut_feedback = None;
     }
@@ -541,7 +553,6 @@ impl App {
         // Unknown page ids are ignored.
         if let Some(section) = model::SettingsSection::from_id(&id) {
             self.model.settings_page = section;
-            self.model.settings_page_open = true;
             // A page opens at its top level, not inside a subpage left open.
             self.close_settings_subpages();
         }
@@ -557,9 +568,7 @@ impl App {
         match services::build_properties(&path) {
             Ok(info) => {
                 let needs_recursive = info.recursive_size_pending();
-                // Permissions start folded: most visits want the size and
-                // dates. An Apply re-read keeps whatever the user opened.
-                self.model.properties_perms_expanded = false;
+                self.model.properties_page = 0;
                 self.model.open_properties(info);
                 if needs_recursive {
                     let walk_path = path.clone();
@@ -576,14 +585,6 @@ impl App {
             }
             Err(_) => Task::none(),
         }
-    }
-
-    pub(crate) fn view_toggle_permissions_section(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::TogglePermissionsSection(open) = message else {
-            unreachable!("misrouted message in view_toggle_permissions_section");
-        };
-        self.model.properties_perms_expanded = open;
-        Task::none()
     }
 
     pub(crate) fn view_toggle_permission_bit(&mut self, message: Msg) -> Task<Msg> {
@@ -632,23 +633,19 @@ impl App {
         let Msg::BeginBulkRename = message else {
             unreachable!("misrouted message in view_begin_bulk_rename");
         };
-        let targets = self.model.bulk_rename_targets();
-        if targets.is_empty() {
+        let paths = self.model.bulk_rename_targets();
+        if paths.is_empty() {
             // Nothing selected: never rename the whole folder by accident.
             return Task::none();
         }
-        let occupied = services::occupied_siblings(&targets);
+        let occupied = services::occupied_siblings(&paths);
+        let targets = self.model.rename_targets();
         let state = bulk_rename::BulkRename::new(targets, occupied);
         // One row renames in place; several keep the rule dialog.
         if state.is_single() && !crate::services::is_virtual(&self.model.cwd) {
             // The name is selected up to its extension, so typing replaces
             // the name and keeps the type.
-            let is_dir = state.targets.first().is_some_and(|path| {
-                self.model
-                    .entries
-                    .iter()
-                    .any(|entry| entry.path == *path && entry.kind == model::EntryKind::Dir)
-            });
+            let is_dir = state.plan().rows.first().is_some_and(|row| row.is_dir);
             let end = name_stem_end(&state.direct, is_dir);
             self.model.inline_rename = Some(state);
             self.model.inline_rename_blurred = false;
@@ -673,7 +670,7 @@ impl App {
             unreachable!("misrouted message in view_inline_rename_changed");
         };
         if let Some(state) = self.model.inline_rename.as_mut() {
-            state.direct = name;
+            state.set_direct(name);
         }
         Task::none()
     }
@@ -694,7 +691,19 @@ impl App {
             return self.update(Msg::CancelInlineRename);
         }
         if !state.can_apply() {
-            // Blocked: the field shows why and stays open for a fix.
+            // Blocked: the field stays open for a fix. Its row has no room for
+            // the reason, so a toast gives it.
+            let reason = match plan.rows.first().map(|row| row.status) {
+                Some(bulk_rename::RenameStatus::Illegal) => {
+                    Some(crate::i18n::format("files-name-has-slash", &[]))
+                }
+                status => status
+                    .and_then(bulk_rename::RenameStatus::notice)
+                    .map(str::to_owned),
+            };
+            if let Some(reason) = reason {
+                self.post_status(reason, ToastTone::Warning);
+            }
             return Task::none();
         }
         let operations = plan.operations();
@@ -747,9 +756,9 @@ impl App {
         };
         // Return focus to the row the edit replaced.
         match state.targets.first() {
-            Some(path) => iced::widget::operation::focus(match self.model.view_mode {
-                model::ViewMode::List => context_menu::list_row_id(path),
-                model::ViewMode::Grid => context_menu::grid_tile_id(path),
+            Some(target) => iced::widget::operation::focus(match self.model.view_mode {
+                model::ViewMode::List => context_menu::list_row_id(&target.path),
+                model::ViewMode::Grid => context_menu::grid_tile_id(&target.path),
             }),
             None => Task::none(),
         }
@@ -763,94 +772,13 @@ impl App {
         Task::none()
     }
 
-    pub(crate) fn view_set_bulk_rename_mode(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::SetBulkRenameMode(mode) = message else {
-            unreachable!("misrouted message in view_set_bulk_rename_mode");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.mode = mode;
-        }
-        Task::none()
-    }
-
     pub(crate) fn view_bulk_rename_direct_changed(&mut self, message: Msg) -> Task<Msg> {
         let Msg::BulkRenameDirectChanged(v) = message else {
             unreachable!("misrouted message in view_bulk_rename_direct_changed");
         };
         if let Some(b) = self.model.bulk_rename.as_mut() {
-            // Stored verbatim; `plan()` trims, so whitespace is blocked, not edited away.
-            b.direct = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_find_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenameFindChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_find_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.find = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_replace_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenameReplaceChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_replace_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.replace = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_template_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenameTemplateChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_template_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.template = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_start_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenameStartChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_start_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            // Stored verbatim; `0` is honoured literally.
-            b.start = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_step_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenameStepChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_step_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.step = v;
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_bulk_rename_pad_changed(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::BulkRenamePadChanged(v) = message else {
-            unreachable!("misrouted message in view_bulk_rename_pad_changed");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.pad = v.min(bulk_rename::MAX_PAD);
-        }
-        Task::none()
-    }
-
-    pub(crate) fn view_reset_bulk_rename(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::ResetBulkRename = message else {
-            unreachable!("misrouted message in view_reset_bulk_rename");
-        };
-        if let Some(b) = self.model.bulk_rename.as_mut() {
-            b.reset();
+            // Stored verbatim; planning trims, so whitespace is blocked, not edited away.
+            b.set_direct(v);
         }
         Task::none()
     }
@@ -901,6 +829,7 @@ impl App {
         // destination.
         let now_ms = journal::now_ms();
         let mut tally = JournalAdmissionTally::default();
+        self.model.shared.journal.start_batch();
         for (src, dst) in &outcome.renamed {
             match journal::InodeIdent::of(dst) {
                 Ok(dst_inode) => {

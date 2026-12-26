@@ -10,6 +10,7 @@ pub(crate) mod network;
 pub(crate) mod phone;
 pub(crate) mod preview;
 pub(crate) mod project_strip;
+pub(crate) mod server_strip;
 pub(crate) mod shell;
 pub(crate) mod sidebar;
 pub(crate) mod storage;
@@ -18,6 +19,14 @@ pub(crate) mod widgets;
 use crate::model::Model;
 
 pub(crate) use shell::{FILES_MENU_NEW_TAB, FILES_MENU_NEW_WINDOW, files_menu_model};
+
+// Hover text for an icon button, left out where the icon is familiar.
+pub(crate) fn hint<'a>(icon: &str, label: &'a str) -> &'a str {
+    match icon {
+        "x" | "circle-x" | "play" | "pause" | "rotate-cw" => "",
+        _ => label,
+    }
+}
 
 pub(crate) const EMPTY_FOLDER_TITLE: &str = "This folder is empty";
 
@@ -199,3 +208,22 @@ pub(crate) fn shell_geometry(
 }
 
 mod native_transfer;
+
+// Relative subfolder path for an entry shown in recursive search results.
+pub(crate) fn search_result_location(
+    model: &Model,
+    entry: &crate::model::FileEntry,
+) -> Option<String> {
+    if !model.search_active
+        || model.search_scope != crate::model::SearchScope::Everywhere
+        || model.search_query.is_empty()
+    {
+        return None;
+    }
+    let parent = entry.path.parent()?;
+    let rel = parent.strip_prefix(&model.cwd).ok()?;
+    if rel.as_os_str().is_empty() {
+        return None;
+    }
+    Some(rel.to_string_lossy().into_owned())
+}

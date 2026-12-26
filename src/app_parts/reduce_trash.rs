@@ -34,6 +34,9 @@ impl App {
             );
             return Task::none();
         }
+        if sources.iter().all(|path| trash::is_without_trash(path)) {
+            return self.reduce_ask_permanent_delete(Msg::AskPermanentDelete);
+        }
         // Same-device sources need the home-Trash authority; other devices
         // use mount-local `.Trash-<uid>`, admitted per source at task time,
         // so a refused home authority does not refuse the whole batch.
@@ -62,10 +65,17 @@ impl App {
         } else {
             TerminalOutcome::Failed
         };
+        #[cfg(feature = "center")]
+        self.answer_pending_trash_center(
+            activity,
+            outcome.failed.is_empty() && !outcome.trashed.is_empty(),
+            &summary,
+        );
         self.finish_file_activity(activity, outcome.trashed.len(), terminal, summary.clone());
         let now_ms = journal::now_ms();
         let mut tally = JournalAdmissionTally::default();
         let mut latest = None;
+        self.model.shared.journal.start_batch();
         for (origin, trashed_path) in &outcome.trashed {
             let info_path = trashinfo_path_of(trashed_path);
             // A capture failure counts as unavailable Undo rather than
@@ -235,14 +245,15 @@ impl App {
                 .original_path
                 .parent()
                 .map_or_else(|| self.model.home.clone(), Path::to_path_buf);
-            self.model.pending_trash_restore = Some(entry);
-            self.set_file_activity_phase(activity, LivePhase::Waiting);
-            self.conflict_activity = Some(activity);
-            self.model.conflicts = Some(conflict::ConflictQueue::new(
-                parent,
-                conflict::ClipMode::Cut,
-                plan.conflicts,
-            ));
+            self.ask_conflicts(conflict::WaitingConflict {
+                activity,
+                queue: conflict::ConflictQueue::new(
+                    parent,
+                    conflict::ClipMode::Cut,
+                    plan.conflicts,
+                ),
+                restore: Some(entry),
+            });
             return Task::none();
         }
         Task::perform(restore_trash_entry(entry.clone()), move |result| {
@@ -639,6 +650,7 @@ impl App {
             );
             return Task::none();
         }
+        self.shared.background_jobs.creating += 1;
         Task::perform(
             crate::shell_work::run(move || {
                 let mut created = Vec::new();
@@ -680,6 +692,8 @@ impl App {
         else {
             unreachable!("misrouted message in reduce_created_batch");
         };
+        let creating = &mut self.shared.background_jobs.creating;
+        *creating = creating.saturating_sub(1);
         let done = match (verb, created.as_slice()) {
             (_, []) => None,
             (CreateVerb::Duplicate, [one]) => Some(crate::i18n::format(

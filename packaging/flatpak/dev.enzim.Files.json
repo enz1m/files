@@ -10,7 +10,10 @@
   "command": "enzim-files",
   "finish-args": [
     "--socket=wayland",
+    "--filesystem=xdg-run/enzui:ro",
+    "--filesystem=~/.local/state/enzui/apps/dev.enzim.Files.credential.json:ro",
     "--talk-name=org.a11y.Bus",
+    "--talk-name=org.freedesktop.Notifications",
     "--talk-name=dev.enzim.Scanner1",
     "--talk-name=dev.enzim.AI1",
     "--device=dri",
@@ -22,6 +25,7 @@
     "--filesystem=xdg-run/gvfsd",
     "--system-talk-name=org.freedesktop.UDisks2",
     "--talk-name=dev.enzim.Mount1",
+    "--talk-name=org.freedesktop.Flatpak",
     "--system-talk-name=dev.enzim.History1"
   ],
   "build-options": {
@@ -76,8 +80,10 @@
       "name": "files",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-files",
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --features center --bin enzim-files",
         "install -Dm755 target/release/enzim-files /app/bin/enzim-files",
+        "mkdir -p /app/share/enzui/agent-apps",
+        "/app/bin/enzim-files --export-agent-manifest > /app/share/enzui/agent-apps/dev.enzim.Files.json",
         "install -Dm644 assets/dev.enzim.Files.desktop /app/share/applications/dev.enzim.Files.desktop",
         "install -Dm644 packaging/flatpak/dev.enzim.Files.metainfo.xml /app/share/metainfo/dev.enzim.Files.metainfo.xml",
         "install -Dm644 assets/dev.enzim.Files.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Files.svg",
@@ -95,8 +101,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/files/releases/download/v0.1.31/files-cargo-vendor-0.1.31.tar.xz",
-          "sha256": "47d3d15f968e87b105a1ecc83e4b940c05dd314eef195b06f6423ec8d9dba551",
+          "url": "https://github.com/enz1m/files/releases/download/v0.1.41/files-cargo-vendor-0.1.41.tar.xz",
+          "sha256": "2d7c43d276433923c6a4941c3d28d07624df697d880c4a98aadce2709f5df655",
           "strip-components": 1
         },
         {

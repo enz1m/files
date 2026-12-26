@@ -152,5 +152,11 @@
   ],
   "files-items-restored": [
     "count"
+  ],
+  "files-stopped-copied": [
+    "done"
+  ],
+  "files-stopped-moved": [
+    "done"
   ]
 }

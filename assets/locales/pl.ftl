@@ -55,10 +55,8 @@ files-an-unexpected-entry-was-moved-and-b7cd2cdf = { "nieoczekiwany wpis został
 files-another-files-window-is-changing-extensions-798a478c = { "Inne okno Plików zmienia rozszerzenia; spróbuj ponownie" }
 files-answers-approved-agent-requests-about-your-df4c3c7e = { "Odpowiada na zatwierdzone żądania agentów dotyczące twoich plików bez otwierania okna." }
 files-anything-a-restored-item-replaces-goes-to-02e40ec2 = { "Wszystko, co zastąpi przywrócony element, najpierw trafia do Kosza." }
-files-api-actions-74ad64d9 = { $arg0 }{ " · API " }{ $arg1 }{ " · działania: " }{ $arg2 }
 files-appeared-while-it-was-being-created-8b72eb76 = { $arg0 }{ " pojawił się podczas tworzenia" }
 files-applications-mime-2cf0414f = { "aplikacje " }{ $mime }
-files-apply-download-settings-c38e1204 = { "Zastosuj ustawienia pobierania" }
 files-apply-permissions-d41a5640 = { "Zastosuj uprawnienia" }
 files-apply-to-all-remaining-conflicts-f0e50cf0 = { "Zastosuj do wszystkich pozostałych konfliktów" }
 files-archive-3054c383 = { "Archiwum" }
@@ -105,7 +103,7 @@ files-browse-position = { "Wersja " }{ $index }{ " z " }{ $count }
 files-browse-previous-versions-cd9f7185 = { "Przeglądaj poprzednie wersje" }
 files-browse-previous-versions-d094a6fc = { "Przeglądaj poprzednie wersje…" }
 files-browse-your-network-0bd10815 = { "Przeglądaj sieć" }
-files-built-for-target-install-a-version-4085577e = { "Skompilowano dla " }{ $target }{ "; zainstaluj wersję dla " }{ $arg0 }{ "-" }{ $arg1 }
+files-built-for-target-install-a-version-4085577e = Ta wersja jest dla { $target }. Ten komputer potrzebuje wersji dla { $arg0 }-{ $arg1 }.
 files-built-in-features-a28d0972 = { "Funkcje wbudowane" }
 files-bulk-rename-failure-details = { $summary }{ ": " }{ $details }
 files-bulk-rename-recovery-retained = { $error }{ "; wycofanie nie powiodło się (" }{ $rollback }{ "). Źródło zachowano w " }{ $stage }{ "; wymagane ręczne odzyskiwanie." }
@@ -160,7 +158,7 @@ files-choose-the-shared-folder-to-connect-to-9dc5b2e3 = { "Wybierz folder udost�
 files-cleanup-authority-identity-mismatch-cd5f1763 = { "niezgodność tożsamości uprawnienia porządkowania" }
 files-cleanup-authority-was-lost-0ab166df = { "utracono uprawnienie porządkowania" }
 files-cleanup-could-not-complete-e15dcdba = { "Nie można dokończyć porządkowania." }
-files-cleanup-incomplete-residue-at-could-not-abac9d1d = { " [porządkowanie niepełne: nie można usunąć pozostałości w " }{ $arg0 }{ ": " }{ $e }{ "]" }
+files-cleanup-incomplete-residue-at-could-not-abac9d1d = { " Nie można usunąć pozostałych plików: " }{ $arg0 }
 files-cleanup-shutdown-did-not-confirm-worker-386049c4 = { "zamknięcie porządkowania nie potwierdziło zakończenia procesu roboczego" }
 files-cleanup-shutdown-helper-panicked-worker-state-d1359e3a = { "panika pomocnika zamykania porządkowania; stan procesu roboczego nieznany" }
 files-cleanup-worker-refused-error-5e14bd54 = { "proces roboczy porządkowania odmówił: " }{ $error }
@@ -203,7 +201,6 @@ files-compressing-count-e5432aa7 = { $count ->
 files-compression-failed-abcb4dff = { "Kompresja nie powiodła się" }
 files-computer-226f2869 = { "Komputer" }
 files-computing-9f38de88 = { "Obliczanie…" }
-files-concurrent-downloads-1-16-d5384adb = { "Równoczesne pobierania (1–16)" }
 files-concurrent-downloads-must-be-a-whole-1d3cb2f9 = { "Liczba równoczesnych pobierań musi być liczbą całkowitą" }
 files-concurrent-downloads-must-be-between-1-f4eefaff = { "Liczba równoczesnych pobierań musi wynosić od 1 do " }{ $MAX_CONCURRENCY }
 files-connect-1a2303ed = { "Połącz" }
@@ -424,7 +421,6 @@ files-download-failed-59012f1d = { "Pobieranie nie powiodło się" }
 files-download-fcd9e375 = { "Pobierz" }
 files-download-filename-9afdadd6 = { "nazwa pobieranego pliku" }
 files-download-limit-6091b06a = { "Limit pobierania" }
-files-download-limit-kib-s-0-unlimited-08f827cf = { "Limit pobierania (KiB/s; 0 = bez limitu)" }
 files-download-manager-332bb7b0 = { "Menedżer pobierania" }
 files-download-only-stop-when-complete-do-f75a9594 = { "Tylko pobieranie — zatrzymaj po ukończeniu; nie udostępniaj dalej" }
 files-download-status = { $first } · { $second }
@@ -446,7 +442,6 @@ files-duplicated-items-c2f2ac02 = { $arg0 ->
 files-durable-thumbnail-cache-is-disabled-the-92f81ef7 = { "Trwała pamięć podręczna miniatur jest wyłączona: katalog miniatur nie przeszedł weryfikacji" }
 files-dvd-data-d012c457 = { "Dane DVD" }
 files-dvd-drive-d4350231 = { "Napęd DVD" }
-files-each-download-opens-the-system-save-f07e83a8 = { "Każde pobieranie otwiera systemowe okno zapisu. Pliki nigdy nie zapisują w wpisanej ani zapamiętanej ścieżce." }
 files-earlier-versions-are-not-kept-on-6a4ffa81 = { "Wcześniejsze wersje nie są przechowywane na tym komputerze." }
 files-earlier-versions-could-not-be-listed-e16a27bc = { "Nie można wyświetlić listy wcześniejszych wersji" }
 files-eject-08b43599 = { "Wysuń" }
@@ -714,7 +709,7 @@ files-label-d1ec69e64b96 = { "Zaznacz wszystko" }
 files-label-d4711af71922 = { "Istnieje już plik o tej nazwie" }
 files-label-d534be829e32 = { "Wideo" }
 files-label-detail = { $title }: { $detail }
-files-label-eae47ccdd51f = { "Uruchamianie" }
+files-label-eae47ccdd51f = { "Uruchom" }
 files-label-f740959c0805 = { "Wykrywanie, łączenie, montowanie i odmontowywanie zasobów sieciowych przez GVfs." }
 files-label-f74ea13e1359 = { "Zawsze ta aplikacja" }
 files-label-f8b32f4e92bd = { "Zainstalowane" }
@@ -1090,6 +1085,24 @@ files-moved-n-items-to-trash-05fe5a66 = { $n ->
     }
 files-moved-n-to-trash-f-failed-a8c2f50f = { "Przeniesiono do kosza: " }{ $n }{ ", niepowodzenia: " }{ $f }
 files-moved-name-to-trash-4d5d36b2 = { "Przeniesiono " }{ $name }{ " do kosza" }
+files-stopped-nothing-moved = Zatrzymano. Niczego nie przeniesiono.
+files-stopped-nothing-copied = Zatrzymano. Niczego nie skopiowano.
+files-stopped-moved = { $done ->
+    [one] Zatrzymano. Przeniesiono { $done } z { $total } elementów.
+    [few] Zatrzymano. Przeniesiono { $done } z { $total } elementów.
+    [many] Zatrzymano. Przeniesiono { $done } z { $total } elementów.
+   *[other] Zatrzymano. Przeniesiono { $done } z { $total } elementów.
+}
+files-stopped-copied = { $done ->
+    [one] Zatrzymano. Skopiowano { $done } z { $total } elementów.
+    [few] Zatrzymano. Skopiowano { $done } z { $total } elementów.
+    [many] Zatrzymano. Skopiowano { $done } z { $total } elementów.
+   *[other] Zatrzymano. Skopiowano { $done } z { $total } elementów.
+}
+files-stopped-partly-moved = Zatrzymano. Przeniesiono część plików z folderu.
+files-stopped-partly-copied = Zatrzymano. Skopiowano część plików z folderu.
+files-copy-name = Kopiuj { $name }
+files-name-has-slash = Nazwa nie może zawierać „/”
 files-replace-name = { "Zastąp " }{ $name }
 files-moving-count-to-trash-150e0511 = { $count ->
     [one] Przenoszenie { $count } elementu do kosza
@@ -1395,7 +1408,6 @@ files-rename-original-888ee08a = { "Zmień nazwę: " }{ $original }
 files-rename-rule-cdfb5b2f = { "Reguła zmiany nazw" }
 files-rename-succeeded-but-destination-identity-unverified-be78599d = { "zmieniono nazwę, ale nie potwierdzono tożsamości elementu docelowego" }
 files-rename-to-cfc26d94 = { "Nowa nazwa:" }
-files-renameat2-rename-noreplace-is-not-available-fdf380c3 = { "Funkcja renameat2(RENAME_NOREPLACE) jest niedostępna w tym jądrze. Przerwano przenoszenie, aby nie nadpisać elementu, który może równocześnie pojawić się w " }{ $arg0 }{ ". Zachowano źródło w " }{ $arg1 }{ "." }
 files-renamed-1-file-1ed26ede = { "Zmieniono nazwę 1 pliku" }
 files-renamed-n-file-s-f-failed-f5c76163 = { $n ->
     [one] Zmieniono nazwę { $n } pliku, niepowodzenia: { $f }
@@ -1463,7 +1475,6 @@ files-same-fs-publish-to-unconfirmed-dst-5b9a3356 = { "Nie potwierdzono publikac
 files-same-fs-publish-to-unconfirmed-dst-c44e2e28 = { "Nie potwierdzono publikacji w " }{ $arg0 }{ " w tym samym systemie plików: fsync katalogu nadrzędnego miejsca docelowego nie powiódł się (" }{ $fsync_error }{ "). Kopia zapasowa nie istniała (brak elementu docelowego). Źródło w " }{ $arg1 }{ " jest puste." }
 files-save-a-copy-c9b5fd00 = { "Zapisz kopię" }
 files-save-download-b04eaa56 = { "Zapisz pobieranie" }
-files-save-settings-9b3bc99f = { "Zapisz ustawienia" }
 files-scan-for-advertised-smb-shares-or-b6485013 = { "Wyszukaj udostępnione zasoby SMB lub połącz się bezpośrednio, podając adres serwera." }
 files-scan-network-23be2a65 = { "Przeskanuj sieć" }
 files-search-9746fe5a = { "Szukaj" }
@@ -1728,7 +1739,6 @@ files-torrent-job-has-no-retained-stage-d07e399a = { "zadanie torrenta nie ma za
 files-torrent-job-has-no-stage-authority-bc8b121d = { "zadanie torrenta nie ma uprawnień do katalogu tymczasowego" }
 files-torrent-policy-16b3a907 = { "Polityka torrentów: " }{ $arg0 }
 files-torrent-stage-authority-was-already-consumed-97b60eaf = { "uprawnienie do katalogu tymczasowego torrenta zostało już wykorzystane" }
-files-torrent-upload-limit-kib-s-0-191715e6 = { "Limit wysyłania torrentów (KiB/s, 0 = bez limitu)" }
 files-total-selected-1-will-be-renamed-5aa0f67f = { "Zaznaczono: " }{ $total }{ " · do zmiany nazwy: 1" }
 files-total-selected-n-will-be-renamed-be97a3b0 = { "Zaznaczono: " }{ $total }{ " · do zmiany nazwy: " }{ $n }
 files-total-selected-no-name-would-change-102adb58 = { "Zaznaczono: " }{ $total }{ " · żadna nazwa się nie zmieni" }
@@ -1917,3 +1927,129 @@ files-print-pdf = { "Drukuj…" }
 files-scan-document = { "Skanuj…" }
 files-empty-trash-automatically-faf20f89 = { "Automatycznie opróżniaj kosz" }
 files-permanently-delete-items-that-have-been-abe371bc = { "Trwale usuwaj elementy, które są w koszu dłużej niż 30 dni." }
+files-keep-both = { "Zachowaj oba" }
+files-permission-denied = { "Brak uprawnień" }
+files-file-or-folder-not-found = { "Nie znaleziono pliku lub folderu" }
+files-already-exists = { "Już istnieje" }
+files-filesystem-read-only = { "System plików jest tylko do odczytu" }
+files-not-enough-disk-space = { "Za mało miejsca na dysku" }
+files-drives = { "Dyski" }
+files-compress = { "Kompresuj" }
+files-last-folder-is-gone-showing-home = Folder „{ $folder }” już nie istnieje. Zamiast niego pokazano folder domowy.
+files-conflict-replace = { "Zastąpić „" }{ $name }{ "”?" }
+files-conflict-merge = { "Scalić „" }{ $name }{ "”?" }
+files-conflict-already-in = { "Już w " }{ $folder }
+files-conflict-copying = { "Kopiowany" }
+files-conflict-moving = { "Przenoszony" }
+files-conflict-from-trash = { "Z Kosza" }
+files-conflict-merge-note = { "Zawartość zostanie dodana do istniejącego folderu." }
+files-conflict-stop-copying = { "Zatrzymaj kopiowanie" }
+files-conflict-stop-moving = { "Zatrzymaj przenoszenie" }
+files-properties-general = { "Ogólne" }
+files-properties-location = { "Położenie" }
+files-downloads-limit-unit = { "KiB/s, 0 = bez limitu" }
+files-downloads-at-once = { "Pobierania naraz" }
+files-downloads-at-once-range = { "Od 1 do 16" }
+files-blocked-rename-back = Nie można przywrócić nazwy { $to } elementowi { $name }
+files-blocked-rename-again = Nie można ponownie zmienić nazwy { $name } na { $to }
+files-blocked-bring-back = Nie można odzyskać { $name }
+files-blocked-trash-again = Nie można ponownie przenieść { $name } do Kosza
+files-blocked-move-back = Nie można przenieść { $name } z powrotem
+files-blocked-move-again = Nie można ponownie przenieść { $name }
+files-blocked-remove-copy = Nie można usunąć kopii { $name }
+files-blocked-unreplace = Nie można odzyskać zastąpionego elementu { $name }
+files-blocked-replace-again = Nie można ponownie zastąpić { $name }
+files-conflict-gone = { $name } nie ma już w { $folder }.
+files-conflict-other-file = { $name } w { $folder } zmieniono lub zastąpiono od tamtej pory.
+files-conflict-name-taken = { $name } już jest w { $folder }.
+files-conflict-folder-gone = Folder { $folder } już nie istnieje.
+files-conflict-not-in-trash = Nie ma tego już w Koszu.
+files-conflict-changed-meanwhile = Coś innego zmieniło pliki w tym samym czasie. Poszukaj { $name } w { $folder }.
+files-conflict-trash-record-stuck = Nie udało się zaktualizować Kosza, więc element nadal jest w Koszu.
+files-conflict-trash-record-changed = Wpis w Koszu się zmienił, więc element nadal jest w Koszu.
+files-conflict-trash-still-listed = Element wrócił do swojego folderu, ale może być nadal widoczny w Koszu.
+files-conflict-trash-record-taken = Przeszkadza inny element w Koszu, więc ten zostaje w swoim folderze.
+files-conflict-trash-not-writable = Nie udało się zaktualizować Kosza, więc element zostaje w swoim folderze.
+files-conflict-trash-not-listed = Element jest w Koszu, ale może nie być tam widoczny.
+files-rename-files = { $count ->
+    [one] Zmień nazwę { $count } pliku
+    [few] Zmień nazwy { $count } plików
+    [many] Zmień nazwy { $count } plików
+   *[other] Zmień nazwy { $count } pliku
+}
+files-rename-items = { $count ->
+    [one] Zmień nazwę { $count } elementu
+    [few] Zmień nazwy { $count } elementów
+    [many] Zmień nazwy { $count } elementów
+   *[other] Zmień nazwy { $count } elementu
+}
+files-rename-some-change = Zmieni się { $count } z { $total } nazw.
+files-open-with-title = Otwórz { $name } w
+files-open-with-files = Pliki: { $count }
+files-open-with-looking = Szukanie aplikacji, które otwierają { $kind }.
+files-open-with-none = Żadna aplikacja nie podaje, że otwiera { $kind }. Możesz wypróbować jedną z tych.
+files-open-with-one = Jedna aplikacja otwiera { $kind }. Wyszukaj, aby znaleźć inne.
+files-open-with-many = Aplikacje, które otwierają { $kind }: { $count }. Wyszukaj, aby znaleźć inne.
+files-open-with-always = Zawsze używaj tej aplikacji, by otwierać { $kind }
+files-open-with-used = Używano { $days } dni temu
+files-extension-version-author = Wersja { $version } · { $author }
+files-servers-68d7beb6 = { "Serwery" }
+files-server-super-safe-2 = { "Bardzo bezpieczne: przetrwa awarię 2 dysków" }
+files-server-protected-1 = { "Chronione: przetrwa awarię 1 dysku" }
+files-server-protected-survives-n = Chronione: przetrwa awarię { $count } dysków
+files-server-protected = { "Chronione" }
+files-server-fast-mirror-1 = { "Szybkie lustro: przetrwa awarię 1 dysku" }
+files-server-fast-unprotected = { "Szybkie: bez ochrony" }
+files-server-single-disk-unprotected = { "Pojedynczy dysk: bez ochrony" }
+files-server-mirrored-1 = { "Lustro: przetrwa awarię 1 dysku" }
+files-server-mirrored-survives-n = Lustro: przetrwa awarię { $count } dysków
+files-server-raidz1 = { "RAIDZ1: przetrwa awarię 1 dysku" }
+files-server-raidz2 = { "RAIDZ2: przetrwa awarię 2 dysków" }
+files-server-raidz3 = { "RAIDZ3: przetrwa awarię 3 dysków" }
+files-server-snapraid = { "Chronione: parzystość SnapRAID" }
+files-server-array-unprotected = { "Macierz: bez ochrony" }
+files-server-imported = { "Zaimportowana pamięć" }
+files-server-protection-unknown = { "Nieznana ochrona" }
+files-server-pool-degraded = { "Pula zdegradowana" }
+files-server-rebuilding-pool = { "Odbudowywanie puli" }
+files-server-rebuilding-progress = Odbudowywanie ({ $progress })
+files-server-pool-offline = { "Pula w trybie offline" }
+files-server-healthy = { "W porządku" }
+files-server-editable = { "Do edycji" }
+files-server-readonly-renewal = { "Tylko do odczytu, dopóki właściciel nie odnowi dostępu" }
+files-server-reason-member-loss = { "W puli wystąpił incydent z dyskiem" }
+files-server-reason-unclean-restart = { "Serwer został uruchomiony ponownie podczas edycji" }
+files-server-reason-quarantine = { "Pula została poddana kwarantannie po awarii" }
+files-server-reason-access-changed = { "Zmieniono dostęp konta" }
+files-server-reason-pool-changed = { "Zmieniono skład puli" }
+files-server-not-exposed = { "Niedostępne" }
+files-server-previous-versions-available = { "Poprzednie wersje są dostępne" }
+files-server-previous-versions = { "Poprzednie wersje" }
+files-server-previous-versions-count = Poprzednie wersje ({ $count })
+files-server-backed-up-at = Kopia zapasowa: { $time }
+files-server-backup-scheduled = { "Zaplanowano kopię zapasową" }
+files-server-not-backed-up = { "Brak kopii zapasowej" }
+files-server-just-now = { "przed chwilą" }
+files-server-minutes-ago = { $count } min temu
+files-server-hours-ago = { $count } godz. temu
+files-server-days-ago = { $count } dni temu
+files-server-free-space = { $free } wolne
+files-server-free-of-total = { $free } wolne z { $total }
+files-server-not-encrypted = { "Nieszyfrowane" }
+files-server-offline-cached = { "Serwer offline (stan z pamięci podręcznej)" }
+files-server-section-title = { "Ochrona serwera" }
+files-server-field-protection = { "Ochrona" }
+files-server-field-pool-status = { "Stan puli" }
+files-server-field-access = { "Dostęp" }
+files-server-field-reason = { "Powód" }
+files-server-field-free-space = { "Wolne miejsce" }
+files-server-field-encryption = { "Szyfrowanie" }
+files-server-field-pool = { "Pula" }
+files-server-offline-cached-short = { "Offline (pamięć podręczna)" }
+files-server-renew-access-short = { "Odnów dostęp" }
+files-server-super-safe = { "Bardzo bezpieczne" }
+files-server-super-safe-1 = { "Bardzo bezpieczne: przetrwa awarię 1 dysku" }
+files-server-super-safe-survives-n = Bardzo bezpieczne: przetrwa awarię { $count } dysków
+files-server-fast-mirror = { "Szybkie lustro" }
+files-server-fast-mirror-survives-n = Szybkie lustro: przetrwa awarię { $count } dysków
+files-extract-not-kept = dysk nie zachował { $name }

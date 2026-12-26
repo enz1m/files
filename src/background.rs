@@ -125,13 +125,7 @@ impl App {
         self.install_real_dir_watch_backend();
         self.arm_dir_watch();
         let transfers = std::mem::take(&mut self.boot_transfers);
-        let restored = self.shared.placement.get_for(&WindowRole::Main);
-        let mut settings = desktop_identity().window_settings(MAIN_LAYOUT);
-        settings.exit_on_close_request = false;
-        if let Some(placement) = restored {
-            settings.size = placement.to_iced_size();
-        }
-        let (_id, open) = iced::window::open(settings);
+        let open = self.open_main_window();
         let (launch, deferred) = self.shared.agent.begin_presenting();
         let reveal = match launch {
             Some(ApplicationIntent::Open(uris)) if self.shared.pending_launches.is_empty() => {
@@ -139,11 +133,7 @@ impl App {
             }
             _ => Task::none(),
         };
-        Task::batch(
-            [open.map(Msg::MainWindowOpened), deferred, reveal]
-                .into_iter()
-                .chain(transfers),
-        )
+        Task::batch([open, deferred, reveal].into_iter().chain(transfers))
     }
 
     // The exit of a windowless worker: stop admission, cancel live calls and

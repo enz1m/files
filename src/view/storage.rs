@@ -48,7 +48,24 @@ pub(crate) fn sidebar_row<'a>(
     }
     // The trailing slot says what the location is waiting for: work under
     // way, a passphrase, a server that stopped answering, or that it can be
-    // unmounted.
+    // unmounted. Paired server shares also carry a small protection badge
+    // with a full status tooltip.
+    let server_badge: Option<Element<'a, Msg>> =
+        crate::server_link::for_location(&model.server_shares, location).map(|(server, share)| {
+            let a11y_label = crate::server_link::accessible_badge_label(server, share);
+            let icon = status_icon(
+                crate::server_link::protection_icon(share),
+                super::server_strip::icon_tone(share),
+                crate::server_link::tooltip_text(server, share),
+                theme,
+            );
+            enzui_widgets::semantics_container::SemanticsContainer::leaf(
+                icon,
+                enzui_core::semantics::Semantics::new(enzui_core::semantics::Role::Image)
+                    .label(a11y_label),
+            )
+            .into()
+        });
     let service = location.service.as_ref();
     if busy || service.is_some_and(|s| s.busy || s.formatting || s.signing_in) {
         item = item.trailing(
@@ -80,16 +97,26 @@ pub(crate) fn sidebar_row<'a>(
                 &[("arg0", (location.name).clone())],
             )
         };
-        item = item.trailing(
-            enz_toolbar_icon(
-                "arrow-up-from-line",
-                Msg::UnmountStorage(location.id.clone()),
-            )
-            .aria_label(label.clone())
-            .tooltip(label)
-            .enabled(!busy)
-            .into_element(),
-        );
+        let eject = enz_toolbar_icon(
+            "arrow-up-from-line",
+            Msg::UnmountStorage(location.id.clone()),
+        )
+        .aria_label(label.clone())
+        .tooltip(label)
+        .enabled(!busy)
+        .into_element();
+        if let Some(badge) = server_badge {
+            item = item.trailing(
+                iced::widget::row![badge, eject]
+                    .mirrored(crate::i18n::rtl())
+                    .spacing(theme.spacing.space1)
+                    .align_y(iced::Alignment::Center),
+            );
+        } else {
+            item = item.trailing(eject);
+        }
+    } else if let Some(badge) = server_badge {
+        item = item.trailing(badge);
     }
 
     item.into_element()
@@ -230,7 +257,7 @@ pub(crate) fn device_row<'a>(
             let tip = crate::i18n::tr("More actions");
             let kebab = enz_toolbar_icon("ellipsis", Msg::ShowLocationMenu(id.clone()))
                 .aria_label(tip)
-                .tooltip(tip)
+                .tooltip("")
                 .into_element();
             let target = id.clone();
             actions = actions.push(
@@ -532,6 +559,13 @@ pub(crate) fn location_row<'a>(
 }
 
 pub(crate) fn section(location: &Location) -> &'static str {
+    if location
+        .service
+        .as_ref()
+        .is_some_and(|service| service.group.is_some())
+    {
+        return crate::i18n::tr("Servers");
+    }
     match location.kind {
         Kind::Cloud | Kind::Network => crate::i18n::tr("Cloud and network"),
         Kind::Phone => crate::i18n::tr("Phones and cameras"),

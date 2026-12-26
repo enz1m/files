@@ -50,9 +50,9 @@ pub(crate) fn finish_exit(app: &mut App, key: enzui_widgets::modal_host::ModalPr
 use enzui_theme::EnzTheme;
 use enzui_widgets::enz_text::{TextSize, TextTone, enz_text};
 use enzui_widgets::modal_host::{ModalHostEvent, ModalPresentationKey};
-use enzui_widgets::preferences_group::enz_preferences_group;
+use enzui_widgets::row_card::{enz_row_card, enz_row_page, enz_row_section};
 use enzui_widgets::settings_dialog::{
-    DialogSize, EnzSettingsPresentation, SettingsDialogEvent, SettingsPage, enz_settings_dialog,
+    EnzSettingsPresentation, SettingsDialogEvent, SettingsPage, enz_settings_dialog,
 };
 use enzui_widgets::text_field::{TextFieldSize, enz_text_field};
 use iced::widget::column;
@@ -62,7 +62,7 @@ use crate::dialog::{
     AUTO_EMPTY_TRASH_DESCRIPTION, AUTO_EMPTY_TRASH_LABEL, FOLDERS_FIRST_DESCRIPTION,
     SHOW_HIDDEN_DESCRIPTION, SINGLE_CLICK_DESCRIPTION, SINGLE_CLICK_LABEL, SORT_KEY_LABELS,
     SORT_KEYS, SORT_ORDER_LABELS, VIEW_MODE_LABELS, VIEW_MODES, VIEW_SETTINGS_SCOPE,
-    VISIBLE_COLUMNS_LABEL, about_page_body, extensions_page_body, sort_key_index, view_mode_index,
+    VISIBLE_COLUMNS_LABEL, extensions_page_body, sort_key_index, view_mode_index,
 };
 use crate::message::Msg;
 use crate::model::{Model, SettingsSection};
@@ -102,11 +102,13 @@ pub(crate) fn view_settings<'a>(
     // A value menu per choice: the current value on the right, the choices
     // behind it, as every desktop's preferences lay them out.
     let menu = |title: &'static str,
+                icon: &'static str,
                 which: SettingsMenu,
                 current: &'static str,
                 options: Vec<(String, Msg)>|
      -> Element<'a, Msg> {
         enz_preferences_row(title)
+            .icon(icon)
             .id(settings_menu_id(which))
             .value_menu(
                 crate::i18n::tr(current),
@@ -124,6 +126,7 @@ pub(crate) fn view_settings<'a>(
     // folder's override.
     let sort_by = menu(
         crate::i18n::tr("Sort by"),
+        "arrow-up-down",
         SettingsMenu::SortBy,
         SORT_KEY_LABELS[sort_key_index(model.shared.default_sort_key)],
         SORT_KEY_LABELS
@@ -134,6 +137,7 @@ pub(crate) fn view_settings<'a>(
     );
     let sort_order = menu(
         crate::i18n::tr("Sort order"),
+        "arrow-down-a-z",
         SettingsMenu::SortOrder,
         SORT_ORDER_LABELS[if model.shared.default_sort_ascending {
             0
@@ -148,6 +152,7 @@ pub(crate) fn view_settings<'a>(
     );
     let view_mode = menu(
         crate::i18n::tr("View"),
+        "layout-grid",
         SettingsMenu::View,
         VIEW_MODE_LABELS[view_mode_index(model.shared.default_view_mode)],
         VIEW_MODE_LABELS
@@ -161,11 +166,13 @@ pub(crate) fn view_settings<'a>(
     // the switch at the row's end.
     let switch = |title: &'a str,
                   description: &'a str,
+                  icon: &'static str,
                   on: bool,
                   message: Msg,
                   prefix: &str|
      -> Element<'a, Msg> {
         let mut row = enz_preferences_row(title)
+            .icon(icon)
             .switch(on, move |_| message.clone())
             .id(iced::advanced::widget::Id::from(prefix.to_owned()));
         if !description.is_empty() {
@@ -173,13 +180,15 @@ pub(crate) fn view_settings<'a>(
         }
         row.into_element()
     };
-    let controls: Element<'a, Msg> = column![
+    let rows = |rows: Vec<Element<'a, Msg>>| enz_row_card(rows.into_iter().enumerate());
+    let controls = rows(vec![
         sort_by,
         sort_order,
         view_mode,
         switch(
             crate::i18n::tr("Sort folders before files"),
             crate::i18n::tr(FOLDERS_FIRST_DESCRIPTION),
+            "folder-up",
             model.shared.sort_folders_first,
             Msg::ToggleFoldersFirst,
             "files-app-view-settings-folders-first",
@@ -187,6 +196,7 @@ pub(crate) fn view_settings<'a>(
         switch(
             crate::i18n::tr("Show hidden files"),
             crate::i18n::tr(SHOW_HIDDEN_DESCRIPTION),
+            "eye",
             model.shared.show_hidden,
             Msg::ToggleHidden,
             "files-app-view-settings-hidden",
@@ -194,22 +204,19 @@ pub(crate) fn view_settings<'a>(
         switch(
             crate::i18n::tr("Color file-type icons"),
             crate::i18n::tr("Use familiar colors to make file formats easier to scan."),
+            "palette",
             model.shared.colored_file_icons,
             Msg::ToggleColoredFileIcons,
             "files-app-view-settings-colored-icons",
         ),
-    ]
-    .width(Length::Fill)
-    .into();
-
-    // No heading: the preset's pinned header owns the only title.
-    let group = enz_preferences_group(controls).into_element();
+    ]);
 
     // Name is always shown, so only Size, Modified and Type are offered.
-    let mut column_rows = column![].width(Length::Fill);
+    let mut column_rows = Vec::new();
     for meta in crate::model::MetaColumn::ALL {
-        column_rows = column_rows.push(switch(
+        column_rows.push(switch(
             meta.label(),
+            "",
             "",
             model.column_visible(meta),
             Msg::ToggleColumn(meta),
@@ -220,23 +227,24 @@ pub(crate) fn view_settings<'a>(
             },
         ));
     }
-    let visible_cols: Element<'a, Msg> = enz_preferences_group(column_rows)
+    let visible_cols: Element<'a, Msg> = enz_row_section(rows(column_rows))
         .title(crate::i18n::tr(VISIBLE_COLUMNS_LABEL))
         .into_element();
 
-    let mut grid_rows = column![].width(Length::Fill);
+    let mut grid_rows = Vec::new();
     for meta in crate::model::MetaColumn::ALL {
-        grid_rows = grid_rows.push(switch(
+        grid_rows.push(switch(
             meta.label(),
+            "",
             "",
             model.grid_info_visible(meta),
             Msg::ToggleGridInfo(meta),
             &format!("files-app-grid-info-{}", meta.index()),
         ));
     }
-    let grid_info: Element<'a, Msg> = enz_preferences_group(grid_rows)
+    let grid_info: Element<'a, Msg> = enz_row_section(rows(grid_rows))
         .title(crate::i18n::tr("Grid item information"))
-        .description(crate::i18n::tr(
+        .note(crate::i18n::tr(
             "Shown below file and folder names in Grid view.",
         ))
         .into_element();
@@ -244,7 +252,7 @@ pub(crate) fn view_settings<'a>(
     // Saved as typed; the folder is the working directory, never an argument.
     // Inset like a row's label, so the field lines up with the rows above.
     let row_inset = enzui_widgets::preferences_row::PreferencesRowTokens::default().padding_x;
-    let terminal: Element<'a, Msg> = enz_preferences_group(
+    let terminal: Element<'a, Msg> = enz_row_section(rows(vec![
         iced::widget::container(
             enz_text_field(
                 crate::i18n::tr(TERMINAL_COMMAND_LABEL),
@@ -252,48 +260,56 @@ pub(crate) fn view_settings<'a>(
                 &model.shared.terminal_command,
                 Msg::SetTerminalCommand,
             )
-            .description(crate::i18n::tr(TERMINAL_COMMAND_DESCRIPTION))
             .size(TextFieldSize::Md)
             .id_prefix("files-app-view-settings-terminal")
             .into_element(),
         )
-        .padding(iced::Padding::from([0.0, row_inset])),
-    )
+        .padding(iced::Padding::from([8.0, row_inset]))
+        .into(),
+    ]))
     .title(crate::i18n::tr(TERMINAL_SECTION_LABEL))
+    .note(crate::i18n::tr(TERMINAL_COMMAND_DESCRIPTION))
     .into_element();
 
     // Extensions is its own page, built by [`extensions_page_body`].
-    // Groups are separated by dividers, as on every settings page.
-    let body: Element<'a, Msg> =
-        enzui_widgets::preferences_group::enz_preferences_page([group, visible_cols, grid_info]);
+    let body: Element<'a, Msg> = enz_row_page([controls, visible_cols, grid_info]);
 
     // How Files behaves, apart from how listings look.
-    let opening: Element<'a, Msg> = enz_preferences_group(
-        column![
-            switch(
-                crate::i18n::tr(SINGLE_CLICK_LABEL),
-                crate::i18n::tr(SINGLE_CLICK_DESCRIPTION),
-                model.shared.single_click_open,
-                Msg::ToggleSingleClick,
-                "files-app-view-settings-single-click",
-            ),
-            switch(
-                crate::i18n::tr(AUTO_EMPTY_TRASH_LABEL),
-                crate::i18n::tr(AUTO_EMPTY_TRASH_DESCRIPTION),
-                model.shared.auto_empty_trash,
-                Msg::ToggleAutoEmptyTrash,
-                "files-app-view-settings-auto-empty-trash",
-            ),
-        ]
-        .width(Length::Fill),
-    )
-    .into_element();
-    let general_body: Element<'a, Msg> =
-        enzui_widgets::preferences_group::enz_preferences_page([opening, terminal]);
+    let opening = rows(vec![
+        switch(
+            crate::i18n::tr(SINGLE_CLICK_LABEL),
+            crate::i18n::tr(SINGLE_CLICK_DESCRIPTION),
+            "mouse-pointer-click",
+            model.shared.single_click_open,
+            Msg::ToggleSingleClick,
+            "files-app-view-settings-single-click",
+        ),
+        switch(
+            crate::i18n::tr(AUTO_EMPTY_TRASH_LABEL),
+            crate::i18n::tr(AUTO_EMPTY_TRASH_DESCRIPTION),
+            "trash-2",
+            model.shared.auto_empty_trash,
+            Msg::ToggleAutoEmptyTrash,
+            "files-app-view-settings-auto-empty-trash",
+        ),
+    ]);
+    let general_body: Element<'a, Msg> = enz_row_page([opening, terminal]);
 
     // Downloads is a built-in extension: its settings open from the
     // Extensions page rather than as a page of their own.
-    let extensions_body = extensions_page_body(model, theme);
+    let review = model
+        .shared
+        .extensions
+        .pending
+        .as_deref()
+        .filter(|_| model.reviews_extension());
+    let (review_answers, extensions_body) = match review {
+        Some(package) => {
+            let (answers, body) = crate::dialog::package_review(model, package);
+            (Some(answers), body)
+        }
+        None => (None, extensions_page_body(model, theme)),
+    };
 
     // Action names lead and chords trail; clicking a chord records a new one.
     let mut shortcuts_body = column![].spacing(sp.sm()).width(Length::Fill);
@@ -317,53 +333,62 @@ pub(crate) fn view_settings<'a>(
                 .as_ref()
                 .map(|(action, reason)| (action.as_str(), reason.as_str())),
         )
+        .card()
         .into_element(),
     );
-
-    let about_body = about_page_body(theme, window);
 
     // `into_surface` ignores adaptive presentation; the hosted path consumes it.
     let settings = enz_settings_dialog::<Msg>(settled_key.is_some(), window)
         .title(crate::i18n::tr("Settings"))
-        .size(DialogSize::Compact)
+        .page_sidebar()
         .page(
-            SettingsPage::new(SettingsSection::GENERAL_ID, crate::i18n::tr("General")),
+            SettingsPage::new(SettingsSection::GENERAL_ID, crate::i18n::tr("General"))
+                .icon("settings"),
             general_body,
         )
         .page(
-            SettingsPage::new(SettingsSection::VIEW_SETTINGS_ID, crate::i18n::tr("View")),
+            SettingsPage::new(SettingsSection::VIEW_SETTINGS_ID, crate::i18n::tr("View"))
+                .icon("layout-grid"),
             body,
         )
         .page(
             SettingsPage::new(
                 SettingsSection::EXTENSIONS_ID,
                 crate::i18n::tr("Extensions"),
-            ),
+            )
+            .icon("puzzle"),
             extensions_body,
         );
     let mut settings = settings
         .page(
-            SettingsPage::new(SettingsSection::SHORTCUTS_ID, crate::i18n::tr("Shortcuts")),
+            SettingsPage::new(SettingsSection::SHORTCUTS_ID, crate::i18n::tr("Shortcuts"))
+                .icon("keyboard"),
             shortcuts_body,
         )
         .page(
-            SettingsPage::new(SettingsSection::ABOUT_ID, crate::i18n::tr("About")),
-            about_body,
+            SettingsPage::new(SettingsSection::ABOUT_ID, crate::i18n::tr("About"))
+                .icon("info")
+                .at_end(true),
+            crate::about::INFO.page(Msg::AboutLink),
         )
         .selected(model.settings_page.id())
         .on_select(Msg::SelectSettingsPage)
-        .stacked_navigation(model.settings_page_open, Msg::SettingsStackedBack)
-        .page_id_prefix("files-app-view-settings")
+        .page_id_prefix(crate::dialog::SETTINGS_PAGE_ID_PREFIX)
         .scope_key(VIEW_SETTINGS_SCOPE)
         .presentation(EnzSettingsPresentation::Adaptive)
         // Keeps the outgoing pixels while withdrawn from input, focus and AT;
         // `.on_exit_settled(..)` retires exactly the painted generation.
         .presentation_open(showing);
+    if let (Some(answers), Some(title)) =
+        (review_answers, crate::dialog::package_review_title(model))
+    {
+        settings = settings
+            .subpage(title, Msg::CancelExtensionReview)
+            .pinned(answers);
+    }
     // Resetting every shortcut sits in the footer while the Shortcuts page is
     // shown, so it stays reachable as the rows scroll.
-    let shortcuts_shown = model.settings_page == SettingsSection::Shortcuts
-        && (model.settings_page_open
-            || settings.resolved_nav() != enzui_widgets::settings_dialog::SettingsNav::Stacked);
+    let shortcuts_shown = model.settings_page == SettingsSection::Shortcuts;
     if shortcuts_shown {
         // A quiet footer command: Files draws no raised neutral buttons.
         settings = settings.action(

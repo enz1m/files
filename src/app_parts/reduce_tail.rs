@@ -7,10 +7,12 @@ impl App {
         let Msg::DialogEvent(ModalHostEvent::Dismissed(_)) = message else {
             unreachable!("misrouted message in tail_dialog_event");
         };
-        // Dismiss exactly the emitting presentation. Conflict resolution consumes
-        // Escape and backdrop presses; only its Cancel abandons the operation.
+        // Dismiss exactly the emitting presentation.
         match self.active_generic_dialog() {
-            Some(ActiveGenericDialog::Conflict) | None => {}
+            None => {}
+            Some(ActiveGenericDialog::Conflict) => {
+                return self.reduce_cancel_conflicts(Msg::CancelConflicts);
+            }
             Some(ActiveGenericDialog::BulkRename) => {
                 if !self.model.bulk_rename_busy {
                     self.model.bulk_rename = None;
@@ -36,6 +38,7 @@ impl App {
                 }
                 self.model.shared.downloads.add = None;
             }
+            Some(ActiveGenericDialog::ExtensionSettings) => self.close_extension_settings(),
             Some(ActiveGenericDialog::ViewSettings) => {
                 self.model.view_settings_open = false;
                 self.model.shared.downloads.reset_settings_draft();
@@ -179,7 +182,11 @@ impl App {
         // Modal state is unavailable to the stateless event classifier.
         let scope = enzui_core::action::KeyRouteScope::new(false, self.modal_owns_keyboard());
         if enzui_core::action::KeyRouteScope::is_global(&scope) {
-            self.update(*inner)
+            if matches!(*inner, Msg::NewWindow(_)) {
+                Task::done(*inner)
+            } else {
+                self.update(*inner)
+            }
         } else {
             Task::none()
         }
@@ -199,30 +206,19 @@ impl App {
         self.begin_redo()
     }
 
-    pub(crate) fn tail_undo_operation_finished(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::UndoOperationFinished {
+    pub(crate) fn tail_journal_attempt_finished(&mut self, message: Msg) -> Task<Msg> {
+        let Msg::JournalAttemptFinished {
             attempt,
-            entry,
+            direction,
+            entries,
+            applied,
             activity,
             result,
         } = message
         else {
-            unreachable!("misrouted message in tail_undo_operation_finished");
+            unreachable!("misrouted message in tail_journal_attempt_finished");
         };
-        self.finish_undo(attempt, *entry, activity, result)
-    }
-
-    pub(crate) fn tail_redo_operation_finished(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::RedoOperationFinished {
-            attempt,
-            entry,
-            activity,
-            result,
-        } = message
-        else {
-            unreachable!("misrouted message in tail_redo_operation_finished");
-        };
-        self.finish_redo(attempt, *entry, activity, result)
+        self.finish_journal_attempt(attempt, direction, entries, applied, activity, result)
     }
 
     pub(crate) fn tail_resolve_journal_conflict(&mut self, message: Msg) -> Task<Msg> {

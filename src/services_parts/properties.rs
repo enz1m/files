@@ -85,6 +85,7 @@ pub(crate) fn build_properties(path: &Path) -> Result<PropertiesInfo, String> {
         icon,
         size_bytes,
         size_text,
+        modified: md.modified().ok(),
         modified_text,
         accessed_text,
         owner,
@@ -125,8 +126,9 @@ pub(crate) fn apply_permissions(info: &PropertiesInfo) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-// Direct-children summary, "X files, Y folders", from one `read_dir`.
-fn summarize_directory(path: &Path) -> String {
+// Direct-children summary, "X files, Y folders" without a zero part, from one
+// `read_dir`.
+pub(super) fn summarize_directory(path: &Path) -> String {
     let mut files = 0usize;
     let mut dirs = 0usize;
     if let Ok(rd) = std::fs::read_dir(path) {
@@ -138,19 +140,16 @@ fn summarize_directory(path: &Path) -> String {
             }
         }
     }
-    crate::i18n::format(
-        "files-folder-contents",
-        &[
-            (
-                "files",
-                crate::i18n::count("files-file-count", files as u64),
-            ),
-            (
-                "folders",
-                crate::i18n::count("files-folder-count", dirs as u64),
-            ),
-        ],
-    )
+    let files_text = crate::i18n::count("files-file-count", files as u64);
+    let folders_text = crate::i18n::count("files-folder-count", dirs as u64);
+    match (files, dirs) {
+        (_, 0) => files_text,
+        (0, _) => folders_text,
+        _ => crate::i18n::format(
+            "files-folder-contents",
+            &[("files", files_text), ("folders", folders_text)],
+        ),
+    }
 }
 
 // Recursively sums the size and count of everything under `path`, excluding the

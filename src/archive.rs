@@ -75,6 +75,8 @@ pub(crate) enum ArchiveError {
     LimitExceeded(&'static str),
     Corrupt(String),
     Io(io::Error),
+    // The drive took this file and then did not have it.
+    NotKept(PathBuf),
     Extraction(enzui_services::archive::ArchiveError),
 }
 
@@ -86,6 +88,10 @@ impl std::fmt::Display for ArchiveError {
             Self::Unsupported => write!(f, "this archive format is not supported"),
             Self::LimitExceeded(what) => write!(f, "the archive exceeds the {what} limit"),
             Self::Corrupt(detail) => write!(f, "cannot read the archive ({detail})"),
+            Self::NotKept(file) => f.write_str(&crate::i18n::format(
+                "files-extract-not-kept",
+                &[("name", file.display().to_string())],
+            )),
             Self::Io(error) => {
                 use enzui_core::io_class::IoFailureCategory;
                 f.write_str(match IoFailureCategory::classify(error) {
@@ -258,6 +264,12 @@ pub(crate) fn extract(
             ArchiveError::LimitExceeded(crate::i18n::tr("total size"))
         }
         shared::ArchiveError::Corrupt(detail) => ArchiveError::Corrupt(detail),
+        shared::ArchiveError::NotKept(file) => ArchiveError::NotKept(file),
+        shared::ArchiveError::Io(error) => ArchiveError::Io(
+            error
+                .raw_os_error()
+                .map_or_else(|| error.kind().into(), io::Error::from_raw_os_error),
+        ),
         error => ArchiveError::Extraction(error),
     })?;
     Ok(ExtractReport {

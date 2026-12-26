@@ -127,6 +127,7 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
             // A lifted row and the focus ring hug the row's own pill.
             .row_radius(pin_row_tokens.row_radius)
             .row_inset(pin_row_tokens.outer_gutter)
+            .spacing(SpaceToken::Xxs.resolve(&theme.spacing))
             // Deadband arbitration keeps a click as navigation; a real drag
             // publishes one reorder instead.
             .drag_through_children(true),
@@ -139,6 +140,7 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
     let mut sections: Vec<Element<'a, Msg>> = vec![folders.into(), utilities.into()];
     for title in [
         crate::i18n::tr("Drives"),
+        crate::i18n::tr("Servers"),
         crate::i18n::tr("Cloud and network"),
         crate::i18n::tr("Phones and cameras"),
     ] {

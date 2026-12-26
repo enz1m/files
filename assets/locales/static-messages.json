@@ -72,6 +72,10 @@
     "files-all-items-in-trash-will-be-4ed310ce"
   ],
   [
+    "Already exists",
+    "files-already-exists"
+  ],
+  [
     "Already measuring several folders; wait for one to finish",
     "files-already-measuring-several-folders-wait-for-9286099b"
   ],
@@ -106,10 +110,6 @@
   [
     "Apply Permissions",
     "files-apply-permissions-d41a5640"
-  ],
-  [
-    "Apply download settings",
-    "files-apply-download-settings-c38e1204"
   ],
   [
     "Apply to all remaining conflicts",
@@ -444,6 +444,10 @@
     "files-complete-de627d5e"
   ],
   [
+    "Compress",
+    "files-compress"
+  ],
+  [
     "Compress to TAR.GZ",
     "files-compress-to-tar-gz-041c3571"
   ],
@@ -462,10 +466,6 @@
   [
     "Computing…",
     "files-computing-9f38de88"
-  ],
-  [
-    "Concurrent downloads (1–16)",
-    "files-concurrent-downloads-1-16-d5384adb"
   ],
   [
     "Concurrent downloads must be a whole number",
@@ -820,10 +820,6 @@
     "files-download-limit-6091b06a"
   ],
   [
-    "Download limit (KiB/s; 0 = unlimited)",
-    "files-download-limit-kib-s-0-unlimited-08f827cf"
-  ],
-  [
     "Download manager, transfer queue, and background transfers.",
     "files-label-256310c2f363"
   ],
@@ -838,6 +834,10 @@
   [
     "Downloads",
     "files-downloads-67e22691"
+  ],
+  [
+    "Drives",
+    "files-drives"
   ],
   [
     "Drives and devices",
@@ -858,10 +858,6 @@
   [
     "Durable thumbnail cache is disabled: the thumbnails directory failed validation",
     "files-durable-thumbnail-cache-is-disabled-the-92f81ef7"
-  ],
-  [
-    "Each download opens the system Save dialog. Files never write to a typed or remembered path.",
-    "files-each-download-opens-the-system-save-f07e83a8"
   ],
   [
     "Earlier versions are not kept on this computer.",
@@ -924,7 +920,7 @@
     "files-exclude-from-backups-0330add2"
   ],
   [
-    "Exec",
+    "Execute",
     "files-label-eae47ccdd51f"
   ],
   [
@@ -1014,6 +1010,10 @@
   [
     "File manager",
     "files-file-manager-64decc14"
+  ],
+  [
+    "File or folder not found",
+    "files-file-or-folder-not-found"
   ],
   [
     "File previews",
@@ -1156,8 +1156,16 @@
     "files-forward-49cd8f62"
   ],
   [
+    "From the Trash",
+    "files-conflict-from-trash"
+  ],
+  [
     "Galaxy S23",
     "files-galaxy-s23-9d7d5c8a"
+  ],
+  [
+    "General",
+    "files-properties-general"
   ],
   [
     "Go back",
@@ -1368,6 +1376,10 @@
     "files-keep-open-d076fb3c"
   ],
   [
+    "Keep both",
+    "files-keep-both"
+  ],
+  [
     "Keep the drive plugged in. You can close this window; Files tells you when it is done.",
     "files-keep-the-drive-plugged-in-you-can-17225fc5"
   ],
@@ -1424,6 +1436,10 @@
     "files-image-text-busy"
   ],
   [
+    "Location",
+    "files-properties-location"
+  ],
+  [
     "Location bar",
     "files-location-bar-ad6454b4"
   ],
@@ -1466,6 +1482,10 @@
   [
     "Merge",
     "files-label-8851aaa7d08c"
+  ],
+  [
+    "Merging adds what’s inside to the folder that is already there.",
+    "files-conflict-merge-note"
   ],
   [
     "Missing extension manifest",
@@ -1706,6 +1726,10 @@
   [
     "Not connected",
     "files-not-connected-0303e182"
+  ],
+  [
+    "Not enough disk space",
+    "files-not-enough-disk-space"
   ],
   [
     "Not mounted",
@@ -1978,6 +2002,10 @@
   [
     "Permanently delete items that have been in the Trash for more than 30 days.",
     "files-permanently-delete-items-that-have-been-abe371bc"
+  ],
+  [
+    "Permission denied",
+    "files-permission-denied"
   ],
   [
     "Permissions",
@@ -2316,10 +2344,6 @@
     "files-save-download-b04eaa56"
   ],
   [
-    "Save settings",
-    "files-save-settings-9b3bc99f"
-  ],
-  [
     "Saved password",
     "files-share-password"
   ],
@@ -2532,6 +2556,14 @@
     "files-stop-calculating-585fb120"
   ],
   [
+    "Stop copying",
+    "files-conflict-stop-copying"
+  ],
+  [
+    "Stop moving",
+    "files-conflict-stop-moving"
+  ],
+  [
     "System",
     "files-system-222143a8"
   ],
@@ -2740,6 +2772,10 @@
     "files-the-file-chooser-was-refused-permission-c0f79aec"
   ],
   [
+    "The filesystem is read-only",
+    "files-filesystem-read-only"
+  ],
+  [
     "The folder was empty then.",
     "files-the-folder-was-empty-then-02511e28"
   ],
@@ -2782,6 +2818,14 @@
   [
     "The name cannot contain control characters",
     "files-the-name-cannot-contain-control-8c3f190d"
+  ],
+  [
+    "The one you’re copying",
+    "files-conflict-copying"
+  ],
+  [
+    "The one you’re moving",
+    "files-conflict-moving"
   ],
   [
     "The password could not be passed on",
@@ -3014,10 +3058,6 @@
   [
     "Torrent downloads unavailable",
     "files-torrent-downloads-unavailable-f7fef13b"
-  ],
-  [
-    "Torrent upload limit (KiB/s; 0 = unlimited)",
-    "files-torrent-upload-limit-kib-s-0-191715e6"
   ],
   [
     "Total Size",
@@ -5302,5 +5342,205 @@
   [
     "view-settings body has too many tabs",
     "files-view-settings-body-has-too-many-342884ea"
+  ],
+  [
+    "KiB/s, 0 for no limit",
+    "files-downloads-limit-unit"
+  ],
+  [
+    "Downloads at once",
+    "files-downloads-at-once"
+  ],
+  [
+    "1 to 16",
+    "files-downloads-at-once-range"
+  ],
+  [
+    "Access",
+    "files-server-field-access"
+  ],
+  [
+    "Account access changed",
+    "files-server-reason-access-changed"
+  ],
+  [
+    "Array: not protected",
+    "files-server-array-unprotected"
+  ],
+  [
+    "Backup scheduled",
+    "files-server-backup-scheduled"
+  ],
+  [
+    "Editable",
+    "files-server-editable"
+  ],
+  [
+    "Encryption",
+    "files-server-field-encryption"
+  ],
+  [
+    "Fast mirror",
+    "files-server-fast-mirror"
+  ],
+  [
+    "Fast mirror: survives 1 disk failure",
+    "files-server-fast-mirror-1"
+  ],
+  [
+    "Fast: not protected",
+    "files-server-fast-unprotected"
+  ],
+  [
+    "Free space",
+    "files-server-field-free-space"
+  ],
+  [
+    "Healthy",
+    "files-server-healthy"
+  ],
+  [
+    "Imported storage",
+    "files-server-imported"
+  ],
+  [
+    "Mirrored: survives 1 disk failure",
+    "files-server-mirrored-1"
+  ],
+  [
+    "Not backed up",
+    "files-server-not-backed-up"
+  ],
+  [
+    "Not encrypted",
+    "files-server-not-encrypted"
+  ],
+  [
+    "Not exposed",
+    "files-server-not-exposed"
+  ],
+  [
+    "Offline (cached)",
+    "files-server-offline-cached-short"
+  ],
+  [
+    "Pool",
+    "files-server-field-pool"
+  ],
+  [
+    "Pool degraded",
+    "files-server-pool-degraded"
+  ],
+  [
+    "Pool experienced a disk incident",
+    "files-server-reason-member-loss"
+  ],
+  [
+    "Pool membership changed",
+    "files-server-reason-pool-changed"
+  ],
+  [
+    "Pool offline",
+    "files-server-pool-offline"
+  ],
+  [
+    "Pool status",
+    "files-server-field-pool-status"
+  ],
+  [
+    "Pool was quarantined after a fault",
+    "files-server-reason-quarantine"
+  ],
+  [
+    "Previous versions",
+    "files-server-previous-versions"
+  ],
+  [
+    "Previous versions available",
+    "files-server-previous-versions-available"
+  ],
+  [
+    "Protected",
+    "files-server-protected"
+  ],
+  [
+    "Protected: SnapRAID parity",
+    "files-server-snapraid"
+  ],
+  [
+    "Protected: survives 1 disk failure",
+    "files-server-protected-1"
+  ],
+  [
+    "Protection",
+    "files-server-field-protection"
+  ],
+  [
+    "Protection unknown",
+    "files-server-protection-unknown"
+  ],
+  [
+    "RAIDZ1: survives 1 disk failure",
+    "files-server-raidz1"
+  ],
+  [
+    "RAIDZ2: survives 2 disk failures",
+    "files-server-raidz2"
+  ],
+  [
+    "RAIDZ3: survives 3 disk failures",
+    "files-server-raidz3"
+  ],
+  [
+    "Read-only until the owner renews access",
+    "files-server-readonly-renewal"
+  ],
+  [
+    "Reason",
+    "files-server-field-reason"
+  ],
+  [
+    "Rebuilding pool",
+    "files-server-rebuilding-pool"
+  ],
+  [
+    "Renew access",
+    "files-server-renew-access-short"
+  ],
+  [
+    "Server offline (cached status)",
+    "files-server-offline-cached"
+  ],
+  [
+    "Server protection",
+    "files-server-section-title"
+  ],
+  [
+    "Server restarted while editing was active",
+    "files-server-reason-unclean-restart"
+  ],
+  [
+    "Servers",
+    "files-servers-68d7beb6"
+  ],
+  [
+    "Single disk: not protected",
+    "files-server-single-disk-unprotected"
+  ],
+  [
+    "Super safe",
+    "files-server-super-safe"
+  ],
+  [
+    "Super safe: survives 1 disk failure",
+    "files-server-super-safe-1"
+  ],
+  [
+    "Super safe: survives 2 disk failures",
+    "files-server-super-safe-2"
+  ],
+  [
+    "just now",
+    "files-server-just-now"
   ]
 ]

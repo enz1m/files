@@ -8,6 +8,7 @@
 // ordinary [`Msg`] through [`App::update`]; the listing that follows loads
 // asynchronously, and `current_folder` reads it.
 
+use crate::services::display_folder;
 use std::path::Path;
 
 #[cfg(not(test))]
@@ -32,10 +33,31 @@ pub(crate) const WAITING_CALLS_MAX: usize = 16;
 // What an admitted call asks Files to do.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum CenterCall {
-    CurrentFolder { offset: usize, limit: usize },
-    OpenFolder { name: String },
-    GoUp,
-    GoHome,
+    CurrentFolder {
+        offset: usize,
+        limit: usize,
+    },
+    OpenFolder {
+        parent: Option<String>,
+        name: String,
+    },
+    SearchFiles {
+        query: String,
+        limit: usize,
+    },
+    OpenFile {
+        parent: String,
+        name: String,
+    },
+    RenameEntry {
+        parent: String,
+        name: String,
+        new_name: String,
+    },
+    TrashEntry {
+        parent: String,
+        name: String,
+    },
 }
 
 #[derive(Deserialize)]
@@ -53,8 +75,33 @@ fn default_page_limit() -> usize {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct NameArgs {
+struct OpenFolderArgs {
+    #[serde(default)]
+    parent: Option<String>,
     name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NameArgs {
+    parent: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SearchArgs {
+    query: String,
+    #[serde(default)]
+    limit: Option<usize>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RenameArgs {
+    parent: String,
+    name: String,
+    new_name: String,
 }
 
 fn location_result() -> Value {
@@ -67,7 +114,11 @@ pub(crate) fn registry() -> AppFunctionRegistry<CenterCall> {
 }
 
 fn localized_registry() -> AppFunctionRegistry<CenterCall> {
-    let once_or_session = vec![ConsentScope::Once, ConsentScope::Session];
+    let scopes = vec![
+        ConsentScope::Once,
+        ConsentScope::Session,
+        ConsentScope::Always,
+    ];
     let current = FunctionSpec::new(
         "current_folder",
         crate::i18n::tr("Current folder"),
@@ -98,50 +149,151 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
             &["folder", "entries", "truncated", "next_offset", "total"],
         ),
         FunctionRisk::SensitiveRead,
-        once_or_session.clone(),
+        scopes.clone(),
     );
     let open = FunctionSpec::new(
         "open_folder",
-        crate::i18n::tr("Open a sub-folder"),
-        crate::i18n::tr("Opens the sub-folder of the current folder with this exact name."),
+        crate::i18n::tr("Open a folder"),
+        "Opens a sub-folder by exact name (with parent from current_folder), or pass name=\"..\" to go up or name=\"~\" to go home.",
         enzui_agent::center::object_schema(
-            json!({"name": {"type": "string", "minLength": 1, "maxLength": 255}}),
+            json!({
+                "parent": {"type":"string","description":"Exact folder from current_folder (required for sub-folders)","minLength":1,"maxLength":4096},
+                "name": {"type": "string", "minLength": 1, "maxLength": 255}
+            }),
             &["name"],
         ),
         location_result(),
         FunctionRisk::Mutating,
-        once_or_session.clone(),
+        vec![ConsentScope::Once],
+    ).required_capabilities(vec!["consent.exact-target".into()]);
+    let search = FunctionSpec::new(
+        "search_files",
+        "Search current folder",
+        "Searches entries in the current folder by case-insensitive name substring.",
+        enzui_agent::center::object_schema(
+            json!({
+                "query": {"type": "string", "minLength": 1, "maxLength": 200},
+                "limit": {"type": "integer", "minimum": 1, "maximum": LIST_LIMIT}
+            }),
+            &["query"],
+        ),
+        enzui_agent::center::object_schema(
+            json!({
+                "folder": {"type": "string"},
+                "entries": {"type": "array", "items": enzui_agent::center::object_schema(json!({
+                    "name": {"type": "string"},
+                    "kind": {"type": "string", "enum": ["folder", "file", "link"]},
+                    "size": {"type": "integer"}
+                }), &["name", "kind", "size"])},
+                "total": {"type": "integer"}
+            }),
+            &["folder", "entries", "total"],
+        ),
+        FunctionRisk::SensitiveRead,
+        scopes,
     );
-    let up = FunctionSpec::new(
-        "go_up",
-        crate::i18n::tr("Go up"),
-        crate::i18n::tr("Opens the parent of the current folder."),
-        enzui_agent::center::object_schema(json!({}), &[]),
-        location_result(),
+    let open_file = FunctionSpec::new(
+        "open_file",
+        "Open a file",
+        "Opens a file in the current folder with its default application.",
+        enzui_agent::center::object_schema(
+            json!({
+                "parent": {"type": "string", "description": "Exact folder returned by current_folder", "minLength": 1, "maxLength": 4096},
+                "name": {"type": "string", "minLength": 1, "maxLength": 255}
+            }),
+            &["parent", "name"],
+        ),
+        enzui_agent::center::object_schema(
+            json!({
+                "folder": {"type": "string"},
+                "name": {"type": "string"},
+                "opened": {"type": "boolean"}
+            }),
+            &["folder", "name", "opened"],
+        ),
         FunctionRisk::Mutating,
-        once_or_session.clone(),
-    );
-    let home = FunctionSpec::new(
-        "go_home",
-        crate::i18n::tr("Go home"),
-        crate::i18n::tr("Opens the home folder."),
-        enzui_agent::center::object_schema(json!({}), &[]),
-        location_result(),
+        vec![ConsentScope::Once],
+    )
+    .required_capabilities(vec!["consent.exact-target".into()]);
+    let rename = FunctionSpec::new(
+        "rename_entry",
+        "Rename a file or folder",
+        "Renames an entry in the current folder. Pass exact parent folder from current_folder, existing name, and new_name.",
+        enzui_agent::center::object_schema(
+            json!({
+                "parent": {"type": "string", "description": "Exact folder returned by current_folder", "minLength": 1, "maxLength": 4096},
+                "name": {"type": "string", "minLength": 1, "maxLength": 255},
+                "new_name": {"type": "string", "minLength": 1, "maxLength": 255}
+            }),
+            &["parent", "name", "new_name"],
+        ),
+        enzui_agent::center::object_schema(
+            json!({
+                "folder": {"type": "string"},
+                "old_name": {"type": "string"},
+                "new_name": {"type": "string"}
+            }),
+            &["folder", "old_name", "new_name"],
+        ),
         FunctionRisk::Mutating,
-        once_or_session,
-    );
+        vec![ConsentScope::Once],
+    )
+    .required_capabilities(vec!["consent.exact-target".into()]);
+    let trash = FunctionSpec::new(
+        "trash_entry",
+        "Move file or folder to Trash",
+        "Moves an entry in the current folder to the Trash. Pass exact parent folder from current_folder and entry name.",
+        enzui_agent::center::object_schema(
+            json!({
+                "parent": {"type": "string", "description": "Exact folder returned by current_folder", "minLength": 1, "maxLength": 4096},
+                "name": {"type": "string", "minLength": 1, "maxLength": 255}
+            }),
+            &["parent", "name"],
+        ),
+        enzui_agent::center::object_schema(
+            json!({
+                "folder": {"type": "string"},
+                "name": {"type": "string"},
+                "trashed": {"type": "boolean"}
+            }),
+            &["folder", "name", "trashed"],
+        ),
+        FunctionRisk::Destructive,
+        vec![ConsentScope::Once],
+    )
+    .required_capabilities(vec!["consent.exact-target".into()]);
     AppFunctionRegistry::from_functions(vec![
         AppFunction::typed(current, |args: PageArgs| CenterCall::CurrentFolder {
             offset: args.offset,
             limit: args.limit,
         })
         .expect("current_folder spec"),
-        AppFunction::typed(open, |args: NameArgs| CenterCall::OpenFolder {
+        AppFunction::typed(open, |args: OpenFolderArgs| CenterCall::OpenFolder {
+            parent: args.parent,
             name: args.name,
         })
         .expect("open_folder spec"),
-        AppFunction::new(up, |_| CenterCall::GoUp).expect("go_up spec"),
-        AppFunction::new(home, |_| CenterCall::GoHome).expect("go_home spec"),
+        AppFunction::typed(search, |args: SearchArgs| CenterCall::SearchFiles {
+            query: args.query,
+            limit: args.limit.unwrap_or(50).clamp(1, LIST_LIMIT),
+        })
+        .expect("search_files spec"),
+        AppFunction::typed(open_file, |args: NameArgs| CenterCall::OpenFile {
+            parent: args.parent,
+            name: args.name,
+        })
+        .expect("open_file spec"),
+        AppFunction::typed(rename, |args: RenameArgs| CenterCall::RenameEntry {
+            parent: args.parent,
+            name: args.name,
+            new_name: args.new_name,
+        })
+        .expect("rename_entry spec"),
+        AppFunction::typed(trash, |args: NameArgs| CenterCall::TrashEntry {
+            parent: args.parent,
+            name: args.name,
+        })
+        .expect("trash_entry spec"),
     ])
     .expect("the files registry is valid")
 }
@@ -156,18 +308,20 @@ pub(crate) fn metadata() -> AppMetadata {
     })
 }
 
-// `path` as the user would name it: under home as `~/…`, else absolute.
-pub(crate) fn display_folder(path: &Path, home: &Path) -> String {
-    match path.strip_prefix(home) {
-        Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
-        Ok(rest) => format!("~/{}", rest.display()),
-        Err(_) => path.display().to_string(),
-    }
-}
-
 // A plain name of one directory entry: no separator, no `.`/`..`.
 fn is_plain_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\0')
+}
+
+fn matches_parent(cwd: &Path, home: &Path, parent: &str) -> bool {
+    cwd.to_str().is_some() && display_folder(cwd, home) == parent
+}
+
+#[test]
+fn same_name_under_a_different_parent_is_not_authorized() {
+    let home = Path::new("/home/test");
+    assert!(matches_parent(&home.join("Work"), home, "~/Work"));
+    assert!(!matches_parent(&home.join("Other"), home, "~/Work"));
 }
 
 impl App {
@@ -209,9 +363,18 @@ impl App {
                 .iter()
                 .any(|ended| ended.call == call.reference())
         });
+        self.pending_trash_center.retain(|(_, call, _, _)| {
+            !update
+                .ended
+                .iter()
+                .any(|ended| ended.call == call.reference())
+        });
         let CenterTurn::Call(call, request) = update.turn else {
             return Task::none();
         };
+        if let CenterCall::TrashEntry { parent, name } = request {
+            return self.start_trash_center_call(call, parent, name);
+        }
         // A listing read while a folder is still loading waits for
         // that load. A cold-started worker is asked before its first listing
         // arrives, and a window mid-navigation would otherwise pair the new
@@ -331,7 +494,43 @@ impl App {
                 page["next_offset"] = if truncated { json!(next) } else { Value::Null };
                 (Task::none(), Ok(page))
             }
-            CenterCall::OpenFolder { name } => {
+            CenterCall::OpenFolder { parent, name } => {
+                if name == ".." {
+                    if self.model.cwd.parent().is_none() {
+                        return (
+                            Task::none(),
+                            Err(CenterFailure::new(
+                                "unavailable",
+                                crate::i18n::tr("the folder has no parent"),
+                            )),
+                        );
+                    }
+                    let task = self.update(Msg::GoUp);
+                    return (task, Ok(self.center_location()));
+                }
+                if name == "~" {
+                    let home = self.model.home.clone();
+                    let task = self.update(Msg::NavigateTo(home));
+                    return (task, Ok(self.center_location()));
+                }
+                let Some(parent) = parent else {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "invalid_arguments",
+                            "provide parent from current_folder when opening a sub-folder",
+                        )),
+                    );
+                };
+                if !matches_parent(&self.model.cwd, &self.model.home, &parent) {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "folder_changed",
+                            "Check the current folder before opening a sub-folder.",
+                        )),
+                    );
+                }
                 if !is_plain_name(&name) {
                     return (
                         Task::none(),
@@ -359,24 +558,298 @@ impl App {
                 let task = self.update(Msg::NavigateTo(target));
                 (task, Ok(self.center_location()))
             }
-            CenterCall::GoUp => {
-                if self.model.cwd.parent().is_none() {
+            CenterCall::SearchFiles { query, limit } => {
+                let needle = query.trim().to_lowercase();
+                if needle.is_empty() {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "invalid_arguments",
+                            "search query cannot be empty",
+                        )),
+                    );
+                }
+                if self.model.screen != Screen::Directory {
                     return (
                         Task::none(),
                         Err(CenterFailure::new(
                             "unavailable",
-                            crate::i18n::tr("the folder has no parent"),
+                            crate::i18n::tr("no folder is being shown"),
                         )),
                     );
                 }
-                let task = self.update(Msg::GoUp);
-                (task, Ok(self.center_location()))
+                let visible = self.model.projected_entries();
+                let mut matched = Vec::new();
+                for entry in &visible {
+                    if entry.name.to_lowercase().contains(&needle) {
+                        matched.push(json!({
+                            "name": entry.name,
+                            "kind": match entry.kind {
+                                EntryKind::Dir => "folder",
+                                EntryKind::File => "file",
+                                EntryKind::Symlink => "link",
+                            },
+                            "size": entry.size,
+                        }));
+                    }
+                }
+                let total = matched.len();
+                matched.truncate(limit);
+                (
+                    Task::none(),
+                    Ok(json!({
+                        "folder": display_folder(&self.model.cwd, &self.model.home),
+                        "entries": matched,
+                        "total": total,
+                    })),
+                )
             }
-            CenterCall::GoHome => {
-                let home = self.model.home.clone();
-                let task = self.update(Msg::NavigateTo(home));
-                (task, Ok(self.center_location()))
+            CenterCall::OpenFile { parent, name } => {
+                if !matches_parent(&self.model.cwd, &self.model.home, &parent) {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "folder_changed",
+                            "Check the current folder before opening a file.",
+                        )),
+                    );
+                }
+                if !is_plain_name(&name) {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "invalid_arguments",
+                            "provide a file name, not a path",
+                        )),
+                    );
+                }
+                let Some((path, kind)) = self
+                    .model
+                    .entries
+                    .iter()
+                    .find(|entry| entry.name == name && entry.kind != EntryKind::Dir)
+                    .map(|entry| (entry.path.clone(), entry.kind))
+                else {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "not_found",
+                            "the current folder has no file with that name",
+                        )),
+                    );
+                };
+                let task = self.update(Msg::OpenEntry(path, kind));
+                (
+                    task,
+                    Ok(json!({
+                        "folder": display_folder(&self.model.cwd, &self.model.home),
+                        "name": name,
+                        "opened": true,
+                    })),
+                )
             }
+            CenterCall::RenameEntry {
+                parent,
+                name,
+                new_name,
+            } => {
+                if !matches_parent(&self.model.cwd, &self.model.home, &parent) {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "folder_changed",
+                            "Check the current folder before renaming an entry.",
+                        )),
+                    );
+                }
+                if crate::services::is_virtual(&self.model.cwd) {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "unavailable",
+                            "cannot rename entries in a virtual folder",
+                        )),
+                    );
+                }
+                if !is_plain_name(&name) || !is_plain_name(&new_name) || name == new_name {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "invalid_arguments",
+                            "provide distinct plain names without path separators",
+                        )),
+                    );
+                }
+                let Some(src) = self
+                    .model
+                    .entries
+                    .iter()
+                    .find(|entry| entry.name == name)
+                    .map(|entry| entry.path.clone())
+                else {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "not_found",
+                            "no entry with that name in the current folder",
+                        )),
+                    );
+                };
+                let dst = self.model.cwd.join(&new_name);
+                if dst.symlink_metadata().is_ok() {
+                    return (
+                        Task::none(),
+                        Err(CenterFailure::new(
+                            "already_exists",
+                            "an entry with new_name already exists in this folder",
+                        )),
+                    );
+                }
+                if let Err(err) = crate::services::rename_paths_no_replace(&src, &dst) {
+                    let code = if err.kind() == std::io::ErrorKind::AlreadyExists {
+                        "already_exists"
+                    } else {
+                        "unavailable"
+                    };
+                    return (Task::none(), Err(CenterFailure::new(code, err.to_string())));
+                }
+                let task = self.update(Msg::Refresh);
+                (
+                    task,
+                    Ok(json!({
+                        "folder": display_folder(&self.model.cwd, &self.model.home),
+                        "old_name": name,
+                        "new_name": new_name,
+                    })),
+                )
+            }
+            CenterCall::TrashEntry { .. } => (
+                Task::none(),
+                Err(CenterFailure::new(
+                    "unavailable",
+                    "trash_entry must run asynchronously",
+                )),
+            ),
         }
     }
+
+    fn start_trash_center_call(
+        &mut self,
+        call: enzui_agent::center::CenterCall,
+        parent: String,
+        name: String,
+    ) -> Task<Msg> {
+        let fail = |this: &mut Self,
+                    call: enzui_agent::center::CenterCall,
+                    code: &'static str,
+                    msg: &str| {
+            if let Some(host) = this.shared.center.as_mut() {
+                host.answer(call, Err(CenterFailure::new(code, msg)));
+            }
+            Task::none()
+        };
+        if !matches_parent(&self.model.cwd, &self.model.home, &parent) {
+            return fail(
+                self,
+                call,
+                "folder_changed",
+                "Check the current folder before trashing an entry.",
+            );
+        }
+        if crate::services::is_virtual(&self.model.cwd) {
+            return fail(
+                self,
+                call,
+                "unavailable",
+                "cannot trash entries from a virtual folder",
+            );
+        }
+        if !is_plain_name(&name) {
+            return fail(
+                self,
+                call,
+                "invalid_arguments",
+                "provide a plain entry name without path separators",
+            );
+        }
+        let Some(path) = self
+            .model
+            .entries
+            .iter()
+            .find(|entry| entry.name == name)
+            .map(|entry| entry.path.clone())
+        else {
+            return fail(
+                self,
+                call,
+                "not_found",
+                "no entry with that name in the current folder",
+            );
+        };
+        let folder = display_folder(&self.model.cwd, &self.model.home);
+        let activity = self.start_file_activity(
+            ActivityKind::Trash,
+            crate::i18n::format(
+                "files-moving-count-to-trash-150e0511",
+                &[("count", "1".to_owned())],
+            ),
+            1,
+        );
+        self.pending_trash_center
+            .push((activity, call, folder, name));
+        Task::perform(
+            trash_selection(vec![path], self.shared.home_data_dir.clone()),
+            move |outcome| Msg::TrashFinished { activity, outcome },
+        )
+    }
+
+    pub(crate) fn answer_pending_trash_center(
+        &mut self,
+        activity: crate::activity::FileActivity,
+        ok: bool,
+        summary: &str,
+    ) {
+        let mut remaining = Vec::new();
+        for item in std::mem::take(&mut self.pending_trash_center) {
+            if item.0 == activity {
+                let (_, call, folder, name) = item;
+                if let Some(host) = self.shared.center.as_mut()
+                    && host.is_live(&call)
+                {
+                    let outcome = if ok {
+                        Ok(json!({
+                            "folder": folder,
+                            "name": name,
+                            "trashed": true,
+                        }))
+                    } else {
+                        Err(CenterFailure::new("unavailable", summary))
+                    };
+                    host.answer(call, outcome);
+                }
+            } else {
+                remaining.push(item);
+            }
+        }
+        self.pending_trash_center = remaining;
+    }
+}
+
+#[test]
+fn files_crud_specs_are_flat_and_destructive_trash_requires_once_consent() {
+    let reg = registry();
+    for id in [
+        "current_folder",
+        "open_folder",
+        "search_files",
+        "open_file",
+        "rename_entry",
+        "trash_entry",
+    ] {
+        let desc = reg.descriptor(id).expect("registered");
+        assert!(desc.input_schema.get("oneOf").is_none());
+    }
+    let trash = reg.descriptor("trash_entry").expect("trash_entry");
+    assert_eq!(trash.risk, FunctionRisk::Destructive);
+    assert_eq!(trash.allowed_consent, vec![ConsentScope::Once]);
 }

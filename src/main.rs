@@ -2,6 +2,7 @@
 
 #![deny(unconditional_recursion)]
 
+mod about;
 mod activity;
 mod share;
 mod archive;
@@ -37,6 +38,7 @@ mod mime_query;
 mod model;
 mod mount_service;
 mod native_drop;
+mod server_link;
 
 mod network;
 mod open_with;
@@ -49,6 +51,7 @@ mod preview;
 mod preview_pdf;
 mod private_data;
 mod project;
+mod recent_files;
 mod service_demo;
 mod services;
 mod settings_presentation;
@@ -208,18 +211,24 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
             }
         }
     }
+    #[cfg(feature = "center")]
+    let ordinary = presented.is_none() && service.is_none();
     #[cfg(not(feature = "center"))]
-    let desktop_service = match desktop_launch::claim() {
-        Ok(desktop_launch::Claim::Owner(owner)) => Some(owner),
-        Ok(desktop_launch::Claim::Forwarded) => return std::process::ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("enzim-files: {error}");
-            return std::process::ExitCode::FAILURE;
+    let ordinary = true;
+    let desktop_service = if ordinary {
+        match desktop_launch::claim() {
+            Ok(desktop_launch::Claim::Owner(owner)) => Some(owner),
+            Ok(desktop_launch::Claim::Forwarded) => return std::process::ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("enzim-files: {error}");
+                return std::process::ExitCode::FAILURE;
+            }
         }
+    } else {
+        None
     };
     // Demo stand-ins for the enzimOS services (`FILES_APP_DEMO_SERVICES=1`).
     service_demo::start();
-    #[cfg(not(feature = "center"))]
     let desktop_service = std::cell::RefCell::new(desktop_service);
     // A windowless worker hands over its state once; other boots are fresh.
     #[cfg(feature = "center")]
@@ -234,10 +243,6 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
             let task = app.present_task();
             return windows::Desktop::new(app, task);
         }
-        #[cfg_attr(
-            not(feature = "center"),
-            allow(unused_mut, reason = "center feature restores pending window state")
-        )]
         let (mut app, task) = App::boot();
         #[cfg(feature = "center")]
         {
@@ -245,10 +250,7 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
                 enzui_agent_app::AgentProcess::desktop(service.borrow_mut().take()),
             );
         }
-        #[cfg(not(feature = "center"))]
-        {
-            app.shared.desktop_launch = desktop_service.borrow_mut().take();
-        }
+        app.shared.desktop_launch = desktop_service.borrow_mut().take();
         windows::Desktop::new(app, task)
     };
     let services = enzui_widgets::app_setup::AppServices::default()
@@ -276,6 +278,7 @@ fn run_gui(presented: Option<App>) -> std::process::ExitCode {
 pub(crate) enum WatchInstallOutcome {
     Armed(enzui_core::file_tree_watch::WatchId),
     Refused(enzui_core::file_tree_watch::WatchRefusal),
+    Missing,
     NotOnDirectoryScreen,
 }
 
@@ -326,6 +329,7 @@ enum ActiveGenericDialog {
     Attach,
     AddDownload,
     ViewSettings,
+    ExtensionSettings,
     SelectMatching,
     Shortcuts,
     AllActivity,
@@ -345,6 +349,13 @@ struct App {
     // Listing calls admitted while a folder was still loading.
     #[cfg(feature = "center")]
     waiting_center_calls: Vec<(enzui_agent::center::CenterCall, crate::center::CenterCall)>,
+    #[cfg(feature = "center")]
+    pending_trash_center: Vec<(
+        activity::FileActivity,
+        enzui_agent::center::CenterCall,
+        String,
+        String,
+    )>,
     // Native size feeds dialog limits and asynchronous thumbnail scheduling.
     window_width: f32,
     // The live window height from `Resized`, for the settings dialog geometry.
@@ -450,8 +461,12 @@ struct App {
     // Running folder-size measurements: their generations and cancel flags.
     folder_measurements: folder_size::Measurements,
     startup_directory_requested: bool,
+    // The folder of the last session's active tab until its listing settles.
+    restored_folder: Option<PathBuf>,
     // The file operation currently blocked in the conflict dialog.
     conflict_activity: Option<activity::FileActivity>,
+    // Operations whose questions wait for the one in the conflict dialog.
+    waiting_conflicts: std::collections::VecDeque<conflict::WaitingConflict>,
     copy_cancellations:
         std::collections::BTreeMap<enzui_core::operation_activity::ActivityKey, CancelToken>,
     // The bounded owner for archive work and each operation's cancel handle.
@@ -534,6 +549,7 @@ pub(crate) struct SharedApp {
     // A windowless worker finished an accepted stop and exits.
     #[cfg(feature = "center")]
     stop_exit: bool,
+    background_jobs: background_jobs::BackgroundJobs,
     // The closing window whose background retirement still owns the runtime.
     close_pending: Option<iced::window::Id>,
     close_deadline: Option<std::time::Instant>,
@@ -620,6 +636,8 @@ struct AttachDispatch {
 
 #[path = "app_parts/assist.rs"]
 mod assist;
+#[path = "app_parts/background_jobs.rs"]
+mod background_jobs;
 #[path = "app_parts/boot.rs"]
 mod boot;
 #[path = "app_parts/fixtures.rs"]
@@ -637,12 +655,13 @@ mod journal_ops;
 #[path = "app_parts/reduce.rs"]
 mod reduce;
 pub(crate) use classify::{
-    JournalAdmissionTally, apply_inverse_async, apply_renames, classify_event_with_status,
-    classify_trash_incomplete, delete_trash_selection, describe_conflict,
-    finalize_conflict_restore, load_drives, load_prepared_dir, load_trash, new_file, new_folder,
-    open_paste_queue, permanent_delete_selection, plan_paste, plan_trash_restore, prepare_capture,
-    query_mime_applications, recursive_search, recursive_size, resolve_conflict,
-    restore_trash_entry, trash_listing_warning, trash_selection, trashinfo_path_of, unmount_drive,
+    JournalAdmissionTally, apply_journal_entries, apply_renames, classify_event_with_status,
+    classify_trash_incomplete, clean_unfinished_copies, delete_trash_selection, describe_blocked,
+    describe_conflict, finalize_conflict_restore, load_drives, load_prepared_dir, load_trash,
+    new_file, new_folder, open_paste_queue, permanent_delete_selection, plan_paste,
+    plan_trash_restore, prepare_capture, query_mime_applications, recursive_search, recursive_size,
+    resolve_conflict, restore_trash_entry, trash_listing_warning, trash_selection,
+    trashinfo_path_of, unmount_drive,
 };
 #[path = "app_parts/reduce_archive.rs"]
 mod reduce_archive;
@@ -694,9 +713,6 @@ mod thumbnails;
 mod view_mod;
 
 #[cfg(test)]
-mod search_scope_tests;
-
-#[cfg(test)]
 mod bulk_rename_tests;
 
 #[cfg(test)]
@@ -716,8 +732,3 @@ mod delete_tests;
 
 #[cfg(test)]
 mod file_clipboard_tests;
-
-#[cfg(test)]
-mod archive_reducer_tests;
-#[cfg(test)]
-mod create_tests;

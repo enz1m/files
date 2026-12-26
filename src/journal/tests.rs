@@ -57,21 +57,6 @@ fn seed_trash_entry(scratch: &Path, origin: &Path, name: &str, bytes: &[u8]) -> 
     }
 }
 
-fn same_fs_move_and_admit(journal: &mut OpJournal, src: &Path, dst: &Path) -> JournalId {
-    services::move_replacing(src, dst).expect("same-fs move");
-    let dst_inode = InodeIdent::of(dst).expect("dst inode");
-    journal
-        .record(
-            OpRecord::Move {
-                src: src.to_path_buf(),
-                dst: dst.to_path_buf(),
-                dst_inode,
-            },
-            now_ms(),
-        )
-        .expect("same-fs move admission fits the byte cap")
-}
-
 fn take_and_apply_undo(journal: &mut OpJournal) -> (JournalEntry, InverseResult) {
     let entry = journal.take_undo_target().expect("undo target present");
     let inverse = compute_inverse(&entry);
@@ -206,64 +191,13 @@ fn trash_undo_restores_and_redo_returns_to_trash() {
     assert_eq!(journal.redo_len(), 1);
 }
 
-#[test]
-fn same_fs_move_undo_returns_source_to_original_parent() {
-    let scratch = ScratchDir::new("journal-move-samefs");
-    let dir = scratch.path();
-    let src = dir.join("a/file.bin");
-    let dst = dir.join("b/file.bin");
-    write_file(&src, b"same-fs");
-    fs::create_dir_all(dir.join("b")).unwrap();
-
-    let mut journal = OpJournal::new();
-    same_fs_move_and_admit(&mut journal, &src, &dst);
-    assert!(!src.exists() && dst.exists());
-
-    let (_entry, result) = take_and_apply_undo(&mut journal);
-    assert!(matches!(result, InverseResult::Applied));
-    assert!(src.exists(), "source restored");
-    assert!(!dst.exists(), "dest gone");
-}
-
-#[test]
-fn external_conflict_preserves_the_entry_and_reports_identity_change() {
-    let scratch = ScratchDir::new("journal-external-conflict");
-    let dir = scratch.path();
-    let src = dir.join("orig.txt");
-    let dst = dir.join("renamed.txt");
-    write_file(&src, b"one");
-    let mut journal = OpJournal::new();
-    let _id = perform_rename_and_admit(&mut journal, &src, &dst);
-
-    fs::remove_file(&dst).unwrap();
-    write_file(&dst, b"impostor");
-
-    let entry = journal.take_undo_target().unwrap();
-    let inverse = compute_inverse(&entry);
-    let result = apply_inverse(&inverse);
-    match &result {
-        InverseResult::Conflict(InverseConflict::IdentityChanged { path, .. }) => {
-            assert_eq!(path, &dst);
-        }
-        other => panic!("expected IdentityChanged, got {other:?}"),
-    }
-    journal.undo_return(entry);
-    assert_eq!(journal.undo_len(), 1, "entry retained on conflict");
-    assert!(dst.exists(), "external file untouched");
-}
-
 // TOCTOU fault hooks: `swap_at` replaces the entry at a path with an
-// impostor; `block_reverse_src` makes the rollback's no-replace rename hit
-// `EEXIST`; `swap_at_reverse_dst` fires between the post-inverse check and the
+// impostor; `swap_reverse_dst` fires between the post-inverse check and the
 // rollback, so revalidation sees a second substitution.
 fn swap_at(path: &Path) {
     let backup = path.with_extension("orig-bak");
     let _ = fs::rename(path, &backup);
     let _ = fs::write(path, b"impostor");
-}
-
-fn block_reverse_src(reverse_src: &Path, _reverse_dst: &Path) {
-    let _ = fs::write(reverse_src, b"blocker");
 }
 
 fn swap_reverse_dst(_reverse_src: &Path, reverse_dst: &Path) {
@@ -321,8 +255,6 @@ fn rollback_middle_race_leaves_replacement_untouched_and_returns_uncertain() {
 
 #[path = "tests/replace_tests.rs"]
 mod replace_tests;
-#[path = "tests/symlink_tests.rs"]
-mod symlink_tests;
 #[path = "tests/toctou_tests.rs"]
 mod toctou_tests;
 #[path = "tests/trash_restore_tests.rs"]

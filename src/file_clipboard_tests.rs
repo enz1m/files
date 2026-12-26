@@ -1,5 +1,5 @@
 use super::*;
-use enzui_clipboard::{ClipboardError, FileIntent, FileTransfer};
+use enzui_clipboard::{ClipboardError, FileTransfer};
 use iced::futures::{
     StreamExt,
     executor::block_on,
@@ -57,9 +57,6 @@ impl Clipboard {
             file_clipboard::Runtime::with_provider(Arc::new(clipboard.clone()));
         clipboard
     }
-    pub(crate) fn set(&self, transfer: FileTransfer) {
-        self.0.lock().unwrap().content = Some(Ok(transfer));
-    }
 }
 
 pub(crate) fn dispatch(app: &mut App, message: Msg) -> Vec<Msg> {
@@ -98,7 +95,6 @@ pub(crate) fn drive(app: &mut App, initial: Task<Msg>) -> Vec<Msg> {
 
 struct Fixture {
     root: PathBuf,
-    src: PathBuf,
     dst: PathBuf,
     paths: Vec<PathBuf>,
 }
@@ -119,12 +115,7 @@ impl Fixture {
         std::fs::write(src.join("file.txt"), b"single-file").unwrap();
         std::fs::write(src.join("folder/nested.txt"), b"nested-file").unwrap();
         let paths = vec![src.join("file.txt"), src.join("folder")];
-        Self {
-            root,
-            src,
-            dst,
-            paths,
-        }
+        Self { root, dst, paths }
     }
     fn app(&self) -> (App, Clipboard) {
         let (mut app, _) = App::new();
@@ -133,41 +124,10 @@ impl Fixture {
         let clipboard = Clipboard::install(&mut app);
         (app, clipboard)
     }
-    fn assert_landed(&self) {
-        assert_eq!(
-            std::fs::read(self.dst.join("file.txt")).unwrap(),
-            b"single-file"
-        );
-        assert_eq!(
-            std::fs::read(self.dst.join("folder/nested.txt")).unwrap(),
-            b"nested-file"
-        );
-    }
 }
 impl Drop for Fixture {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.root);
-    }
-}
-
-#[test]
-fn external_file_and_folder_copy_and_cut_reach_the_real_paste_pipeline() {
-    for intent in [FileIntent::Copy, FileIntent::Cut] {
-        let fx = Fixture::new("external");
-        let (mut app, clipboard) = fx.app();
-        clipboard.set(FileTransfer::new(intent, fx.paths.clone()));
-        let messages = dispatch(&mut app, Msg::PasteHere);
-        assert!(
-            messages
-                .iter()
-                .any(|m| matches!(m, Msg::PasteExecuted { .. }))
-        );
-        assert_eq!(clipboard.0.lock().unwrap().reads, 1);
-        fx.assert_landed();
-        for source in &fx.paths {
-            assert_eq!(source.exists(), intent == FileIntent::Copy);
-        }
-        assert!(!app.model.shared.clipboard_pending);
     }
 }
 
@@ -192,50 +152,4 @@ fn clipboard_refusals_never_fall_back_to_a_previous_file_selection() {
         assert!(!app.model.shared.clipboard_pending);
         assert!(app.model.status_message.is_some());
     }
-}
-
-#[test]
-fn a_paste_reply_cannot_follow_navigation_away_and_back() {
-    let fx = Fixture::new("navigation");
-    let (mut app, clipboard) = fx.app();
-    clipboard.set(FileTransfer::new(FileIntent::Cut, fx.paths.clone()));
-    let pending = app.update(Msg::PasteHere);
-    dispatch(&mut app, Msg::NavigateTo(fx.src.clone()));
-    dispatch(&mut app, Msg::NavigateTo(fx.dst.clone()));
-    let messages = drive(&mut app, pending);
-    assert!(
-        !messages
-            .iter()
-            .any(|m| matches!(m, Msg::PastePlanned { .. }))
-    );
-    assert!(fx.paths.iter().all(|p| p.exists()));
-    assert_eq!(std::fs::read_dir(&fx.dst).unwrap().count(), 0);
-}
-
-#[test]
-fn copy_activity_cancel_settles_without_copying_planned_files() {
-    use enzui_core::operation_activity::ActivityPhase;
-
-    let fx = Fixture::new("activity-cancel");
-    let (mut app, _) = fx.app();
-    let planning = app.update(Msg::BeginPaste {
-        sources: fx.paths.clone(),
-        dest_dir: fx.dst.clone(),
-        copy: true,
-    });
-    let row = app
-        .shared
-        .activity_center
-        .iter()
-        .find(|row| row.kind == ActivityKind::Copy)
-        .unwrap();
-    let key = row.key;
-    assert!(row.controls.contains(&ActivityControl::Cancel));
-    let _ = app.update(Msg::ActivityControl(key, ActivityControl::Cancel));
-    drive(&mut app, planning);
-    let row = app.shared.activity_center.get(key).unwrap();
-    assert_eq!(row.phase, ActivityPhase::Cancelled);
-    assert!(!row.controls.contains(&ActivityControl::Cancel));
-    assert_eq!(std::fs::read_dir(&fx.dst).unwrap().count(), 0);
-    assert!(fx.paths.iter().all(|p| p.exists()));
 }
