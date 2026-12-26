@@ -50,6 +50,7 @@ pub(crate) fn toolbar_actions<'a>(
             Msg::ToggleSearch,
         )
         .check(checked(model.search_active))
+        .priority(2)
         .group("view"),
         ActionItem::icon(
             "view.toggle",

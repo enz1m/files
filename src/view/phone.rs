@@ -53,12 +53,9 @@ pub(crate) fn composition<'a>(
         .height(Length::Shrink)
         .into()
     } else if places {
-        // the folders' header (below), with Back: the header keeps its size and style
+        // the folders' header (below), with Back
         enz_title_bar()
             .id("files-app-window")
-            .height(46.0)
-            .padding_x(4.0)
-            .phone_large_title(true)
             .title(crate::i18n::tr(SIDEBAR_HEADER_TITLE).to_string())
             .leading(enz_header_button("arrow-left", Msg::PhoneBack))
             .into_element()
@@ -90,16 +87,12 @@ pub(crate) fn composition<'a>(
             "folder-plus",
             crate::i18n::tr("New Folder"),
             Msg::NewFolder,
-        )];
+        )
+        // (a long folder name takes its place before Search's)
+        .priority(1)];
         actions.extend(toolbar_actions(model, false, false));
         let mut bar = enz_title_bar()
             .id("files-app-window")
-            // one header in every folder: the large title, as the other apps' main screens, in a
-            // bar the height of their large-title rows; a subfolder only adds Up before it, so
-            // the header doesn't change size or style while browsing
-            .height(46.0)
-            .padding_x(4.0)
-            .phone_large_title(true)
             .title(title)
             .actions(actions, Msg::ToggleToolbarOverflow)
             .action_dismiss(Msg::CloseToolbarOverflow)
@@ -108,11 +101,9 @@ pub(crate) fn composition<'a>(
             .action_overflow_trigger_id(iced::advanced::widget::Id::new(
                 "files-app-titlebar-overflow",
             ));
-        bar = if up {
-            bar.leading(enz_header_button("arrow-left", Msg::GoUp))
-        } else {
-            bar.leading(iced::widget::Space::new().width(Length::Fixed(4.0)))
-        };
+        if up {
+            bar = bar.leading(enz_header_button("arrow-left", Msg::GoUp));
+        }
         bar.into_element()
     };
     // the places a phone reaches most: Home, Downloads, Pictures (folders under Home) and Trash;
@@ -267,7 +258,10 @@ pub(crate) fn list_row_name<'a>(entry: &FileEntry, palette: &Palette) -> Element
         iced::widget::text(entry.name.clone())
             .size(TextSize::Body.px() + 1.0)
             .color(palette.text)
-            .wrapping(iced::widget::text::Wrapping::None),
+            .width(Length::Fill)
+            .wrapping(iced::widget::text::Wrapping::None)
+            // (the middle goes, not the file type at the end)
+            .ellipsis(iced::widget::text::Ellipsis::Middle),
         iced::widget::text(detail)
             .size(TextSize::Caption.px())
             .color(palette.text_muted),
