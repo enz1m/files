@@ -733,14 +733,25 @@ impl App {
         arguments: impl IntoIterator<Item = std::ffi::OsString>,
     ) -> (Self, Task<Msg>) {
         let arguments: Vec<_> = arguments.into_iter().collect();
-        let package = startup::first_extension_package(&arguments);
-        let archive = startup::first_archive(&arguments);
+        let reveal = startup::reveal_argument(&arguments);
+        let ordinary = reveal.is_none();
+        let package = ordinary
+            .then(|| startup::first_extension_package(&arguments))
+            .flatten();
+        let archive = ordinary
+            .then(|| startup::first_archive(&arguments))
+            .flatten();
         let new_window = arguments
             .iter()
             .any(|arg| arg == crate::desktop_launch::NEW_WINDOW_OPTION);
-        let file = startup::first_file(&arguments);
-        let requested = startup::first_local_directory(arguments)
-            .or_else(|| new_window.then(services::home_dir));
+        let (requested, file) = if let Some(argument) = reveal {
+            startup::shown_item(argument).unzip()
+        } else {
+            let file = startup::first_file(&arguments);
+            let folder = startup::first_local_directory(arguments)
+                .or_else(|| new_window.then(services::home_dir));
+            (folder, file)
+        };
         let (mut app, load) = Self::new_with_start_directory(roots, persist_bookmarks, requested);
         app.model.focus_after_load = file;
         let load = if let Some(package) = package {

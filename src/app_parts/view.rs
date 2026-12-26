@@ -278,7 +278,12 @@ impl App {
                 .map(|event| Msg::Theme(Box::new(event))),
         ];
         if let Some(owner) = &self.shared.desktop_launch {
-            subscriptions.push(owner.subscription(|_| Msg::DesktopLaunchWake));
+            subscriptions.push(
+                owner
+                    .service
+                    .wake_subscription(1)
+                    .map(|_| Msg::DesktopLaunchWake),
+            );
         }
         let save_wake = self
             .model
