@@ -143,3 +143,19 @@ fn a_built_name_keeps_file_endings_and_never_takes_a_name_still_in_use() {
     assert_eq!(names(&app)[1], "new 1.JPG");
     assert!(!app.model.bulk_rename.as_ref().unwrap().can_apply());
 }
+
+#[test]
+fn phone_back_warns_again_after_another_name_edit() {
+    let tmp = TmpDir::new("back");
+    let mut app = app_with_files(tmp.path(), &["a.txt"]);
+    select(&mut app, &["a.txt"]);
+    let _ = app.update(Msg::BeginBulkRename);
+    for name in ["draft.txt", "revised.txt"] {
+        let _ = app.update(Msg::InlineRenameChanged(name.into()));
+        let _ = app.update(Msg::PhoneBack);
+        assert_eq!(app.model.inline_rename.as_ref().unwrap().direct, name);
+    }
+    let _ = app.update(Msg::PhoneBack);
+    assert!(app.model.inline_rename.is_none());
+    assert_eq!(on_disk(tmp.path()), ["a.txt"]);
+}

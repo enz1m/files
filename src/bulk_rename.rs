@@ -299,6 +299,7 @@ pub(crate) struct BulkRename {
     pub(crate) direct: String,
     // Kept rather than derived per frame: a selection can hold thousands.
     plan: RenamePlan,
+    discard_requested: Option<std::time::Instant>,
     // Where the list of names is scrolled to.
     pub(crate) scroll: ScrollTranslation,
 }
@@ -326,6 +327,7 @@ impl BulkRename {
             date_style: DateStyle::YearMonthDay,
             direct,
             plan: RenamePlan::default(),
+            discard_requested: None,
             scroll: ScrollTranslation::new(),
         };
         state.plan = state.make_plan();
@@ -364,8 +366,21 @@ impl BulkRename {
         crate::i18n::count(id, count as u64)
     }
 
+    /// Only a second Back while the warning is visible abandons a changed name.
+    pub(crate) fn warn_before_discard(&mut self) -> bool {
+        if self.discard_requested.is_some_and(|at| at.elapsed().as_secs() < 3)
+            || (self.plan.rename_count() == 0 && !self.plan.is_blocked()
+                && self.find.is_empty() && self.replace.is_empty())
+        {
+            return false;
+        }
+        self.discard_requested = Some(std::time::Instant::now());
+        true
+    }
+
     pub(crate) fn set_direct(&mut self, name: String) {
         self.direct = name;
+        self.discard_requested = None;
         self.plan = self.make_plan();
     }
 
@@ -385,6 +400,7 @@ impl BulkRename {
     // Plans again and scrolls to the first name that can't be used, unless
     // it is in view.
     fn replan(&mut self) -> iced::Task<crate::message::Msg> {
+        self.discard_requested = None;
         self.plan = self.make_plan();
         let Some(row) = self.plan.rows.iter().position(|row| row.status.blocks()) else {
             return iced::Task::none();
@@ -416,6 +432,7 @@ impl BulkRename {
     }
 
     pub(crate) fn edit_name(&mut self, event: TokenFieldEvent) -> iced::Task<crate::message::Msg> {
+        self.discard_requested = None;
         if let TokenFieldEvent::Press(index) = event {
             let piece = self.name.tokens().get(index).copied();
             self.open = piece.filter(|_| self.open != piece);

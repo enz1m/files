@@ -20,6 +20,14 @@ impl App {
             self.update(Msg::SearchFiltersOpenChanged(false))
         } else if self.model.pending_permanent_delete.is_some() {
             self.update(Msg::CancelPermanentDelete)
+        } else if self.model.inline_rename.as_mut().or(self.model.bulk_rename.as_mut())
+            .is_some_and(bulk_rename::BulkRename::warn_before_discard)
+        {
+            self.post_status(
+                crate::i18n::tr("Back again to discard the new name"),
+                ToastTone::Warning,
+            );
+            Task::none()
         } else if !self.dialogs.is_empty() || self.active_generic_dialog().is_some() {
             self.update(Msg::DialogEvent(ModalHostEvent::Dismissed(
                 enzui_core::modal::DismissCause::Escape,
