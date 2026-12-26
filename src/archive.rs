@@ -83,7 +83,29 @@ pub(crate) enum ArchiveError {
 impl std::fmt::Display for ArchiveError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Extraction(error) => std::fmt::Display::fmt(error, f),
+            Self::Extraction(error) => {
+                use enzui_services::archive::ArchiveError as Shared;
+                let key = match error {
+                    Shared::PasswordRequired => "files-extract-password",
+                    Shared::IncorrectPassword => "files-extract-wrong-password",
+                    Shared::EncryptionUnsupported => "files-extract-encryption",
+                    Shared::UnsupportedCodec(_) | Shared::CodecUnavailable(_) => {
+                        "files-extract-compression"
+                    }
+                    Shared::MissingVolume(path) => {
+                        let name = path
+                            .file_name()
+                            .unwrap_or(path.as_os_str())
+                            .to_string_lossy();
+                        return f.write_str(&crate::i18n::format(
+                            "files-extract-missing-part",
+                            &[("name", name.into_owned())],
+                        ));
+                    }
+                    _ => return std::fmt::Display::fmt(error, f),
+                };
+                f.write_str(&crate::i18n::format(key, &[]))
+            }
             Self::Cancelled => write!(f, "cancelled"),
             Self::Unsupported => write!(f, "this archive format is not supported"),
             Self::LimitExceeded(what) => write!(f, "the archive exceeds the {what} limit"),
