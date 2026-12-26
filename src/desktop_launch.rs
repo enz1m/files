@@ -1,12 +1,25 @@
 // Ordinary desktop launches use the same application identity as the window.
 
 use crate::{App, Msg};
+use enzui_core::activation::{
+    ActivationBroker, InboundActivationToken,
+    dbus::{ApplicationService, ApplicationStart},
+};
 use enzui_core::activation::{ApplicationIntent, dbus::ApplicationCall};
-use enzui_widgets::single_instance::SingleInstance;
 use iced::Task;
 use std::time::Instant;
 
-pub(crate) type DesktopLaunch = SingleInstance;
+// Keep the context with each call. SingleInstance::drain would request
+// focus even for an Open without an activation token.
+pub(crate) struct DesktopLaunch {
+    pub(crate) service: ApplicationService,
+    broker: ActivationBroker,
+}
+
+pub(crate) fn reveal_intent() -> Option<ApplicationIntent> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    crate::startup::reveal_argument(&args).map(|arg| ApplicationIntent::Open(vec![arg.to_owned()]))
+}
 
 /// The desktop entry action and launch option that open a new tab.
 pub(crate) const NEW_TAB_ACTION: &str = "new-tab";
@@ -35,31 +48,37 @@ pub(crate) enum Claim {
 }
 
 pub(crate) fn claim() -> Result<Claim, String> {
-    let intent = launch_intent(enzui_core::activation::launch_request_from_env());
-    claim_with_result(SingleInstance::try_start_with_intent(
+    let intent = reveal_intent()
+        .unwrap_or_else(|| launch_intent(enzui_core::activation::launch_request_from_env()));
+    let mut token = InboundActivationToken::from_env().map_err(|error| format!("{error:?}"))?;
+    claim_with_result(ApplicationService::connect_or_forward_with_token(
         crate::APP_ID,
-        &intent,
+        Some(&intent),
+        &mut token,
     ))
 }
 
 #[cfg(test)]
 fn claim_on(address: &str, intent: &ApplicationIntent) -> Result<Claim, String> {
-    claim_with_result(SingleInstance::try_start_on(crate::APP_ID, address, intent))
+    claim_with_result(
+        ApplicationService::connect_or_forward_with_token_to_address(
+            crate::APP_ID,
+            address,
+            Some(intent),
+            &mut None,
+        ),
+    )
 }
 
 fn claim_with_result(
-    started: Result<
-        enzui_widgets::single_instance::InstanceStart,
-        enzui_core::activation::dbus::ApplicationServiceError,
-    >,
+    started: Result<ApplicationStart, enzui_core::activation::dbus::ApplicationServiceError>,
 ) -> Result<Claim, String> {
-    use enzui_widgets::single_instance::InstanceStart;
     match started {
-        Ok(InstanceStart::Forwarded) => Ok(Claim::Forwarded),
-        Ok(InstanceStart::Owner(instance, _)) if instance.is_shared() => Ok(Claim::Owner(instance)),
-        Ok(InstanceStart::Owner(_, _)) => {
-            Err(crate::i18n::tr("Files could not establish single-instance ownership.").to_owned())
-        }
+        Ok(ApplicationStart::Reused) => Ok(Claim::Forwarded),
+        Ok(ApplicationStart::Owner(service)) => Ok(Claim::Owner(DesktopLaunch {
+            service,
+            broker: ActivationBroker::default(),
+        })),
         Err(error) => Err(format!(
             "{} ({error})",
             crate::i18n::tr("Files could not establish single-instance ownership.")
@@ -69,38 +88,18 @@ fn claim_with_result(
 
 impl App {
     pub(crate) fn desktop_launch_wake(&mut self) -> Task<Msg> {
-        // Keep queued intents and activation contexts in the shared service until a target exists.
-        if self.shared.background_jobs.window.is_some() {
-            return self.launched_after_closing();
-        }
-        let Some(window) = self.main_window else {
+        if self.main_window.is_none() && self.shared.background_jobs.window.is_none() {
             return Task::none();
-        };
+        }
         let Some(owner) = self.shared.desktop_launch.as_mut() else {
             return Task::none();
         };
-        let (intents, raise) = owner.drain(Some(window));
-        let mut tasks = vec![raise];
-        for intent in intents {
-            tasks.push(self.apply_forwarded(intent));
-        }
-        Task::batch(tasks)
-    }
-
-    fn launched_after_closing(&mut self) -> Task<Msg> {
-        let Some(owner) = self.shared.desktop_launch.as_mut() else {
-            return Task::none();
-        };
-        let (intents, raise) = owner.drain(None);
-        self.shared
-            .pending_launches
-            .extend(intents.into_iter().map(|intent| ApplicationCall {
-                intent,
-                parameters: Vec::new(),
-                context: None,
-                context_error: None,
-            }));
-        raise
+        let calls = owner.service.drain(
+            &mut owner.broker,
+            Instant::now(),
+            enzui_core::activation::dbus::APPLICATION_CALL_CAPACITY,
+        );
+        self.route_desktop_calls(calls)
     }
 
     pub(crate) fn route_desktop_calls(&mut self, calls: Vec<ApplicationCall>) -> Task<Msg> {
@@ -156,7 +155,10 @@ impl App {
 
     pub(crate) fn open_forwarded(&mut self, uris: &[String]) -> Task<Msg> {
         let arguments: Vec<_> = uris.iter().map(std::ffi::OsString::from).collect();
-        if let Some((folder, item)) = crate::startup::shown_item(&arguments) {
+        if let Some(argument) = crate::startup::reveal_argument(&arguments) {
+            let Some((folder, item)) = crate::startup::shown_item(argument) else {
+                return Task::none();
+            };
             let task = self.update(Msg::NavigateTo(folder));
             self.model.focus_after_load = Some(item);
             return task;

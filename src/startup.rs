@@ -25,13 +25,30 @@ pub(crate) fn first_file(arguments: &[OsString]) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
-// A folder followed by something in it asks to see that item in its folder.
-pub(crate) fn shown_item(arguments: &[OsString]) -> Option<(PathBuf, PathBuf)> {
-    let [folder, item] = arguments else {
+// A single opaque URI survives both desktop launch paths. Recognize the
+// intent before probing anything, even when the item has disappeared.
+pub(crate) const REVEAL: &str = "enzim-reveal:";
+
+pub(crate) fn reveal_argument(arguments: &[OsString]) -> Option<&str> {
+    arguments
+        .iter()
+        .filter_map(|s| s.to_str())
+        .find(|s| s.starts_with(REVEAL))
+}
+
+pub(crate) fn reveal_path(uri: &str) -> Option<PathBuf> {
+    if !uri.starts_with("file://") || uri.trim() != uri || uri.contains(['?', '#']) {
         return None;
-    };
-    let (folder, item) = (local_path(folder.clone())?, local_path(item.clone())?);
-    (folder.is_dir() && item.parent() == Some(&folder)).then_some((folder, item))
+    }
+    let item = enzui_clipboard::validate_file_uri(uri).ok()?;
+    item.file_name()?;
+    Some(item)
+}
+
+pub(crate) fn shown_item(argument: &str) -> Option<(PathBuf, PathBuf)> {
+    let item = reveal_path(argument.strip_prefix(REVEAL)?)?;
+    let folder = item.parent()?.to_owned();
+    (folder.is_dir() && item.symlink_metadata().is_ok()).then_some((folder, item))
 }
 
 pub(crate) fn local_path(argument: OsString) -> Option<PathBuf> {
@@ -70,22 +87,6 @@ pub(crate) fn first_extension_package(arguments: &[OsString]) -> Option<PathBuf>
                     .extension()
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("enzfiles"))
         })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_folder_with_its_item_shows_the_item() {
-        let folder = tempfile::tempdir().unwrap();
-        let item = folder.path().join("film.zip");
-        std::fs::write(&item, "").unwrap();
-        let folder = folder.path().to_owned();
-        let asked = [folder.clone().into(), item.clone().into()];
-        assert_eq!(shown_item(&asked), Some((folder.clone(), item.clone())));
-        assert_eq!(shown_item(&[item.into(), folder.into()]), None);
-    }
 }
 
 #[cfg(test)]

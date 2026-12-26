@@ -33,6 +33,9 @@ pub(crate) fn export_manifest() -> std::process::ExitCode {
 }
 
 pub(crate) fn claim_for_gui() -> Result<DesktopClaim, enzui_agent_app::ApplicationServiceError> {
+    if let Some(intent) = crate::desktop_launch::reveal_intent() {
+        return enzui_agent_app::claim_desktop(crate::center::CENTER_APP_ID, intent);
+    }
     let locations: Vec<String> = std::env::args_os()
         .skip(1)
         .filter_map(crate::startup::local_path)
