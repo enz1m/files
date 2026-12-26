@@ -350,3 +350,25 @@ fn encrypted_and_corrupt_native_archives_do_not_publish_partial_folders() {
         assert!(names(&out).is_empty());
     }
 }
+
+#[test]
+fn extraction_errors_name_the_missing_part_and_hide_codec_diagnostics() {
+    use enzui_services::archive::ArchiveError as Shared;
+
+    let message = |error| {
+        crate::i18n::for_locale(Default::default())
+            .scope(|| ArchiveError::Extraction(error).to_string())
+    };
+    assert_eq!(
+        message(Shared::MissingVolume("folder/photos.7z.002".into())),
+        "archive part photos.7z.002 is missing"
+    );
+    assert_eq!(
+        message(Shared::PasswordRequired),
+        "this archive needs a password"
+    );
+    assert_eq!(
+        message(Shared::UnsupportedCodec("internal diagnostic".into())),
+        "this compression method is not supported"
+    );
+}
