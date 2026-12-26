@@ -25,6 +25,15 @@ pub(crate) fn first_file(arguments: &[OsString]) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
+// A folder followed by something in it asks to see that item in its folder.
+pub(crate) fn shown_item(arguments: &[OsString]) -> Option<(PathBuf, PathBuf)> {
+    let [folder, item] = arguments else {
+        return None;
+    };
+    let (folder, item) = (local_path(folder.clone())?, local_path(item.clone())?);
+    (folder.is_dir() && item.parent() == Some(&folder)).then_some((folder, item))
+}
+
 pub(crate) fn local_path(argument: OsString) -> Option<PathBuf> {
     let path = match argument.to_str() {
         Some(text) if text.contains("://") || text.starts_with("file:") => {
@@ -64,7 +73,20 @@ pub(crate) fn first_extension_package(arguments: &[OsString]) -> Option<PathBuf>
 }
 
 #[cfg(test)]
-mod tests {}
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_with_its_item_shows_the_item() {
+        let folder = tempfile::tempdir().unwrap();
+        let item = folder.path().join("film.zip");
+        std::fs::write(&item, "").unwrap();
+        let folder = folder.path().to_owned();
+        let asked = [folder.clone().into(), item.clone().into()];
+        assert_eq!(shown_item(&asked), Some((folder.clone(), item.clone())));
+        assert_eq!(shown_item(&[item.into(), folder.into()]), None);
+    }
+}
 
 #[cfg(test)]
 mod archive_tests {}

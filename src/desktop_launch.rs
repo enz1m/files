@@ -156,6 +156,11 @@ impl App {
 
     pub(crate) fn open_forwarded(&mut self, uris: &[String]) -> Task<Msg> {
         let arguments: Vec<_> = uris.iter().map(std::ffi::OsString::from).collect();
+        if let Some((folder, item)) = crate::startup::shown_item(&arguments) {
+            let task = self.update(Msg::NavigateTo(folder));
+            self.model.focus_after_load = Some(item);
+            return task;
+        }
         if let Some(package) = crate::startup::first_extension_package(&arguments) {
             return self.update(Msg::ReviewExtension(package));
         }

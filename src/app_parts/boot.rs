@@ -733,12 +733,18 @@ impl App {
         arguments: impl IntoIterator<Item = std::ffi::OsString>,
     ) -> (Self, Task<Msg>) {
         let arguments: Vec<_> = arguments.into_iter().collect();
-        let package = startup::first_extension_package(&arguments);
-        let archive = startup::first_archive(&arguments);
+        let shown = startup::shown_item(&arguments);
+        let ordinary = shown.is_none();
+        let package = ordinary
+            .then(|| startup::first_extension_package(&arguments))
+            .flatten();
+        let archive = ordinary
+            .then(|| startup::first_archive(&arguments))
+            .flatten();
         let new_window = arguments
             .iter()
             .any(|arg| arg == crate::desktop_launch::NEW_WINDOW_OPTION);
-        let file = startup::first_file(&arguments);
+        let file = shown.map_or_else(|| startup::first_file(&arguments), |(_, item)| Some(item));
         let requested = startup::first_local_directory(arguments)
             .or_else(|| new_window.then(services::home_dir));
         let (mut app, load) = Self::new_with_start_directory(roots, persist_bookmarks, requested);

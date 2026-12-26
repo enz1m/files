@@ -25,6 +25,7 @@ mod exe_resolver;
 mod extensions;
 mod features;
 mod file_clipboard;
+mod file_manager;
 mod folder_colors;
 mod folder_size;
 mod i18n;
@@ -163,6 +164,9 @@ fn main() -> std::process::ExitCode {
         return status;
     }
     if let Some(status) = storage::helper_mode() {
+        return status;
+    }
+    if let Some(status) = file_manager::service_mode() {
         return status;
     }
     enzui_core::crash_report::CrashReporter::for_app("enzim-files", env!("CARGO_PKG_VERSION"));
