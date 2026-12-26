@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.44 — 2026-12-26
+
+- Copying many small files is faster, especially on network drives.
+- Files explains when an archive needs a password, a missing part or a different compression method.
+- Other apps can show a file in its folder without opening it.
+
 ## 0.1.43 — 2026-12-26
 
 - Copying to memory sticks, network drives and slow disks is more reliable: Files waits until the drive has finished writing and removes unfinished copies.

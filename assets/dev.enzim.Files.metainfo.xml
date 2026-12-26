@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.44" date="2026-12-26">
+      <description><p>Copying many small files is faster, especially on network drives. Files explains when an archive needs a password, a missing part or a different compression method. Other apps can show a file in its folder without opening it.</p></description>
+    </release>
     <release version="0.1.43" date="2026-12-26">
       <description><p>Copying to memory sticks, network drives and slow disks is more reliable: Files waits until the drive has finished writing and removes unfinished copies. Copies and moves keep running when you close the window. Delete folders from the Trash, and see the Trash of network shares. Rename files, move them to the Trash and extract archives on drives that don't support every Linux feature. Overlapping copies ask one after the other, and Files names the item that stops a folder copy. Copies keep access rules and extra file attributes.</p></description>
     </release>
