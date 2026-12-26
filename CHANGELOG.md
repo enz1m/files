@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.45 — 2026-12-26
+
+- In full screen, the app reaches every edge of the screen.
+
 ## 0.1.44 — 2026-12-26
 
 - Copying many small files is faster, especially on network drives.

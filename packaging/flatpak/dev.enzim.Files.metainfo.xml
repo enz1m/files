@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.45" date="2026-12-26">
+      <description><p>In full screen, the app reaches every edge of the screen.</p></description>
+    </release>
     <release version="0.1.44" date="2026-12-26">
       <description><p>Copying many small files is faster, especially on network drives. Files explains when an archive needs a password, a missing part or a different compression method. Other apps can show a file in its folder without opening it.</p></description>
     </release>
