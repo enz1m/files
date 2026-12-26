@@ -1988,3 +1988,4 @@ files-server-super-safe-survives-n = अति सुरक्षित: { $coun
 files-server-fast-mirror = { "फास्ट मिरर" }
 files-server-fast-mirror-survives-n = फास्ट मिरर: { $count } डिस्क विफलता सह सकता है
 files-extract-not-kept = ड्राइव ने { $name } को सुरक्षित नहीं रखा
+files-copy-not-confirmed = हो सकता है कि प्रतियाँ सहेजी न गई हों। मूल फ़ाइलें रखें। { $error }

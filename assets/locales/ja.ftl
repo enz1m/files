@@ -1984,3 +1984,4 @@ files-server-super-safe-survives-n = 超高保護: ディスク{ $count }台の�
 files-server-fast-mirror = { "高速ミラー" }
 files-server-fast-mirror-survives-n = 高速ミラー: ディスク{ $count }台の故障に耐えます
 files-extract-not-kept = ドライブに { $name } が残っていません
+files-copy-not-confirmed = コピーが保存されていない可能性があります。元のファイルは残してください。 { $error }

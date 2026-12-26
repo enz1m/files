@@ -2053,3 +2053,4 @@ files-server-super-safe-survives-n = Bardzo bezpieczne: przetrwa awarię { $coun
 files-server-fast-mirror = { "Szybkie lustro" }
 files-server-fast-mirror-survives-n = Szybkie lustro: przetrwa awarię { $count } dysków
 files-extract-not-kept = dysk nie zachował { $name }
+files-copy-not-confirmed = Kopie mogły nie zostać zapisane. Zachowaj oryginały. { $error }

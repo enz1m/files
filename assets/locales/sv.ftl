@@ -1987,3 +1987,4 @@ files-server-super-safe-survives-n = Extra skyddad: klarar { $count } diskfel
 files-server-fast-mirror = { "Snabb spegling" }
 files-server-fast-mirror-survives-n = Snabb spegling: klarar { $count } diskfel
 files-extract-not-kept = enheten behöll inte { $name }
+files-copy-not-confirmed = Kopiorna kanske inte har sparats. Behåll originalen. { $error }

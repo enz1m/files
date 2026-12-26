@@ -1988,3 +1988,4 @@ files-server-super-safe-survives-n = অতি সুরক্ষিত: { $coun
 files-server-fast-mirror = { "দ্রুত মিরর" }
 files-server-fast-mirror-survives-n = দ্রুত মিরর: { $count }টি ডিস্ক বিকল হলেও টিকে থাকে
 files-extract-not-kept = ড্রাইভটি { $name } সংরক্ষণ করেনি
+files-copy-not-confirmed = কপিগুলি সংরক্ষিত হয়েছে কি না নিশ্চিত করা যায়নি। মূল ফাইলগুলি রাখুন। { $error }

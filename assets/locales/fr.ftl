@@ -1987,3 +1987,4 @@ files-server-super-safe-survives-n = Très sûr : résiste à la panne de { $cou
 files-server-fast-mirror = { "Miroir rapide" }
 files-server-fast-mirror-survives-n = Miroir rapide : résiste à la panne de { $count } disques
 files-extract-not-kept = le lecteur n’a pas conservé { $name }
+files-copy-not-confirmed = Les copies n’ont peut-être pas été enregistrées. Conservez les originaux. { $error }

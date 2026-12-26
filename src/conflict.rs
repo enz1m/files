@@ -245,6 +245,8 @@ pub(crate) struct ConflictQueue {
     // Cut source folders that merges left behind, deepest first, for removal
     // once their remaining entries are resolved.
     pub(crate) merged_sources: Vec<PathBuf>,
+    // A name was published, but the transfer cannot be counted or undone.
+    pub(crate) published_failure: Option<String>,
     pub(crate) cancelled: bool,
     // Top-level items of the whole paste, including ones a cancel left out.
     pub(crate) planned: usize,
@@ -257,21 +259,49 @@ impl ConflictQueue {
     // [`ItemOutcome::Moved`] or [`ItemOutcome::Copied`]; conflicts queue for a
     // decision. The reducer's only constructor, so the clear half cannot be
     // dropped.
+    #[cfg(test)]
     pub(crate) fn from_plan(
         dest_dir: PathBuf,
         clip_mode: ClipMode,
         plan: PastePlan,
         perform: &mut impl FnMut(&Path, &Path, ConflictChoice, ClipMode) -> ItemOutcome,
     ) -> Self {
+        Self::from_plan_with_following(
+            dest_dir,
+            clip_mode,
+            plan,
+            &mut |src, dst, choice, mode, _| perform(src, dst, choice, mode),
+        )
+    }
+
+    pub(crate) fn from_plan_with_following(
+        dest_dir: PathBuf,
+        clip_mode: ClipMode,
+        plan: PastePlan,
+        perform: &mut impl FnMut(
+            &Path,
+            &Path,
+            ConflictChoice,
+            ClipMode,
+            &[(PathBuf, PathBuf)],
+        ) -> ItemOutcome,
+    ) -> Self {
         let planned = plan.clear.len() + plan.conflicts.len() + plan.refused.len();
         let mut queue = Self::new(dest_dir, clip_mode, plan.conflicts);
         queue.planned = planned;
         // Prepended: these precede every decision in resolution order.
         let mut moved: Vec<ResolvedItem> = Vec::with_capacity(plan.clear.len());
-        for (src, dst) in plan.clear {
+        let mut clear = plan.clear.into_iter();
+        while let Some((src, dst)) = clear.next() {
             // Free when planned; anything that appeared since fails the item
             // instead of being overwritten.
-            let outcome = match perform(&src, &dst, ConflictChoice::Place, clip_mode) {
+            let outcome = match perform(
+                &src,
+                &dst,
+                ConflictChoice::Place,
+                clip_mode,
+                clear.as_slice(),
+            ) {
                 ItemOutcome::Replaced(_) => match clip_mode {
                     ClipMode::Copy => ItemOutcome::Copied,
                     ClipMode::Cut => ItemOutcome::Moved,
@@ -327,6 +357,7 @@ impl ConflictQueue {
             sticky: StickyDecision::default(),
             resolved: Vec::new(),
             merged_sources: Vec::new(),
+            published_failure: None,
             cancelled: false,
             planned,
         }
@@ -458,16 +489,20 @@ impl ConflictQueue {
     }
 
     // Whether this batch wrote anything to disk, deciding whether to reload.
-    //
-    // Defined through [`ItemOutcome::changed_destination`] so there is one
-    // definition of a write.
     pub(crate) fn changed_anything(&self) -> bool {
-        self.resolved
-            .iter()
-            .any(|r| r.outcome.changed_destination())
+        self.published_failure.is_some()
+            || self
+                .resolved
+                .iter()
+                .any(|r| r.outcome.changed_destination())
     }
 
     pub(crate) fn summary(&self) -> String {
+        if let Some(error) = &self.published_failure
+            && (self.cancelled || self.clip_mode == ClipMode::Copy)
+        {
+            return error.clone();
+        }
         if self.cancelled {
             let done = self.completed_items();
             return if done == 0 && self.changed_anything() {

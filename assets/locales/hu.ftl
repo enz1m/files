@@ -1987,3 +1987,4 @@ files-server-super-safe-survives-n = Extra biztonságos: { $count } lemez meghib
 files-server-fast-mirror = { "Gyors tükör" }
 files-server-fast-mirror-survives-n = Gyors tükör: { $count } lemez meghibásodását túléli
 files-extract-not-kept = a meghajtó nem őrizte meg ezt: { $name }
+files-copy-not-confirmed = Lehet, hogy a másolatok mentése nem sikerült. Tartsa meg az eredetiket. { $error }

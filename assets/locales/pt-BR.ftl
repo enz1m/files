@@ -1987,3 +1987,4 @@ files-server-super-safe-survives-n = Muito seguro: suporta a falha de { $count }
 files-server-fast-mirror = { "Espelho rápido" }
 files-server-fast-mirror-survives-n = Espelho rápido: suporta a falha de { $count } discos
 files-extract-not-kept = a unidade não manteve { $name }
+files-copy-not-confirmed = As cópias podem não ter sido salvas. Mantenha os originais. { $error }

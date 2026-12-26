@@ -414,10 +414,16 @@ fn reserve_and_copy_dir(
 ) -> io::Result<()> {
     let md = src.symlink_metadata()?;
     super::publish::create_private_dir(staged)?;
-    let result = copy_tree_into(src, staged, progress, copied)
-        .map_err(io::Error::other)
-        .and_then(|()| progress.check())
-        .and_then(|()| super::publish::finish_copied_dir(src, &md, staged));
+    let result = (|| {
+        // Open before the first write to observe writeback errors from this
+        // batch. A move must finish this flush before it can delete sources.
+        let directory = std::fs::File::open(staged)?;
+        copy_tree_into(src, staged, progress, copied).map_err(io::Error::other)?;
+        progress.check()?;
+        super::publish::finish_copied_dir(src, &md, staged)?;
+        rustix::fs::syncfs(&directory)?;
+        Ok::<(), io::Error>(())
+    })();
     if let Err(err) = result {
         let cleanup = remove_copied_stage_report(staged);
         return Err(io::Error::other(format!("{err}{cleanup}")));
@@ -619,8 +625,10 @@ pub(crate) fn stage_source_and_flush_with_progress(
         let cleanup = remove_copied_stage_report(&staged);
         return Err(format!("{err}{cleanup}"));
     }
-    if let Err(err) =
-        (seams.after_stage_flush)(src, &staged).and_then(|()| staged.verify_destination_parent(dst))
+    if let Err(err) = copied
+        .settle_share(&staged, progress)
+        .and_then(|()| (seams.after_stage_flush)(src, &staged))
+        .and_then(|()| staged.verify_destination_parent(dst))
     {
         let cleanup = remove_copied_stage_report(&staged);
         return Err(format!("{}{cleanup}", transfer_error(err)));

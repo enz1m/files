@@ -2047,3 +2047,4 @@ files-server-super-safe-survives-n = فائق الأمان: يتحمل تعطل 
 files-server-fast-mirror = { "مرآة سريعة" }
 files-server-fast-mirror-survives-n = مرآة سريعة: تتحمل تعطل { $count } أقراص
 files-extract-not-kept = لم يحتفظ محرك الأقراص بـ { $name }
+files-copy-not-confirmed = تعذّر التأكد من حفظ النسخ. احتفظ بالملفات الأصلية. { $error }

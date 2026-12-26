@@ -42,3 +42,4 @@ files-conflict-stop-moving = { "Stop moving" }
 files-properties-general = { "General" }
 files-properties-location = { "Location" }
 files-servers-68d7beb6 = { "Servers" }
+files-copy-not-confirmed = The copies may not have been saved. Keep the originals. { $error }

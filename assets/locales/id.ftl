@@ -1984,3 +1984,4 @@ files-server-super-safe-survives-n = Sangat aman: tahan { $count } kegagalan dis
 files-server-fast-mirror = { "Cermin cepat" }
 files-server-fast-mirror-survives-n = Cermin cepat: tahan { $count } kegagalan disk
 files-extract-not-kept = drive tidak menyimpan { $name }
+files-copy-not-confirmed = Salinan mungkin belum tersimpan. Simpan berkas asli. { $error }

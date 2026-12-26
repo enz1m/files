@@ -1987,3 +1987,4 @@ files-server-super-safe-survives-n = Extra veilig: overleeft { $count } schijfst
 files-server-fast-mirror = { "Snelle spiegel" }
 files-server-fast-mirror-survives-n = Snelle spiegel: overleeft { $count } schijfstoringen
 files-extract-not-kept = het station heeft { $name } niet bewaard
+files-copy-not-confirmed = De kopieën zijn mogelijk niet opgeslagen. Bewaar de originelen. { $error }

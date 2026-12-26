@@ -1984,3 +1984,4 @@ files-server-super-safe-survives-n = 超高保护：可承受 { $count } 块硬�
 files-server-fast-mirror = { "高速镜像" }
 files-server-fast-mirror-survives-n = 高速镜像：可承受 { $count } 块硬盘故障
 files-extract-not-kept = 驱动器未保留 { $name }
+files-copy-not-confirmed = 副本可能未保存。请保留原文件。 { $error }

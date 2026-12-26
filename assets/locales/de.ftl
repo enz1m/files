@@ -1992,3 +1992,4 @@ files-server-super-safe-survives-n = Sehr sicher: übersteht { $count } Festplat
 files-server-fast-mirror = { "Schneller Spiegel" }
 files-server-fast-mirror-survives-n = Schneller Spiegel: übersteht { $count } Festplattenausfälle
 files-extract-not-kept = das Laufwerk hat { $name } nicht behalten
+files-copy-not-confirmed = Es ist unklar, ob die Kopien gespeichert wurden. Behalten Sie die Originale. { $error }
