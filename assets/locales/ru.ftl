@@ -2001,3 +2001,4 @@ files-extract-wrong-password = неверный пароль
 files-extract-encryption = этот метод шифрования не поддерживается
 files-extract-missing-part = отсутствует часть архива { $name }
 files-extract-compression = этот метод сжатия не поддерживается
+files-copy-not-confirmed = Возможно, копии не сохранились. Сохраните оригиналы. { $error }

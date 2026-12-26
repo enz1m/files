@@ -176,59 +176,13 @@ fn swap_dst_to_backup(dst: &Path, seams: &MoveSeams) -> Result<PathBuf, String> 
     ))
 }
 
-// Fsyncs a staged entry and its parent so a crash after `Ok` recovers the staged
-// bytes at the staged name.
-//
-// Directories are synced recursively; a symlink's dirent is covered by the
-// parent fsync.
+// The copy itself flushes the file or tree. A link only needs its parent.
 pub(crate) fn fsync_staged(staged: &Path, progress: &CopyProgress<'_>) -> Result<(), String> {
     progress.check().map_err(transfer_error)?;
-    let md = staged.symlink_metadata().map_err(transfer_error)?;
-    let ft = md.file_type();
-    if ft.is_symlink() {
-    } else if ft.is_dir() {
-        fsync_tree(staged, progress)?;
-    } else {
-        fsync_file(staged).map_err(transfer_error)?;
-    }
     if let Some(parent) = staged.parent() {
         fsync_dir(parent).map_err(transfer_error)?;
     }
     Ok(())
-}
-
-// Fsyncs every regular file under `root`, then the directories bottom-up, without
-// following symlinks. Any enumeration error fails the whole call.
-fn fsync_tree(root: &Path, progress: &CopyProgress<'_>) -> Result<(), String> {
-    let rd = std::fs::read_dir(root).map_err(transfer_error)?;
-    for dent in rd {
-        progress.check().map_err(transfer_error)?;
-        let dent = dent.map_err(|e| {
-            crate::i18n::format(
-                "files-aborting-fsync-of-could-not-read-1737dd35",
-                &[
-                    ("arg0", (root.display()).to_string()),
-                    ("e", (e).to_string()),
-                ],
-            )
-        })?;
-        let path = dent.path();
-        let md = path.symlink_metadata().map_err(transfer_error)?;
-        let ft = md.file_type();
-        if ft.is_symlink() {
-            continue;
-        }
-        if ft.is_dir() {
-            fsync_tree(&path, progress)?;
-        } else if ft.is_file() {
-            fsync_file(&path).map_err(transfer_error)?;
-        }
-    }
-    fsync_dir(root).map_err(transfer_error)
-}
-
-fn fsync_file(path: &Path) -> io::Result<()> {
-    std::fs::File::open(path)?.sync_all()
 }
 
 // Fsyncs a directory, persisting its dirent list so a renamed name survives power
@@ -271,6 +225,19 @@ impl EntryIdentity {
 }
 
 impl CopiedSources {
+    // A rename during a burst of deferred SMB closes can block until the
+    // server times out. Give the client a chance to release its handles
+    // once per large tree, while cancellation can still discard the stage.
+    pub(super) fn settle_share(&self, path: &Path, progress: &CopyProgress<'_>) -> io::Result<()> {
+        if self.0.len() >= BATCH_SIZE && smb_share(path) {
+            for _ in 0..40 {
+                progress.check()?;
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+        progress.check()
+    }
+
     pub(crate) fn record(&mut self, path: &Path, metadata: &std::fs::Metadata) {
         self.0
             .push((path.to_path_buf(), EntryIdentity::of(metadata)));
@@ -393,10 +360,16 @@ pub(crate) fn remove_copied_stage_report(path: &Path) -> String {
     residue_cleanup_report(path, remove_copied_stage(path))
 }
 
+#[path = "small_files.rs"]
+mod small_files;
+pub(crate) use small_files::SmallCopies;
+use small_files::{BATCH_SIZE, NETWORK_WRITES, NetworkWrites, SMALL_FILE, smb_share};
+
 pub(crate) struct CopyProgress<'a> {
     cancelled: Option<&'a dyn Fn() -> bool>,
     entry_copied: &'a mut dyn FnMut(),
     interrupted: std::cell::Cell<bool>,
+    ordinary_copy: bool,
     // When set, nested FIFOs and sockets are recreated and device nodes are
     // left out and listed here instead of failing the copy.
     skipped_devices: Option<Vec<PathBuf>>,
@@ -411,6 +384,7 @@ impl<'a> CopyProgress<'a> {
             cancelled,
             entry_copied,
             interrupted: std::cell::Cell::new(false),
+            ordinary_copy: false,
             skipped_devices: None,
         }
     }
@@ -445,7 +419,15 @@ pub(crate) fn copy_tree_into(
     progress: &mut CopyProgress<'_>,
     copied: &mut CopiedSources,
 ) -> Result<(), String> {
-    copy_tree_entries(src, dst, progress, copied, &mut HashMap::new())
+    let mut pending = NetworkWrites::new(dst);
+    copy_tree_entries(
+        src,
+        dst,
+        progress,
+        copied,
+        &mut HashMap::new(),
+        &mut pending,
+    )
 }
 
 fn copy_tree_entries(
@@ -454,24 +436,46 @@ fn copy_tree_entries(
     progress: &mut CopyProgress<'_>,
     copied: &mut CopiedSources,
     links: &mut HashMap<EntryIdentity, PathBuf>,
+    pending: &mut NetworkWrites,
 ) -> Result<(), String> {
-    use std::os::unix::fs::FileTypeExt;
+    use std::os::unix::fs::{FileTypeExt, MetadataExt};
     let rd = std::fs::read_dir(src).map_err(|error| nested_transfer_error(src, error))?;
     for dent in rd {
         progress.check().map_err(transfer_error)?;
-        let dent = dent.map_err(|e| {
-            crate::i18n::format(
-                "files-aborting-staging-of-could-not-read-fdc1d8c4",
-                &[
-                    ("arg0", (src.display()).to_string()),
-                    ("e", (e).to_string()),
-                ],
-            )
-        })?;
-        let child_src = dent.path();
-        let child_dst = dst.join(dent.file_name());
+        let entry: Result<_, String> = (|| {
+            let dent = dent.map_err(|e| {
+                crate::i18n::format(
+                    "files-aborting-staging-of-could-not-read-fdc1d8c4",
+                    &[
+                        ("arg0", (src.display()).to_string()),
+                        ("e", (e).to_string()),
+                    ],
+                )
+            })?;
+            let child_src = dent.path();
+            let child_dst = dst.join(dent.file_name());
+            let failed = |error| nested_transfer_error(&child_src, error);
+            let md = child_src.symlink_metadata().map_err(failed)?;
+            Ok((child_src, child_dst, md))
+        })();
+        if pending.smb
+            && let Ok((path, target, md)) = &entry
+            && md.is_file()
+            && md.nlink() == 1
+            && md.len() <= SMALL_FILE
+        {
+            pending.finish(NETWORK_WRITES - 1, progress, copied)?;
+            if let Err(error) = new_copy_file(target).and_then(|output| {
+                pending.start(path, target, progress.ordinary_copy, Some(output))
+            }) {
+                pending.finish(0, progress, copied)?;
+                return Err(nested_transfer_error(path, error));
+            }
+            continue;
+        }
+        pending.finish(0, progress, copied)?;
+        let (child_src, child_dst, md) = entry?;
         let failed = |error| nested_transfer_error(&child_src, error);
-        let md = child_src.symlink_metadata().map_err(failed)?;
         let ft = md.file_type();
         if ft.is_symlink() {
             let target = std::fs::read_link(&child_src).map_err(failed)?;
@@ -479,12 +483,19 @@ fn copy_tree_entries(
             copied.record(&child_src, &md);
         } else if ft.is_dir() {
             create_private_dir(&child_dst).map_err(failed)?;
-            copy_tree_entries(&child_src, &child_dst, progress, copied, links)?;
+            copy_tree_entries(&child_src, &child_dst, progress, copied, links, pending)?;
             finish_copied_dir(&child_src, &md, &child_dst).map_err(failed)?;
             copied.record(&child_src, &md);
         } else if ft.is_file() {
-            let read = copy_file_with_links(&child_src, &child_dst, progress, Some(links))
-                .map_err(failed)?;
+            let read = copy_file_with_links(
+                &child_src,
+                &child_dst,
+                progress,
+                Some(links),
+                !pending.smb || progress.ordinary_copy,
+                None,
+            )
+            .map_err(failed)?;
             copied.record(&child_src, &read);
         } else if let Some(skipped) = progress.skipped_devices.as_mut() {
             if ft.is_block_device() || ft.is_char_device() {
@@ -504,7 +515,7 @@ fn copy_tree_entries(
         }
         (progress.entry_copied)();
     }
-    Ok(())
+    pending.finish(0, progress, copied)
 }
 
 // Names the entry of a copied folder that stopped the copy, unless the whole
@@ -576,7 +587,16 @@ pub(crate) fn copy_file_preserving(
     dst: &Path,
     progress: &CopyProgress<'_>,
 ) -> io::Result<std::fs::Metadata> {
-    copy_file_with_links(src, dst, progress, None)
+    copy_file_with_links(src, dst, progress, None, false, None)
+}
+
+fn new_copy_file(dst: &Path) -> io::Result<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(dst)
 }
 
 fn copy_file_with_links(
@@ -584,6 +604,8 @@ fn copy_file_with_links(
     dst: &Path,
     progress: &CopyProgress<'_>,
     links: Option<&mut HashMap<EntryIdentity, PathBuf>>,
+    batch: bool,
+    output: Option<std::fs::File>,
 ) -> io::Result<std::fs::Metadata> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 
@@ -592,7 +614,9 @@ fn copy_file_with_links(
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(src)?;
     let metadata = src_file.metadata()?;
-    if !metadata.is_file() {
+    if !metadata.is_file()
+        || output.is_some() && (metadata.len() > SMALL_FILE || metadata.nlink() != 1)
+    {
         return Err(io::Error::from(io::ErrorKind::InvalidInput));
     }
     let links = links.filter(|_| metadata.nlink() > 1);
@@ -613,11 +637,10 @@ fn copy_file_with_links(
             Err(error) => return Err(error),
         }
     }
-    let mut dst_file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(dst)?;
+    let mut dst_file = match output {
+        Some(file) => file,
+        None => new_copy_file(dst)?,
+    };
     let result = (|| {
         if metadata.len() > u64::from(u32::MAX)
             && rustix::fs::fstatfs(&dst_file)
@@ -628,7 +651,9 @@ fn copy_file_with_links(
         copy_file_data(&mut src_file, &mut dst_file, metadata.len(), progress)?;
         copy_access(&src_file, &dst_file, &metadata)?;
         dst_file.set_times(copied_times(&metadata))?;
-        dst_file.sync_all()?;
+        if !batch {
+            dst_file.sync_all()?;
+        }
         Ok::<(), io::Error>(())
     })();
     if let Err(err) = result {
@@ -1107,7 +1132,10 @@ fn copy_replacing_with_progress(
     seams: MoveSeams,
     progress: &mut CopyProgress<'_>,
 ) -> Result<Option<crate::journal::Displaced>, String> {
-    let (staged, _) = stage_source_and_flush_with_progress(src, dst, &seams, progress)?;
+    progress.ordinary_copy = !seams.replace;
+    let result = stage_source_and_flush_with_progress(src, dst, &seams, progress);
+    progress.ordinary_copy = false;
+    let (staged, _) = result?;
     if let Err(err) = progress.check() {
         let cleanup = remove_copied_stage_report(&staged);
         return Err(format!("{err}{cleanup}"));
@@ -1406,6 +1434,56 @@ pub(crate) fn perform_conflict_choice_with_progress(
 mod paste_failure_tests {
     use super::*;
     use crate::conflict::{ClipMode, ConflictQueue, ItemOutcome, PastePlan};
+
+    #[test]
+    fn cancelled_copy_reports_a_failed_flush_and_keeps_a_racing_name() {
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("target");
+        std::fs::create_dir(&target).unwrap();
+        let src = root.path().join("source");
+        std::fs::write(&src, "new").unwrap();
+        let mut batch = SmallCopies::new(&target, ClipMode::Copy).unwrap();
+        let cancelled = std::cell::Cell::new(false);
+        let check = || cancelled.get();
+        let mut report = || {};
+        let progress = CopyProgress::new(Some(&check), &mut report);
+        let plan = PastePlan {
+            clear: ["first", "second", "third", "fourth"]
+                .map(|name| (src.clone(), target.join(name)))
+                .to_vec(),
+            copy_folders: Default::default(),
+            conflicts: vec![],
+            refused: vec![],
+        };
+        std::fs::write(target.join("second"), "old").unwrap();
+        let mut queue = ConflictQueue::from_plan(
+            target.clone(),
+            ClipMode::Copy,
+            plan,
+            &mut |src, dst, _, _| {
+                cancelled.set(dst == target.join("fourth"));
+                batch.place(src, dst, &[], &progress).unwrap()
+            },
+        );
+        assert!(queue.cancelled);
+        assert_eq!(queue.completed_items(), 2);
+        batch.finish_with(&mut queue, |_| {
+            Err(io::Error::from_raw_os_error(libc::ENOSPC))
+        });
+        assert!(queue.changed_anything());
+        assert_eq!(queue.completed_items(), 0);
+        assert_eq!(queue.resolved.len(), 4);
+        for index in [0, 2] {
+            let item = &queue.resolved[index];
+            assert!(
+                matches!(&item.outcome, ItemOutcome::Failed(reason) if queue.summary() == *reason)
+            );
+            assert!(item.moved_identity.is_none());
+        }
+        assert_eq!(std::fs::read(target.join("first")).unwrap(), b"new");
+        assert_eq!(std::fs::read(target.join("second")).unwrap(), b"old");
+        assert_eq!(std::fs::read_dir(target).unwrap().count(), 3);
+    }
 
     #[test]
     fn copied_files_keep_named_access_rules_and_user_attributes() {

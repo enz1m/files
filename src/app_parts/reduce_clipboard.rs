@@ -493,7 +493,7 @@ impl App {
             };
         }
         let summary = queue.summary();
-        let terminal = if queue.cancelled {
+        let terminal = if queue.cancelled && queue.published_failure.is_none() {
             TerminalOutcome::Cancelled
         } else if queue
             .resolved
@@ -596,13 +596,13 @@ impl App {
         } else {
             queue.summary()
         };
-        self.finish_file_activity(
-            activity,
-            queue.completed_items(),
-            TerminalOutcome::Cancelled,
-            summary.clone(),
-        );
-        self.post_status(summary, ToastTone::Info);
+        let terminal = if queue.published_failure.is_some() {
+            TerminalOutcome::Failed
+        } else {
+            TerminalOutcome::Cancelled
+        };
+        self.finish_file_activity(activity, queue.completed_items(), terminal, summary.clone());
+        self.post_outcome(summary, terminal);
         if restore.is_none() {
             self.admit_moves_from_queue(&queue);
             if queue.changed_anything() {
@@ -704,7 +704,7 @@ impl App {
             }
         } else {
             let summary = queue.summary();
-            let terminal = if queue.cancelled {
+            let terminal = if queue.cancelled && queue.published_failure.is_none() {
                 TerminalOutcome::Cancelled
             } else if queue
                 .resolved

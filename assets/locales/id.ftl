@@ -1989,3 +1989,4 @@ files-extract-wrong-password = kata sandi salah
 files-extract-encryption = metode enkripsi ini tidak didukung
 files-extract-missing-part = bagian arsip { $name } tidak ditemukan
 files-extract-compression = metode kompresi ini tidak didukung
+files-copy-not-confirmed = Salinan mungkin belum tersimpan. Simpan berkas asli. { $error }

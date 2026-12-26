@@ -1992,3 +1992,4 @@ files-extract-wrong-password = a senha está incorreta
 files-extract-encryption = este método de criptografia não é compatível
 files-extract-missing-part = falta a parte { $name } do arquivo
 files-extract-compression = este método de compactação não é compatível
+files-copy-not-confirmed = As cópias podem não ter sido salvas. Mantenha os originais. { $error }

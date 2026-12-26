@@ -1992,3 +1992,4 @@ files-extract-wrong-password = lösenordet är felaktigt
 files-extract-encryption = den här krypteringsmetoden stöds inte
 files-extract-missing-part = arkivdelen { $name } saknas
 files-extract-compression = den här komprimeringsmetoden stöds inte
+files-copy-not-confirmed = Kopiorna kanske inte har sparats. Behåll originalen. { $error }

@@ -1989,3 +1989,4 @@ files-extract-wrong-password = 密码不正确
 files-extract-encryption = 不支持此加密方式
 files-extract-missing-part = 缺少压缩包分卷 { $name }
 files-extract-compression = 不支持此压缩方式
+files-copy-not-confirmed = 副本可能未保存。请保留原文件。 { $error }

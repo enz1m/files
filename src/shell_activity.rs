@@ -187,7 +187,7 @@ impl Transfer {
         if queue.is_open() {
             let _ = self.job.set_state(State::Paused);
         } else {
-            let outcome = if queue.cancelled {
+            let outcome = if queue.cancelled && queue.published_failure.is_none() {
                 Outcome::Cancelled
             } else if queue
                 .resolved

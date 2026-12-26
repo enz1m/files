@@ -821,11 +821,14 @@ pub(crate) fn open_paste_queue(
                 let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as f32;
                 let mut completed = 0.0;
                 let mut last_report = None::<std::time::Instant>;
-                conflict::ConflictQueue::from_plan(
+                let mut copies = (plan.clear.len() > 1)
+                    .then(|| services::SmallCopies::new(&dest_dir, mode).ok())
+                    .flatten();
+                let mut queue = conflict::ConflictQueue::from_plan_with_following(
                     dest_dir,
                     mode,
                     plan,
-                    &mut |src, dst, choice, mode| {
+                    &mut |src, dst, choice, mode, following| {
                         let count = folders
                             .contains(dst)
                             .then(|| {
@@ -837,29 +840,30 @@ pub(crate) fn open_paste_queue(
                             })
                             .flatten();
                         let mut staged = 0u64;
-                        let outcome = perform_transfer(
-                            src,
-                            dst,
-                            choice,
-                            mode,
-                            &mut services::CopyProgress::new(cancelled, &mut || {
-                                if let Some(count) = count {
-                                    staged += 1;
-                                    if last_report.is_none_or(|at| {
-                                        at.elapsed() >= std::time::Duration::from_millis(125)
-                                    }) {
-                                        // Keep progress below completion until the staged folder is published.
-                                        let item = (staged as f32 / count as f32).min(0.99);
-                                        let progress = (completed + item) / total;
-                                        report(progress);
-                                        if let Some(status) = &status {
-                                            status.copy_progress(progress);
-                                        }
-                                        last_report = Some(std::time::Instant::now());
+                        let mut on_entry = || {
+                            if let Some(count) = count {
+                                staged += 1;
+                                if last_report.is_none_or(|at| {
+                                    at.elapsed() >= std::time::Duration::from_millis(125)
+                                }) {
+                                    // Keep progress below completion until the staged folder is published.
+                                    let item = (staged as f32 / count as f32).min(0.99);
+                                    let progress = (completed + item) / total;
+                                    report(progress);
+                                    if let Some(status) = &status {
+                                        status.copy_progress(progress);
                                     }
+                                    last_report = Some(std::time::Instant::now());
                                 }
-                            }),
-                        );
+                            }
+                        };
+                        let mut progress = services::CopyProgress::new(cancelled, &mut on_entry);
+                        let prepared = copies
+                            .as_mut()
+                            .and_then(|batch| batch.place(src, dst, following, &progress));
+                        let outcome = prepared.unwrap_or_else(|| {
+                            perform_transfer(src, dst, choice, mode, &mut progress)
+                        });
                         if outcome.changed_destination() {
                             completed += 1.0;
                             if completed < total
@@ -876,7 +880,11 @@ pub(crate) fn open_paste_queue(
                         }
                         outcome
                     },
-                )
+                );
+                if let Some(batch) = copies {
+                    batch.finish(&mut queue);
+                }
+                queue
             });
         if queue.is_open() && is_cancelled() {
             queue.cancel();

@@ -1997,3 +1997,4 @@ files-extract-wrong-password = das Passwort ist falsch
 files-extract-encryption = diese Verschlüsselungsmethode wird nicht unterstützt
 files-extract-missing-part = der Archivteil { $name } fehlt
 files-extract-compression = diese Kompressionsmethode wird nicht unterstützt
+files-copy-not-confirmed = Es ist unklar, ob die Kopien gespeichert wurden. Behalten Sie die Originale. { $error }

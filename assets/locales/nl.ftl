@@ -1992,3 +1992,4 @@ files-extract-wrong-password = het wachtwoord is onjuist
 files-extract-encryption = deze versleutelingsmethode wordt niet ondersteund
 files-extract-missing-part = archiefdeel { $name } ontbreekt
 files-extract-compression = deze compressiemethode wordt niet ondersteund
+files-copy-not-confirmed = De kopieën zijn mogelijk niet opgeslagen. Bewaar de originelen. { $error }

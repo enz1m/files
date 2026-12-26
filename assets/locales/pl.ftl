@@ -2058,3 +2058,4 @@ files-extract-wrong-password = hasło jest nieprawidłowe
 files-extract-encryption = ta metoda szyfrowania nie jest obsługiwana
 files-extract-missing-part = brakuje części archiwum { $name }
 files-extract-compression = ta metoda kompresji nie jest obsługiwana
+files-copy-not-confirmed = Kopie mogły nie zostać zapisane. Zachowaj oryginały. { $error }

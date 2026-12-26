@@ -1993,3 +1993,4 @@ files-extract-wrong-password = पासवर्ड गलत है
 files-extract-encryption = एन्क्रिप्शन का यह तरीका समर्थित नहीं है
 files-extract-missing-part = संग्रह का भाग { $name } नहीं मिला
 files-extract-compression = संपीड़न का यह तरीका समर्थित नहीं है
+files-copy-not-confirmed = हो सकता है कि प्रतियाँ सहेजी न गई हों। मूल फ़ाइलें रखें। { $error }

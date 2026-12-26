@@ -1992,3 +1992,4 @@ files-extract-wrong-password = helytelen a jelszó
 files-extract-encryption = ez a titkosítási mód nem támogatott
 files-extract-missing-part = hiányzik az archívum következő része: { $name }
 files-extract-compression = ez a tömörítési mód nem támogatott
+files-copy-not-confirmed = Lehet, hogy a másolatok mentése nem sikerült. Tartsa meg az eredetiket. { $error }
