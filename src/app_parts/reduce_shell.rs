@@ -50,12 +50,22 @@ impl App {
             && self.model.view_mode == model::ViewMode::Grid;
         // `resize_events()` reports every window; a preview's width must not
         // refold the main window.
-        if self.main_window == Some(id) {
+        let rename_scroll = if self.main_window == Some(id) {
+            let scroll = if self.model.inline_rename.is_some() {
+                let view_h = self.inline_rename_viewport_height(size.height);
+                self.scroll_inline_rename_into_view(view_h)
+            } else {
+                Task::none()
+            };
             self.window_width = width;
             self.window_height = size.height;
-        } else if let Some(p) = self.previews.get_mut(&id) {
-            p.width = width;
-        }
+            scroll
+        } else {
+            if let Some(p) = self.previews.get_mut(&id) {
+                p.width = width;
+            }
+            Task::none()
+        };
 
         // The tracker coalesces a drag's events into one eventual write.
         if let Some(role) = self.role_of(id) {
@@ -68,9 +78,9 @@ impl App {
         // `effective_overlay_open` gates a stale `overlay_open` on presentation.
         // Grid defers a turn so thumbnail scheduling sees this resize's allocation.
         if refresh_grid_after_layout {
-            Task::done(Msg::GridLayoutSettled)
+            Task::batch([rename_scroll, Task::done(Msg::GridLayoutSettled)])
         } else {
-            Task::none()
+            rename_scroll
         }
     }
 

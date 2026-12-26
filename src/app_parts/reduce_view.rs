@@ -650,7 +650,7 @@ impl App {
             self.model.inline_rename = Some(state);
             self.model.inline_rename_blurred = false;
             let id = crate::view::widgets::inline_rename_id();
-            return iced::widget::operation::focus(id.clone()).chain(
+            let focus = iced::widget::operation::focus(id.clone()).chain(
                 iced::widget::operation::select_range(
                     id,
                     iced::advanced::text::Position { line: 0, index: 0 },
@@ -660,9 +660,55 @@ impl App {
                     },
                 ),
             );
+            let view_h = self.inline_rename_viewport_height(self.window_height);
+            return Task::batch([focus, self.scroll_inline_rename_into_view(view_h)]);
         }
         self.model.bulk_rename = Some(state);
         Task::none()
+    }
+
+    pub(crate) fn inline_rename_viewport_height(&self, new_window_height: f32) -> f32 {
+        let laid_out = self.model.directory_view_bounds.get().map_or(0.0, |r| r.height);
+        if laid_out > 0.0 && self.window_height > 0.0 {
+            let chrome = (self.window_height - laid_out).max(0.0);
+            (new_window_height - chrome).max(80.0)
+        } else {
+            (new_window_height - 140.0).max(80.0)
+        }
+    }
+
+    pub(crate) fn scroll_inline_rename_into_view(&self, viewport_height: f32) -> Task<Msg> {
+        let Some(state) = self.model.inline_rename.as_ref() else {
+            return Task::none();
+        };
+        if self.model.screen != Screen::Directory || self.model.view_mode != model::ViewMode::List {
+            return Task::none();
+        }
+        let Some(index) = self.model.visible_provider.rows.iter().position(|row| {
+            self.model
+                .projected_entry(row)
+                .is_some_and(|entry| state.edits(&entry.path))
+        }) else {
+            return Task::none();
+        };
+        let row_height = crate::view::list::row_height_for(
+            &self.model,
+            self.shared.themes.theme(),
+            self.window_width,
+        );
+        let Some(target) = inline_rename_scroll_target(
+            index,
+            row_height,
+            self.model.list_scroll_y,
+            viewport_height,
+        ) else {
+            return Task::none();
+        };
+        iced::widget::operation::scroll_to(
+            iced::widget::Id::new(crate::view::list::LIST_SCROLLER_ID),
+            iced::widget::scrollable::AbsoluteOffset { x: 0.0, y: target },
+            iced::advanced::widget::operation::Animation::Instant,
+        )
     }
 
     pub(crate) fn view_inline_rename_changed(&mut self, message: Msg) -> Task<Msg> {
@@ -881,5 +927,51 @@ fn name_stem_end(name: &str, is_dir: bool) -> usize {
     match name.rfind('.') {
         Some(dot) if dot > 0 => dot,
         _ => name.len(),
+    }
+}
+
+/// Target vertical scroll offset to keep an inline-renamed row visible with
+/// 12 dp bottom clearance inside a resized viewport (e.g. when the OSK opens).
+pub(crate) fn inline_rename_scroll_target(
+    row_index: usize,
+    row_height: f32,
+    current_scroll_y: f32,
+    viewport_height: f32,
+) -> Option<f32> {
+    if row_height <= 0.0 || viewport_height <= 0.0 {
+        return None;
+    }
+    let row_top = row_index as f32 * row_height;
+    let row_bottom = row_top + row_height;
+    let clearance = 12.0;
+    let view_h = viewport_height.max(row_height + clearance);
+    if row_bottom + clearance > current_scroll_y + view_h {
+        Some((row_bottom + clearance - view_h).max(0.0))
+    } else if row_top < current_scroll_y {
+        Some(row_top.max(0.0))
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod inline_rename_scroll_tests {
+    use super::inline_rename_scroll_target;
+
+    #[test]
+    fn scrolls_bottom_row_above_keyboard_with_clearance() {
+        // Row 10 at y=600..660, viewport shrunk to 300 by OSK.
+        let target = inline_rename_scroll_target(10, 60.0, 0.0, 300.0);
+        assert_eq!(target, Some(372.0));
+    }
+
+    #[test]
+    fn leaves_already_visible_row_alone() {
+        assert_eq!(inline_rename_scroll_target(1, 60.0, 0.0, 300.0), None);
+    }
+
+    #[test]
+    fn scrolls_up_when_row_is_above_viewport() {
+        assert_eq!(inline_rename_scroll_target(1, 60.0, 200.0, 300.0), Some(60.0));
     }
 }
