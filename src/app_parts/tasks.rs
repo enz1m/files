@@ -459,18 +459,17 @@ impl App {
             }
         }
         if vanished {
-            // A stale `DirLoaded` must not repopulate the deleted folder.
+            // Re-verify on disk before showing the missing-folder error: when the app was
+            // suspended while a folder was moved away and moved back, inotify delivers the
+            // queued Vanished event after resume even though the folder exists again.
             let _new_generation = self.model.begin_load();
             self.dir_load_in_flight = false;
             self.model.listing_pending = false;
             self.model.listing_slow = false;
             self.dir_watch_vanished = true;
+            self.listed_mtime = None;
             self.retire_dir_watch();
-            self.model.entries = Default::default();
-            self.model.load_error =
-                Some(crate::i18n::tr("This folder no longer exists.").to_owned());
-            self.model.refresh_visible_provider();
-            return Task::none();
+            return self.verify_listing();
         }
         if !needs_rescan {
             return Task::none();
@@ -517,7 +516,20 @@ impl App {
             .as_ref()
             .filter(|(listed, _)| *listed == path);
         match (listed, mtime) {
-            (Some((_, Some(before))), Some(now)) if *before == now => Task::none(),
+            (Some((_, Some(before))), Some(now))
+                if *before == now && !self.dir_watch_vanished && self.model.load_error.is_none() =>
+            {
+                Task::none()
+            }
+            (_, None) if self.dir_watch_vanished => {
+                if self.model.load_error.is_none() {
+                    self.model.entries = Default::default();
+                    self.model.load_error =
+                        Some(crate::i18n::tr("This folder no longer exists.").to_owned());
+                    self.model.refresh_visible_provider();
+                }
+                Task::none()
+            }
             _ if self.dir_load_in_flight => {
                 self.dir_watch_pending_rescan = true;
                 Task::none()

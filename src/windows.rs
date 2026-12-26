@@ -175,6 +175,19 @@ impl Desktop {
             Message::Focused(id) => {
                 if let Some(slot) = self.slot_of(id).filter(|slot| self.windows[slot].live()) {
                     self.active = slot;
+                    let needs_recheck = {
+                        let app = &self.windows[&slot].app;
+                        app.dir_watch_vanished || app.model.load_error.is_some()
+                    };
+                    if needs_recheck {
+                        let task = self
+                            .windows
+                            .get_mut(&slot)
+                            .expect("focused window")
+                            .app
+                            .verify_listing();
+                        return self.track(slot, Some(id), task);
+                    }
                 }
                 return window::invalidate(window::Invalidation::none());
             }

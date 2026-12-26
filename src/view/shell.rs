@@ -537,6 +537,10 @@ fn directory_body<'a>(
                 .description(err.clone())
                 .icon("folder-x")
                 .tone(StatusPageTone::Error)
+                .primary_action(
+                    enzui_core::Action::new("files-retry-folder", Msg::Refresh)
+                        .with_label(crate::i18n::tr("Retry")),
+                )
                 .into_element(),
         )
         .center_x(Length::Fill)
