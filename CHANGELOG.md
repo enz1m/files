@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.47 — 2026-12-28
+
+- Files explains invalid download addresses and speed limits. Cancelling cloud sign-in no longer shows an error.
+
 ## 0.1.46 — 2026-12-28
 
 - Renaming a file keeps its extension only once.
