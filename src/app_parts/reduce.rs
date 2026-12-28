@@ -34,6 +34,14 @@ impl App {
         };
         let previous_query =
             matches!(&message, Msg::SearchChanged(_)).then(|| self.model.search_query.clone());
+        let search_changed = matches!(
+            &message,
+            Msg::SearchChanged(_)
+                | Msg::SetSearchScope(_)
+                | Msg::ClearSearchFilters
+                | Msg::SetFilterType(_)
+                | Msg::SetFilterDate(_)
+        );
         let refresh_projection = matches!(
             &message,
             Msg::SortBy(_)
@@ -44,11 +52,6 @@ impl App {
                 | Msg::ToggleSearch
                 | Msg::CloseSearch
                 | Msg::BeginPathEdit
-                | Msg::SearchChanged(_)
-                | Msg::SetSearchScope(_)
-                | Msg::ClearSearchFilters
-                | Msg::SetFilterType(_)
-                | Msg::SetFilterDate(_)
                 | Msg::NavigateTo(_)
                 | Msg::NavigateScreen(_, _)
                 | Msg::GoBack
@@ -214,7 +217,14 @@ impl App {
             stack_focus
         };
         let focus_task = Task::batch([stack_focus, settings_focus]);
-        let projection = if refresh_projection {
+        let projection = if search_changed {
+            self.model.list_scroll_y = 0.0;
+            self.model.grid_scroll_y = 0.0;
+            Task::batch([
+                self.project_listing(previous_query.as_deref()),
+                Self::scroll_directory_to_top(),
+            ])
+        } else if refresh_projection {
             self.project_listing(previous_query.as_deref())
         } else {
             Task::none()

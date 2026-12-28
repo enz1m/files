@@ -239,7 +239,10 @@ impl App {
         if !std::mem::take(&mut self.model.scroll_reset_owed) {
             return load;
         }
-        // The scrollables keep their own offset across a navigation.
+        Task::batch([Self::scroll_directory_to_top(), load])
+    }
+
+    pub(crate) fn scroll_directory_to_top() -> Task<Msg> {
         let top = iced::widget::scrollable::AbsoluteOffset { x: 0.0, y: 0.0 };
         Task::batch([
             iced::widget::operation::scroll_to(
@@ -252,7 +255,6 @@ impl App {
                 top,
                 iced::advanced::widget::operation::Animation::Instant,
             ),
-            load,
         ])
     }
 
