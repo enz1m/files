@@ -747,6 +747,7 @@ impl App {
             Msg::EnqueueDownload => self.aux_enqueue_download(message),
             Msg::EnqueueTorrent(..) => self.aux_enqueue_torrent(message),
             Msg::DownloadAction(..) => self.aux_download_action(message),
+            Msg::RemoveFailedDownloads(id) => self.remove_failed_downloads(id),
             Msg::TorrentTelemetry(..) => self.aux_torrent_telemetry(message),
             Msg::TransferEvent(..) => self.aux_transfer_event(message),
             Msg::TransferOutcome(..) => self.aux_transfer_outcome(message),

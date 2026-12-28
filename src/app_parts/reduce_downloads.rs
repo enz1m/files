@@ -405,6 +405,30 @@ impl App {
         }
     }
 
+    pub(crate) fn remove_failed_downloads(
+        &mut self,
+        id: Option<enzui_core::download::DownloadId>,
+    ) -> Task<Msg> {
+        let ids = match id {
+            Some(id) => vec![id],
+            None => self
+                .model
+                .shared
+                .downloads
+                .downloads()
+                .map(|row| row.id)
+                .collect(),
+        };
+        for id in ids {
+            if self.model.shared.downloads.remove_failed(id) {
+                self.shared
+                    .activity_center
+                    .dismiss(enzui_core::operation_activity::downloads::key_of(id));
+            }
+        }
+        Task::none()
+    }
+
     pub(crate) fn reduce_download_action(&mut self, message: Msg) -> Task<Msg> {
         let Msg::DownloadAction(id, action) = message else {
             unreachable!("misrouted message in reduce_download_action");

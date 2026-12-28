@@ -128,6 +128,15 @@ pub(crate) fn view<'a>(
                 .with_label(crate::i18n::tr(ADD_DOWNLOAD_LABEL)),
         );
     }
+    if state.downloads().any(|row| state.can_remove_failed(row.id)) {
+        header = header.secondary_action(
+            Action::new(
+                "files-app-clear-failed-downloads",
+                Msg::RemoveFailedDownloads(None),
+            )
+            .with_label(crate::i18n::format("files-clear-failed-downloads", &[])),
+        );
+    }
     let mut top = column![header.into_element()]
         .spacing(theme.spacing.space7)
         .width(Length::Fill);
@@ -385,6 +394,15 @@ fn download_row<'a>(
             key,
             action.label(),
             Msg::DownloadAction(id, action),
+        ));
+    }
+    if state.can_remove_failed(id) {
+        actions = actions.push(action_button(
+            id,
+            "x",
+            "remove",
+            crate::i18n::format("files-remove-failed-download", &[]),
+            Msg::RemoveFailedDownloads(Some(id)),
         ));
     }
     if download.phase == Phase::Complete

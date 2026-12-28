@@ -77,3 +77,29 @@ fn download_addresses_need_a_host_or_a_magnet_target() {
         assert!(is_enqueueable(valid), "{valid}");
     }
 }
+
+#[test]
+fn removing_failed_downloads_keeps_completed_history() {
+    let mut state = ready();
+    let [first, second, complete] = [DownloadId(1), DownloadId(2), DownloadId(3)];
+    for id in [first, second, complete] {
+        assert!(state.queue.admit(id));
+    }
+    state.queue.promote();
+    for (id, phase) in [
+        (first, Phase::Failed),
+        (second, Phase::Failed),
+        (complete, Phase::Complete),
+    ] {
+        let attempt = state.queue.get(id).unwrap().attempt;
+        assert!(state.queue.finish(id, attempt, phase));
+    }
+
+    assert_eq!(state.failed_count(), 2);
+    assert!(state.remove_failed(first));
+    assert_eq!(state.failed_count(), 1);
+    assert!(!state.remove_failed(complete));
+    assert!(state.remove_failed(second));
+    assert_eq!(state.failed_count(), 0);
+    assert_eq!(state.queue.get(complete).unwrap().phase, Phase::Complete);
+}

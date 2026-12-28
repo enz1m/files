@@ -1998,3 +1998,6 @@ files-copy-not-confirmed = The copies may not have been saved. Keep the original
 files-archive-preview-password = This archive needs a password.
 files-archive-preview-error = This archive could not be read.
 files-archive-preview-limit = Showing the first { $count } items
+
+files-clear-failed-downloads = Clear failed downloads
+files-remove-failed-download = Remove download

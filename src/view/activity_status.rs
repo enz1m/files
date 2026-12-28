@@ -93,12 +93,25 @@ fn known_bytes_fraction(center: &ActivityCenter) -> Option<f32> {
 
 pub(crate) fn view<'a>(
     center: &ActivityCenter,
+    failed_downloads: usize,
     theme: &'a EnzTheme,
     presentation: SidebarPresentation,
     overlay_open: bool,
 ) -> Element<'a, Msg> {
-    let summary = center.view().summary;
-    let target = target(center);
+    let mut summary = center.view().summary;
+    summary.failed = failed_downloads
+        + center
+            .iter()
+            .filter(|row| {
+                row.key.provider != DOWNLOADS
+                    && row.phase == enzui_core::operation_activity::ActivityPhase::Failed
+            })
+            .count();
+    let target = if failed_downloads > 0 && center.iter().all(|row| row.key.provider == DOWNLOADS) {
+        ActivityOverflowTarget::Provider(DOWNLOADS)
+    } else {
+        target(center)
+    };
     let downloads_only = matches!(target, ActivityOverflowTarget::Provider(_));
     let failed_only = summary.active() == 0 && summary.failed > 0;
     let icon = if failed_only {

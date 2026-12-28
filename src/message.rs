@@ -934,6 +934,7 @@ pub(crate) enum Msg {
         enzui_core::download::DownloadId,
         enzui_core::download::DownloadAction,
     ),
+    RemoveFailedDownloads(Option<enzui_core::download::DownloadId>),
     // One event from a running transfer, applied by
     // `DownloadQueue::apply_event`.
     TransferEvent(enzui_core::download::DownloadEvent),

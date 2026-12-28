@@ -84,6 +84,40 @@ impl DownloadsState {
         self.queue.iter()
     }
 
+    pub(crate) fn failed_count(&self) -> usize {
+        self.downloads()
+            .filter(|row| row.phase == Phase::Failed)
+            .count()
+    }
+
+    pub(crate) fn can_remove_failed(&self, id: DownloadId) -> bool {
+        self.queue
+            .get(id)
+            .is_some_and(|row| row.phase == Phase::Failed)
+            && !self.controls.contains_key(&id.0)
+            && self.can_retry(id)
+    }
+
+    pub(crate) fn remove_failed(&mut self, id: DownloadId) -> bool {
+        if !self.can_remove_failed(id) || !self.queue.remove_failed(id) {
+            return false;
+        }
+        self.names.remove(&id.0);
+        self.uris.remove(&id.0);
+        self.download_limits.remove(&id.0);
+        self.errors.remove(&id.0);
+        self.validators.remove(&id.0);
+        self.owned_http_partials.remove(&id.0);
+        self.http_cleanup_authorities.remove(&id.0);
+        self.torrent_stages.remove(&id.0);
+        self.torrent_shared_stages.remove(&id.0);
+        self.torrent_output_dirs.remove(&id.0);
+        self.cleanup_slots.remove(&id.0);
+        self.publication_debts.remove(&id.0);
+        self.clear_torrent_telemetry(id);
+        true
+    }
+
     // Accept one aria2 sample only for the live generation that produced it.
     //
     // Lookup is by id and attempt, so a late worker from an earlier retry

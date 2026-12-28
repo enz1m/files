@@ -360,6 +360,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::EnqueueDownload => "EnqueueDownload",
             Self::EnqueueTorrent(..) => "EnqueueTorrent",
             Self::DownloadAction(..) => "DownloadAction",
+            Self::RemoveFailedDownloads(..) => "RemoveFailedDownloads",
             Self::TransferEvent(..) => "TransferEvent",
             Self::TorrentTelemetry(..) => "TorrentTelemetry",
             Self::TransferOutcome(..) => "TransferOutcome",

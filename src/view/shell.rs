@@ -425,9 +425,19 @@ fn shell_composition<'a>(
         // One compact status row; per-operation controls live on the
         // Downloads page and in the all-activity dialog it opens.
         .activity(move |geometry| {
-            (!activity_center.is_empty()).then(|| {
+            let failed_downloads = if model
+                .shared
+                .features
+                .enabled(crate::features::FeatureId::Downloads)
+            {
+                model.shared.downloads.failed_count()
+            } else {
+                0
+            };
+            (!activity_center.is_empty() || failed_downloads > 0).then(|| {
                 super::activity_status::view(
                     activity_center,
+                    failed_downloads,
                     theme,
                     geometry.sidebar,
                     model.nav.effective_overlay_open(geometry.sidebar),
