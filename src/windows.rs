@@ -170,6 +170,11 @@ impl Desktop {
                 let Some(slot) = self.slot_of(id) else {
                     return Task::none();
                 };
+                if matches!(message, Msg::CloseSearch)
+                    && self.windows[&slot].app.previews.contains_key(&id)
+                {
+                    return window::close(id);
+                }
                 (slot, Some(id), message)
             }
             Message::Focused(id) => {
