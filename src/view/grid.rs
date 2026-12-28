@@ -201,7 +201,7 @@ fn grid_for_geometry<'a>(
         .width(Length::Fill)
         .height(Length::Fill)
         .into();
-    let body: Element<'a, Msg> = enz_drag_autoscroll_host(
+    enz_drag_autoscroll_host(
         body,
         iced::widget::Id::new(GRID_SCROLLER_ID),
         AutoScroll::new(30.0, 400.0),
@@ -211,23 +211,26 @@ fn grid_for_geometry<'a>(
     .on_scrolled(Msg::GridScrolled)
     .width(Length::Fill)
     .height(Length::Fill)
-    .into();
-    enzui_widgets::track_bounds(body, &model.directory_view_bounds)
+    .into()
 }
 
-fn background_context_target<'a>(content: Element<'a, Msg>, model: &Model) -> Element<'a, Msg> {
-    enz_context_target(content, Msg::OpenBackgroundContextMenu)
-        .id(iced::advanced::widget::Id::new(
-            "files-app-grid-background-context",
-        ))
-        .label(crate::i18n::format(
-            "files-background-actions-441af9b7",
-            &[("arg0", (model.cwd.display()).to_string())],
-        ))
-        // Covers the void between and below tiles.
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+fn background_context_target<'a>(content: Element<'a, Msg>, model: &'a Model) -> Element<'a, Msg> {
+    enz_context_target(
+        enzui_widgets::track_bounds(content, &model.directory_view_bounds),
+        Msg::OpenBackgroundContextMenu,
+    )
+    .on_keyboard_context(|_| Msg::KeyboardContextMenu(None))
+    .id(iced::advanced::widget::Id::new(
+        "files-app-grid-background-context",
+    ))
+    .label(crate::i18n::format(
+        "files-background-actions-441af9b7",
+        &[("arg0", (model.cwd.display()).to_string())],
+    ))
+    // Covers the void between and below tiles.
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .into()
 }
 
 pub(crate) fn realised_range_for_geometry(
@@ -298,7 +301,7 @@ pub(crate) fn grid_tile_height(model: &Model, theme: &EnzTheme) -> f32 {
 }
 
 fn tile<'a>(
-    entry: &FileEntry,
+    entry: &'a FileEntry,
     model: &Model,
     theme: &EnzTheme,
     tile_height: f32,
@@ -462,11 +465,9 @@ fn tile<'a>(
         .on_space(move || Msg::SpaceOnRow(path_for_space.clone()))
         .width(Length::Fill);
 
-    // The grid needs its own right-press capture; `enz_context_target` passes
-    // every other event to the pressable. The anchor comes from the click point
-    // because a tile in a scrolled wrapping grid has no static trigger layout.
     let path = entry.path.clone();
     let content = enz_context_target(pressable, move |at| Msg::OpenContextMenu(path.clone(), at))
+        .on_keyboard_context(move |at| Msg::KeyboardContextMenu(Some((entry.path.clone(), at))))
         .width(Length::Fill)
         .height(Length::Fixed(tile_height))
         .into();

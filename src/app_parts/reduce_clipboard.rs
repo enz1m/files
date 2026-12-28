@@ -146,8 +146,10 @@ impl App {
                 self.model.select_only(target_path.clone());
             }
             let rows = context_menu::menu_model(&self.model, &target_path, is_dir);
-            let invoker = (self.model.view_mode == model::ViewMode::List)
-                .then(|| context_menu::list_row_id(&target_path));
+            let invoker = Some(match self.model.view_mode {
+                model::ViewMode::List => context_menu::list_row_id(&target_path),
+                model::ViewMode::Grid => context_menu::grid_tile_id(&target_path),
+            });
             context_menu::OpenContextMenu::new_with_restore(path, at, rows, invoker)
         } else if self
             .model

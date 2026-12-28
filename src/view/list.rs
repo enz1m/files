@@ -352,7 +352,6 @@ pub(crate) fn view_hosted_by<'a>(
     .height(Length::Fill)
     .into();
     let body = background_context_target(body, model);
-    let body = enzui_widgets::track_bounds(body, &model.directory_view_bounds);
 
     let stack = column![
         header(model, theme, compact, meta_widths, visible_cols),
@@ -514,7 +513,7 @@ struct RowPresentation {
 
 fn entry_row<'a>(
     index: u64,
-    entry: &FileEntry,
+    entry: &'a FileEntry,
     model: &Model,
     theme: &EnzTheme,
     presentation: RowPresentation,
@@ -698,6 +697,7 @@ fn entry_row<'a>(
         .width(Length::Fill)
         // The row-owned secondary-press capture hugs exactly this row.
         .on_context(move |at| Msg::OpenContextMenu(path.clone(), at))
+        .on_keyboard_context(move |at| Msg::KeyboardContextMenu(Some((entry.path.clone(), at))))
         .context_label(crate::i18n::format(
             "files-actions-a9474105",
             &[("arg0", (entry.name).clone())],
@@ -799,18 +799,22 @@ fn meta_text<'a>(value: String, palette: &Palette) -> Element<'a, Msg> {
 //
 // `enz_context_target` hit-tests its own resolved frame, so a `Fill` frame covers
 // the void below the last row; an inner row target that captured the press wins.
-fn background_context_target<'a>(content: Element<'a, Msg>, model: &Model) -> Element<'a, Msg> {
-    enz_context_target(content, Msg::OpenBackgroundContextMenu)
-        .id(iced::advanced::widget::Id::new(
-            "files-app-list-background-context",
-        ))
-        .label(crate::i18n::format(
-            "files-background-actions-441af9b7",
-            &[("arg0", (model.cwd.display()).to_string())],
-        ))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+fn background_context_target<'a>(content: Element<'a, Msg>, model: &'a Model) -> Element<'a, Msg> {
+    enz_context_target(
+        enzui_widgets::track_bounds(content, &model.directory_view_bounds),
+        Msg::OpenBackgroundContextMenu,
+    )
+    .on_keyboard_context(|_| Msg::KeyboardContextMenu(None))
+    .id(iced::advanced::widget::Id::new(
+        "files-app-list-background-context",
+    ))
+    .label(crate::i18n::format(
+        "files-background-actions-441af9b7",
+        &[("arg0", (model.cwd.display()).to_string())],
+    ))
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .into()
 }
 
 fn empty_state<'a>(model: &Model, palette: &Palette) -> Element<'a, Msg> {

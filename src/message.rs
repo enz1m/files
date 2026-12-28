@@ -853,6 +853,8 @@ pub(crate) enum Msg {
     PreviewSelection(iced::window::Id),
     // Enter in a window with no focused control: open the selected entry.
     OpenSelection(iced::window::Id),
+    KeyboardContextMenu(Option<(PathBuf, iced::Point)>),
+    WindowContextMenu(iced::window::Id),
 
     // A titlebar gesture (close, move, maximize, minimize, system menu), run
     // through `WindowCommand::into_task`.

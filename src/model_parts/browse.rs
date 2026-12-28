@@ -345,6 +345,17 @@ impl Model {
         self.shared.grid_info[column.index()]
     }
 
+    pub(crate) fn selection_cursor(&self) -> Option<(usize, &PathBuf)> {
+        let order = self.visible_provider.selection_order.as_ref()?;
+        let index_of = |path: &PathBuf| order.index_of(path);
+        let index = self
+            .selection
+            .active()
+            .and_then(index_of)
+            .or_else(|| self.selection.iter().filter_map(index_of).min())?;
+        Some((index, &order.order()[index]))
+    }
+
     // Moves the keyboard cursor in display order and returns the destination index.
     //
     // Grid vertical moves advance by `columns`. Shift extends from the anchor; a
@@ -360,12 +371,7 @@ impl Model {
         if order.is_empty() {
             return None;
         }
-        let index_of = |path: &PathBuf| click_model.index_of(path);
-        let current = self
-            .selection
-            .active()
-            .and_then(index_of)
-            .or_else(|| self.selection.iter().filter_map(index_of).min());
+        let current = self.selection_cursor().map(|(index, _)| index);
         let stride = match (self.view_mode, direction) {
             (ViewMode::Grid, SelectionDirection::Up | SelectionDirection::Down) => {
                 columns.max(1) as isize

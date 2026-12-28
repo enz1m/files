@@ -397,6 +397,10 @@ impl App {
     // the selection's active row, so the focus ring and the selection name
     // the same row. Shared by arrow keys and type-ahead.
     pub(crate) fn reveal_active_row(&mut self, index: usize) -> Task<Msg> {
+        self.reveal_row_with_anchor(index).0
+    }
+
+    fn reveal_row_with_anchor(&mut self, index: usize) -> (Task<Msg>, iced::Point) {
         let columns = self.model.grid_layout.get().columns.max(1);
         // Focus follows the active endpoint so Space and Enter act on the
         // selected row. The id derives from the full path, as the rows' ids
@@ -427,7 +431,7 @@ impl App {
             .get()
             .map_or(fallback, |bounds| bounds.height)
             .max(1.0);
-        match self.model.view_mode {
+        let anchor = match self.model.view_mode {
             model::ViewMode::List => {
                 let shell_width = view::shell_geometry(
                     &self.model,
@@ -448,6 +452,7 @@ impl App {
                 } else if bottom > self.model.list_scroll_y + viewport {
                     self.model.list_scroll_y = (bottom - viewport).max(0.0);
                 }
+                iced::Point::new(0.0, bottom - self.model.list_scroll_y)
             }
             model::ViewMode::Grid => {
                 let height = view::grid::grid_tile_height(&self.model, self.shared.themes.theme());
@@ -459,20 +464,81 @@ impl App {
                 } else if bottom > self.model.grid_scroll_y + viewport {
                     self.model.grid_scroll_y = (bottom - viewport).max(0.0);
                 }
+                let gap = view::widgets::GRID_GAP;
+                let x = gap
+                    + (index % columns) as f32 * (self.model.grid_layout.get().tile_width + gap);
+                iced::Point::new(x, bottom - self.model.grid_scroll_y)
             }
-        }
+        };
         let (scroller, offset) = match self.model.view_mode {
             model::ViewMode::List => (view::list::LIST_SCROLLER_ID, self.model.list_scroll_y),
             model::ViewMode::Grid => (view::grid::GRID_SCROLLER_ID, self.model.grid_scroll_y),
         };
-        Task::batch([
+        let task = Task::batch([
             iced::widget::operation::scroll_to(
                 iced::widget::Id::new(scroller),
                 iced::widget::scrollable::AbsoluteOffset { x: 0.0, y: offset },
                 iced::advanced::widget::operation::Animation::Instant,
             ),
             focus_target.map_or_else(Task::none, iced::widget::operation::focus),
-        ])
+        ]);
+        (task, anchor)
+    }
+
+    pub(crate) fn keyboard_context_menu(
+        &mut self,
+        row: Option<(PathBuf, iced::Point)>,
+    ) -> Task<Msg> {
+        if self.model.screen != Screen::Directory
+            || self.modal_owns_keyboard()
+            || self.model.context_menu.is_some()
+            || self.model.inline_rename.is_some()
+        {
+            return Task::none();
+        }
+        let Some(bounds) = self.model.directory_view_bounds.get() else {
+            return Task::none();
+        };
+        let (reveal, open) = if let Some((index, path)) = self
+            .model
+            .selection_cursor()
+            .filter(|(_, path)| self.model.is_selected(path))
+        {
+            let path = path.clone();
+            let (reveal, at) = match row {
+                Some((focused, at))
+                    if path == focused && at.y >= bounds.y && at.y <= bounds.y + bounds.height =>
+                {
+                    (Task::none(), at)
+                }
+                _ => {
+                    let (task, offset) = self.reveal_row_with_anchor(index);
+                    (
+                        task,
+                        iced::Point::new(bounds.x + offset.x, bounds.y + offset.y),
+                    )
+                }
+            };
+            (
+                reveal,
+                self.reduce_open_context_menu(Msg::OpenContextMenu(path, at)),
+            )
+        } else {
+            (
+                Task::none(),
+                self.reduce_open_background_context_menu(Msg::OpenBackgroundContextMenu(
+                    bounds.position(),
+                )),
+            )
+        };
+        if let Some(menu) = self.model.context_menu.as_mut() {
+            let _ = menu.menu.update::<Msg>(
+                &enzui_widgets::context_menu_host::ContextMenuEvent::Navigate(
+                    enzui_core::context_menu::MenuMove::First,
+                ),
+            );
+        }
+        Task::batch([reveal, open])
     }
 
     pub(crate) fn reduce_type_ahead(&mut self, message: Msg) -> Task<Msg> {
@@ -532,4 +598,51 @@ impl App {
         self.model.apply_marquee_resolved(&ids);
         Task::none()
     }
+}
+
+#[test]
+fn keyboard_menu_follows_the_selection_and_returns_to_folder_actions_after_clearing() {
+    use crate::context_menu::{BackgroundRowKind, Command, RowKind};
+    use enzui_widgets::context_menu_host::ContextMenuEvent;
+
+    let (mut app, _startup) = App::new();
+    let bounds = iced::Rectangle {
+        x: 200.0,
+        y: 80.0,
+        width: 600.0,
+        height: 400.0,
+    };
+    app.model.screen = Screen::Directory;
+    app.model.directory_view_bounds.set(Some(bounds));
+    let path = app.model.cwd.join("notes.txt");
+    app.model.set_entries(vec![model::FileEntry {
+        path: path.clone(),
+        name: "notes.txt".into(),
+        kind: model::EntryKind::File,
+        size: 0,
+        modified: None,
+        is_hidden: false,
+        mime: "text/plain".into(),
+    }]);
+    app.model.select_only(path.clone());
+    let anchor = iced::Point::new(204.0, 110.0);
+    let _ = app.update(Msg::KeyboardContextMenu(Some((path.clone(), anchor))));
+    let open = app.model.context_menu.as_ref().expect("file menu");
+    assert_eq!(open.at, anchor);
+    assert_eq!(open.menu.highlighted(), Some(&Command::Row(RowKind::Open)));
+    let _ = app.update(Msg::ContextMenuEvent(
+        open.generation,
+        ContextMenuEvent::Dismissed(enzui_core::menu_model::CloseCause::Escape),
+    ));
+    assert!(app.model.context_menu.is_none());
+    assert!(app.model.is_selected(&path));
+
+    app.model.clear_selection();
+    let _ = app.update(Msg::KeyboardContextMenu(Some((path, anchor))));
+    let open = app.model.context_menu.as_ref().expect("folder menu");
+    assert_eq!(open.at, bounds.position());
+    assert_eq!(
+        open.menu.highlighted(),
+        Some(&Command::Background(BackgroundRowKind::NewFolder))
+    );
 }

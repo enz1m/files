@@ -698,6 +698,11 @@ impl App {
             }
             Msg::OpenPreview(..) => self.reduce_open_preview(message),
             Msg::PreviewSelection(..) => self.reduce_preview_selection(message),
+            Msg::WindowContextMenu(window) if self.main_window == Some(window) => {
+                self.keyboard_context_menu(None)
+            }
+            Msg::WindowContextMenu(_) => Task::none(),
+            Msg::KeyboardContextMenu(row) => self.keyboard_context_menu(row),
             Msg::OpenSelection(..) => self.reduce_open_selection(message),
             Msg::PreviewPrepared(..) => self.reduce_preview_prepared(message),
             Msg::ArchivePreviewLoaded(..)

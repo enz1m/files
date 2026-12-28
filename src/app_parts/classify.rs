@@ -33,6 +33,12 @@ pub(crate) fn classify_event_with_status(
         {
             Some(Msg::ClearFocus(window))
         }
+        iced::Event::Keyboard(key @ iced::keyboard::Event::KeyPressed { repeat: false, .. })
+            if status == iced::event::Status::Ignored
+                && enzui_core::context_menu::opens_context_menu(key) =>
+        {
+            Some(Msg::WindowContextMenu(window))
+        }
         // No app-wide Escape arm: the context-menu host claims Escape only
         // while presenting and reports it through the same funnel as an outside
         // press, and dialogs mounted above it receive Escape untouched.

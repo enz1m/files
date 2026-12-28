@@ -177,6 +177,10 @@ impl OpenContextMenu {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         // Queued events from a replaced inventory cannot select a newly numbered row.
         self.generation = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if self.menu.is_open() {
+            self.menu.reconcile(items);
+            return;
+        }
         let at = InvocationKind::Pointer(CorePoint::new(self.at.x, self.at.y));
         if let Some(invoker) = &self.invoker {
             self.menu.open_restoring(
