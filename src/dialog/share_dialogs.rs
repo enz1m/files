@@ -458,16 +458,20 @@ pub(crate) fn add_download<'a>(
         .tone(TextTone::Muted)
         .into_element();
 
-    // Full width: this is the dialog's primary content.
-    let entry = enz_text_field(
+    let mut entry = enz_text_field(
         crate::i18n::tr("URL or magnet link"),
         ADD_DOWNLOAD_PLACEHOLDER,
         &state.url,
         Msg::AddDownloadUrlChanged,
     )
     .input_purpose(iced::advanced::input_method::Purpose::Url)
-    .size(TextFieldSize::Md)
-    .into_element();
+    .size(TextFieldSize::Md);
+    if !state.url.trim().is_empty() && !crate::downloads::is_enqueueable(&state.url) {
+        entry = entry.error(crate::i18n::tr(
+            "Enter an HTTP or HTTPS URL, or a magnet link.",
+        ));
+    }
+    let entry = entry.into_element();
 
     let speed_limit = enz_text_field(
         crate::i18n::tr("Speed limit (KiB/s; 0 = unlimited)"),

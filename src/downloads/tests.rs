@@ -56,3 +56,24 @@ fn settle_torrent(
     );
     app
 }
+
+#[test]
+fn download_addresses_need_a_host_or_a_magnet_target() {
+    for invalid in [
+        "not a url at all",
+        "ftp://example.org/a",
+        "https://",
+        "https:///file",
+        "http://example.org:bad/a",
+        "magnet:?dn=file",
+    ] {
+        assert!(!is_enqueueable(invalid), "{invalid}");
+    }
+    for valid in [
+        " http://localhost/a ",
+        "https://[::1]:8443/a",
+        "magnet:?xt=urn:btih:example",
+    ] {
+        assert!(is_enqueueable(valid), "{valid}");
+    }
+}

@@ -50,11 +50,25 @@ pub(super) fn display_name(uri: &str) -> String {
 }
 
 pub(crate) fn is_enqueueable(uri: &str) -> bool {
-    let t = uri.trim();
-    if t.is_empty() {
+    let uri = uri.trim();
+    if uri.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return false;
     }
-    t.starts_with("http://") || t.starts_with("https://") || t.starts_with("magnet:")
+    let Ok(parsed) = glib::Uri::parse(uri, glib::UriFlags::ENCODED_QUERY) else {
+        return false;
+    };
+    if uri.starts_with("http://") || uri.starts_with("https://") {
+        return parsed.host().is_some_and(|host| !host.is_empty());
+    }
+    uri.starts_with("magnet:?")
+        && parsed.query().is_some_and(|query| {
+            query.split('&').any(|pair| {
+                pair.split_once('=').is_some_and(|(key, value)| {
+                    !value.is_empty()
+                        && (matches!(key, "xt" | "xs" | "as") || key.starts_with("xt."))
+                })
+            })
+        })
 }
 
 pub(crate) fn is_known_service_url(uri: &str) -> bool {
