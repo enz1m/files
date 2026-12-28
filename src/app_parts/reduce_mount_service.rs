@@ -821,12 +821,10 @@ impl App {
                         "files-the-password-for-name-is-forgotten-6c9e0a14"
                     }
                     LocationAction::Remove => "files-name-was-removed-d84f2b67",
-                    LocationAction::CancelSignIn => {
-                        "files-the-sign-in-to-name-was-cancelled-58c3e1a7"
-                    }
                     LocationAction::Rename => "files-name-was-renamed-4e1a9c3b",
                     // Reported by the storage operation they start.
-                    LocationAction::Open
+                    LocationAction::CancelSignIn
+                    | LocationAction::Open
                     | LocationAction::Unlock
                     | LocationAction::Unmount
                     | LocationAction::Format
@@ -874,6 +872,7 @@ impl App {
                 });
             }
             Err(ServiceError::Cancelled) => {}
+            Err(ServiceError::NotFound(_)) if action == LocationAction::CancelSignIn => {}
             Err(error) if action == LocationAction::SafelyRemove => self.post_status(
                 crate::i18n::format(
                     "files-name-could-not-be-removed-error",

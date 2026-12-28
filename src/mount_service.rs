@@ -420,6 +420,7 @@ pub(crate) enum ServiceError {
     // Files are open on the mount, or another operation is running.
     Busy(String),
     NotAuthorized(String),
+    NotFound(String),
     Timeout(String),
     // The user declined a question the operation needed.
     Cancelled,
@@ -441,6 +442,7 @@ impl std::fmt::Display for ServiceError {
             | Self::AuthFailed(message)
             | Self::Busy(message)
             | Self::NotAuthorized(message)
+            | Self::NotFound(message)
             | Self::Timeout(message)
             | Self::Failed(message) => f.write_str(message),
         }
@@ -516,6 +518,7 @@ fn method_error(name: &str, message: String) -> ServiceError {
         "AuthFailed" => ServiceError::AuthFailed(bounded(&message)),
         "Busy" => ServiceError::Busy(bounded(&message)),
         "NotAuthorized" => ServiceError::NotAuthorized(bounded(&message)),
+        "NotFound" => ServiceError::NotFound(bounded(&message)),
         "Timeout" => ServiceError::Timeout(bounded(&message)),
         _ => ServiceError::Failed(bounded(&message)),
     }
