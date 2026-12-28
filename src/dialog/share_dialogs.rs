@@ -473,15 +473,21 @@ pub(crate) fn add_download<'a>(
     }
     let entry = entry.into_element();
 
-    let speed_limit = enz_text_field(
+    let mut speed_error = state.speed_limit().err();
+    let mut speed_limit = enz_text_field(
         crate::i18n::tr("Speed limit (KiB/s; 0 = unlimited)"),
         "0",
         &state.speed_limit_kib,
         Msg::AddDownloadLimitChanged,
     )
     .input_purpose(iced::advanced::input_method::Purpose::Digits)
-    .size(TextFieldSize::Md)
-    .into_element();
+    .size(TextFieldSize::Md);
+    if state.advanced_open
+        && let Some(error) = speed_error.take()
+    {
+        speed_limit = speed_limit.error(error);
+    }
+    let speed_limit = speed_limit.into_element();
     let destination = enz_text(crate::i18n::format(
         "files-destination-change-in-the-system-save-d54b1a5b",
         &[("arg0", (state.destination_hint.display()).to_string())],
@@ -502,7 +508,7 @@ pub(crate) fn add_download<'a>(
     let mut content = column![hint, entry, advanced]
         .spacing(sp.md())
         .width(Length::Fill);
-    if let Some(error) = &state.error {
+    if let Some(error) = state.error.as_ref().or(speed_error.as_ref()) {
         content = content.push(
             enz_text(error.clone())
                 .size(TextSize::Caption)

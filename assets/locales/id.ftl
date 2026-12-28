@@ -1473,8 +1473,8 @@ files-source-type-or-size-is-not-e0ad3468 = { "source type or size is not eligib
 files-spawn-failed-37bb2630 = { "spawn failed" }
 files-special-file-a44e0151 = { "special file" }
 files-speed-limit-kib-s-0-unlimited-10320414 = { "Speed limit (KiB/s; 0 = unlimited)" }
-files-speed-limit-must-be-a-whole-09ea1843 = { "Speed limit must be a whole number" }
-files-speed-limit-must-be-at-most-96ba5ae2 = { "Speed limit must be at most " }{ $MAX_RATE_KIB }{ " KiB/s" }
+files-speed-limit-must-be-a-whole-09ea1843 = { "Batas kecepatan harus berupa bilangan bulat" }
+files-speed-limit-must-be-at-most-96ba5ae2 = { "Batas kecepatan maksimal " }{ $MAX_RATE_KIB }{ " KiB/s" }
 files-staging-parent-sync-failed-commit-err-0cb4f9e0 = { "staging parent sync failed: " }{ $commit_err }
 files-stale-redo-bcc5c346 = { "Stale Redo" }
 files-stale-undo-26ede65b = { "Stale Undo" }
