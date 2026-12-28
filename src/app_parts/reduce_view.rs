@@ -646,7 +646,9 @@ impl App {
             // The name is selected up to its extension, so typing replaces
             // the name and keeps the type.
             let is_dir = state.plan().rows.first().is_some_and(|row| row.is_dir);
-            let end = name_stem_end(&state.direct, is_dir);
+            let end = crate::bulk_rename::split_ending(&state.direct, is_dir)
+                .0
+                .len();
             self.model.inline_rename = Some(state);
             self.model.inline_rename_blurred = false;
             let id = crate::view::widgets::inline_rename_id();
@@ -679,12 +681,13 @@ impl App {
         let Msg::CommitInlineRename = message else {
             unreachable!("misrouted message in view_commit_inline_rename");
         };
-        let Some(state) = self.model.inline_rename.as_ref() else {
+        let Some(state) = self.model.inline_rename.as_mut() else {
             return Task::none();
         };
         if self.model.bulk_rename_busy {
             return Task::none();
         }
+        state.collapse_inline_ending();
         let plan = state.plan();
         if plan.rename_count() == 0 && !plan.is_blocked() {
             // Enter on an unchanged name ends the edit like Escape.
@@ -868,18 +871,5 @@ impl App {
             };
         }
         self.reload()
-    }
-}
-
-// The byte length of the part of `name` a rename selects: a folder's whole
-// name, a file's name before its extension. A leading dot (`.bashrc`) starts
-// the name, not an extension.
-fn name_stem_end(name: &str, is_dir: bool) -> usize {
-    if is_dir {
-        return name.len();
-    }
-    match name.rfind('.') {
-        Some(dot) if dot > 0 => dot,
-        _ => name.len(),
     }
 }

@@ -364,6 +364,31 @@ impl BulkRename {
         crate::i18n::count(id, count as u64)
     }
 
+    pub(crate) fn collapse_inline_ending(&mut self) {
+        let [target] = self.targets.as_slice() else {
+            return;
+        };
+        let original = file_name_of(&target.path);
+        let (stem, ending) = split_ending(&original, target.is_dir);
+        let has_ending = |name: &str| {
+            name.len()
+                .checked_sub(ending.len())
+                .and_then(|offset| name.get(offset..))
+                .is_some_and(|suffix| suffix.eq_ignore_ascii_case(ending))
+        };
+        if ending.is_empty() || has_ending(stem) {
+            return;
+        }
+
+        let name = self.direct.trim();
+        if has_ending(name)
+            && let Some(once) = name.get(..name.len() - ending.len())
+            && has_ending(once)
+        {
+            self.set_direct(once.to_owned());
+        }
+    }
+
     pub(crate) fn set_direct(&mut self, name: String) {
         self.direct = name;
         self.plan = self.make_plan();
@@ -609,7 +634,7 @@ struct Proposal {
 
 // Splits `name` before its file ending. A folder has none, a leading dot
 // starts the name, and `.tar.gz` stays whole.
-fn split_ending(name: &str, is_dir: bool) -> (&str, &str) {
+pub(crate) fn split_ending(name: &str, is_dir: bool) -> (&str, &str) {
     let Some((stem, ending)) = split_last(name).filter(|_| !is_dir) else {
         return (name, "");
     };
@@ -629,4 +654,24 @@ fn file_name_of(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inline_rename_preserves_the_typed_extension_once() {
+        for (original, typed, suffix) in [
+            ("Report.PDF", "Final.pdf", ".PDF"),
+            ("Backup.tar.gz", "Archive.tar.gz", ".tar.gz"),
+        ] {
+            assert_eq!(split_ending(original, false).1, suffix);
+            let target = RenameTarget::new(PathBuf::from(original), false, None);
+            let mut rename = BulkRename::new(vec![target], BTreeSet::new());
+            rename.set_direct(format!("{typed}{suffix}"));
+            rename.collapse_inline_ending();
+            assert_eq!(rename.direct, typed);
+        }
+    }
 }
