@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.48 — 2026-12-28
+
+- You can remove failed downloads from the list.
+- Search results stay visible when you narrow a search after scrolling.
+
 ## 0.1.47 — 2026-12-28
 
 - Files explains invalid download addresses and speed limits. Cancelling cloud sign-in no longer shows an error.
