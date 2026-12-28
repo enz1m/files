@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.46 — 2026-12-28
+
+- Renaming a file keeps its extension only once.
+
 ## 0.1.45 — 2026-12-26
 
 - In full screen, the app reaches every edge of the screen.
