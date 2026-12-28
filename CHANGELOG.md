@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.49 — 2026-12-28
+
+- Press Shift+F10 or the Menu key to open the right-click menu for the selected file or the folder background.
+
 ## 0.1.48 — 2026-12-28
 
 - You can remove failed downloads from the list.
