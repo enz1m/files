@@ -1032,6 +1032,13 @@ pub(crate) use restore::{
     capture_admitted_metadata_twin, publish_metadata_twin, restore_payload_with_outcome,
     retire_metadata_twin,
 };
+
+#[derive(Clone, Debug)]
+pub(crate) struct PendingRestore {
+    pub(crate) entry: TrashEntry,
+    pub(crate) undo_entry: Option<crate::journal::JournalId>,
+}
+
 #[cfg(test)]
 pub(crate) use restore::{publish_fault, retire_fault};
 

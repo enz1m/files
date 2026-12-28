@@ -553,6 +553,29 @@ impl OpJournal {
         self.redo.last()
     }
 
+    pub(crate) fn undo_entry_for_trash(
+        &self,
+        entry: &crate::trash::TrashEntry,
+    ) -> Option<JournalId> {
+        self.entries
+            .iter()
+            .rev()
+            .find_map(|record| match &record.op {
+                OpRecord::Trash {
+                    origin,
+                    trashed_path,
+                    info_path,
+                    ..
+                } if origin == &entry.original_path
+                    && trashed_path == &entry.trashed_path
+                    && info_path == &entry.info_path =>
+                {
+                    Some(record.id)
+                }
+                _ => None,
+            })
+    }
+
     pub(crate) fn retire(&mut self, id: JournalId) {
         self.entries.retain(|e| e.id != id);
         self.redo.retain(|e| e.id != id);

@@ -184,13 +184,13 @@ pub(crate) enum Msg {
     // restored directly; an occupied one enters the existing conflict queue.
     TrashRestorePlanned {
         activity: crate::activity::FileActivity,
-        entry: crate::trash::TrashEntry,
+        restore: crate::trash::PendingRestore,
         plan: Result<Box<crate::conflict::PastePlan>, String>,
     },
     // A non-conflicting restore (or completed conflict restore) finished.
     TrashRestoreFinished {
         activity: crate::activity::FileActivity,
-        entry: crate::trash::TrashEntry,
+        restore: crate::trash::PendingRestore,
         result: Result<(), String>,
     },
     // Open the standard permanent-delete confirmation for one Trash row.

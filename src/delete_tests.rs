@@ -153,6 +153,36 @@ fn undo_and_redo_cover_every_file_of_one_trash_operation() {
 }
 
 #[test]
+fn undo_skips_a_manually_restored_item_in_the_same_batch() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir(&data).unwrap();
+    let files = ["Atlas.txt", "Bay.txt", "Cove.txt"].map(|name| root.path().join(name));
+    for file in &files {
+        fs::write(file, b"note").unwrap();
+    }
+    let mut app = app_at(root.path());
+    app.shared.home_data_dir = data.clone();
+    select(&mut app, &files);
+    dispatch(&mut app, Msg::TrashSelection);
+    app.model.trash_entries = trash::list_trash(&data);
+    let restored = app
+        .model
+        .trash_entries
+        .iter()
+        .find(|e| e.original_path == files[1])
+        .unwrap()
+        .trashed_path
+        .clone();
+    dispatch(&mut app, Msg::RestoreFromTrash(restored));
+    dispatch(&mut app, Msg::UndoLastOperation);
+    assert!(files.iter().all(|file| file.exists()));
+    dispatch(&mut app, Msg::RedoLastUndone);
+    assert!(files[1].exists());
+    assert!(!files[0].exists() && !files[2].exists());
+}
+
+#[test]
 fn undo_toast_restores_only_its_own_trash_operation() {
     let root = tempfile::tempdir().unwrap();
     let data = root.path().join("data");

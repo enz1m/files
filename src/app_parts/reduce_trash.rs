@@ -206,18 +206,30 @@ impl App {
             );
             return Task::none();
         }
+        let journal = &self.model.shared.journal;
+        if journal.in_flight_direction().is_some() {
+            self.post_status(
+                crate::i18n::tr("Undo or Redo is already in progress"),
+                ToastTone::Info,
+            );
+            return Task::none();
+        }
+        let restore = trash::PendingRestore {
+            undo_entry: journal.undo_entry_for_trash(&entry),
+            entry,
+        };
         let activity = self.start_file_activity(
-            ActivityKind::Other("Restoring"),
+            activity::RESTORE_TRASH,
             crate::i18n::format(
                 "files-restoring-be79eef8",
-                &[("arg0", (entry.name).clone())],
+                &[("arg0", restore.entry.name.clone())],
             ),
             1,
         );
-        Task::perform(plan_trash_restore(entry.clone()), move |plan| {
+        Task::perform(plan_trash_restore(restore.entry.clone()), move |plan| {
             Msg::TrashRestorePlanned {
                 activity,
-                entry,
+                restore,
                 plan: plan.map(Box::new),
             }
         })
@@ -226,7 +238,7 @@ impl App {
     pub(crate) fn reduce_trash_restore_planned(&mut self, message: Msg) -> Task<Msg> {
         let Msg::TrashRestorePlanned {
             activity,
-            entry,
+            restore,
             plan,
         } = message
         else {
@@ -241,7 +253,8 @@ impl App {
             }
         };
         if !plan.conflicts.is_empty() {
-            let parent = entry
+            let parent = restore
+                .entry
                 .original_path
                 .parent()
                 .map_or_else(|| self.model.home.clone(), Path::to_path_buf);
@@ -252,14 +265,14 @@ impl App {
                     conflict::ClipMode::Cut,
                     plan.conflicts,
                 ),
-                restore: Some(entry),
+                restore: Some(restore),
             });
             return Task::none();
         }
-        Task::perform(restore_trash_entry(entry.clone()), move |result| {
+        Task::perform(restore_trash_entry(restore.entry.clone()), move |result| {
             Msg::TrashRestoreFinished {
                 activity,
-                entry,
+                restore,
                 result,
             }
         })
@@ -268,17 +281,23 @@ impl App {
     pub(crate) fn reduce_trash_restore_finished(&mut self, message: Msg) -> Task<Msg> {
         let Msg::TrashRestoreFinished {
             activity,
-            entry,
+            restore,
             result,
         } = message
         else {
             unreachable!("misrouted message in reduce_trash_restore_finished");
         };
         let (terminal, summary) = match result {
-            Ok(()) => (
-                TerminalOutcome::Completed,
-                crate::i18n::format("files-restored-342a1f32", &[("arg0", (entry.name))]),
-            ),
+            Ok(()) => {
+                if let Some(id) = restore.undo_entry {
+                    self.model.shared.journal.retire(id);
+                    self.sweep_journal_prompts();
+                }
+                (
+                    TerminalOutcome::Completed,
+                    crate::i18n::format("files-restored-342a1f32", &[("arg0", restore.entry.name)]),
+                )
+            }
             Err(message) => (TerminalOutcome::Failed, message),
         };
         self.finish_file_activity(

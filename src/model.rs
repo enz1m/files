@@ -615,11 +615,7 @@ pub(crate) struct Model {
     // act. `None` means no destructive confirmation is up.
     pub(crate) pending_permanent_delete: Option<crate::trash::DeleteRequest>,
 
-    // A Trash entry currently using the existing conflict queue because its
-    // original path is occupied. The queue remains the sole Replace/Merge/
-    // Skip policy; this value only remembers which `.trashinfo` to clean after
-    // a successful move.
-    pub(crate) pending_trash_restore: Option<crate::trash::TrashEntry>,
+    pub(crate) pending_trash_restore: Option<crate::trash::PendingRestore>,
 
     // Backing state for the permanent-delete `enz_confirm_dialog`; reset on re-open.
     pub(crate) delete_confirm_state: enzui_core::confirm::ConfirmState,

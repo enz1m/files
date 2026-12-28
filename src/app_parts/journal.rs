@@ -11,6 +11,16 @@ impl App {
     }
 
     fn begin_journal_attempt(&mut self, direction: JournalDirection) -> Task<Msg> {
+        let restoring = self
+            .shared
+            .activity_center
+            .iter()
+            .find(|row| row.kind == activity::RESTORE_TRASH && row.is_active())
+            .map(|row| row.label.clone());
+        if let Some(restore) = restoring {
+            self.post_status(restore, ToastTone::Info);
+            return Task::none();
+        }
         let undo = direction == JournalDirection::Undo;
         let journal = &mut self.model.shared.journal;
         if journal.in_flight_direction().is_some() {

@@ -223,8 +223,7 @@ impl Conflict {
 pub(crate) struct WaitingConflict {
     pub(crate) activity: crate::activity::FileActivity,
     pub(crate) queue: ConflictQueue,
-    // The Trash entry being put back, for a restore.
-    pub(crate) restore: Option<crate::trash::TrashEntry>,
+    pub(crate) restore: Option<crate::trash::PendingRestore>,
 }
 
 // A waiting paste: the conflict currently on screen plus everything behind it.

@@ -4,6 +4,7 @@ use enzui_core::operation_activity::{
 };
 
 pub(crate) const FILES: ProviderId = ProviderId("files");
+pub(crate) const RESTORE_TRASH: ActivityKind = ActivityKind::Other("Restoring");
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct FileActivity {

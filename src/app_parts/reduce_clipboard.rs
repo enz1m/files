@@ -662,18 +662,19 @@ impl App {
             self.conflict_activity = Some(activity);
             self.model.conflicts = Some(*queue);
             iced::widget::operation::focus(crate::dialog::keep_both_id())
-        } else if let Some(entry) = self.model.pending_trash_restore.take() {
+        } else if let Some(restore) = self.model.pending_trash_restore.take() {
             let changed = queue.changed_anything();
             self.model.conflicts = None;
             self.conflict_activity = None;
             if changed {
-                Task::perform(finalize_conflict_restore(entry.clone()), move |result| {
-                    Msg::TrashRestoreFinished {
+                Task::perform(
+                    finalize_conflict_restore(restore.entry.clone()),
+                    move |result| Msg::TrashRestoreFinished {
                         activity,
-                        entry,
+                        restore,
                         result,
-                    }
-                })
+                    },
+                )
             } else {
                 let (terminal, summary) = if queue
                     .resolved
@@ -684,7 +685,7 @@ impl App {
                         TerminalOutcome::Failed,
                         crate::i18n::format(
                             "files-could-not-restore-c161af19",
-                            &[("arg0", (entry.name))],
+                            &[("arg0", restore.entry.name)],
                         ),
                     )
                 } else {
