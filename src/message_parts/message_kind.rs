@@ -308,6 +308,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::MainWindowOpened(..) => "MainWindowOpened",
             Self::ActivityWindowTagged(..) => "ActivityWindowTagged",
             Self::PreviewPrepared(..) => "PreviewPrepared",
+            Self::ArchivePreviewLoaded(..) => "ArchivePreviewLoaded",
             Self::PreviewMediaWake(..) => "PreviewMediaWake",
             Self::PreviewMediaFrame(..) => "PreviewMediaFrame",
             Self::PreviewMediaControl(..) => "PreviewMediaControl",

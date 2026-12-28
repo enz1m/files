@@ -296,7 +296,9 @@ pub(crate) use pins::{load_bookmarks_from, save_bookmarks_to};
 
 #[path = "services_parts/preview.rs"]
 mod preview;
-pub(crate) use preview::{is_previewable_mime, is_virtual, read_preview_content};
+pub(crate) use preview::{
+    is_previewable_archive, is_previewable_mime, is_virtual, read_preview_content,
+};
 
 #[path = "services_parts/drives.rs"]
 mod drives;

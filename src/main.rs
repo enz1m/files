@@ -391,6 +391,7 @@ struct App {
 
     // The open previews, keyed by window. Ids last only for the process, so
     // placement uses `PlacementKey` instead.
+    archive_previews: std::collections::BTreeMap<iced::window::Id, iced::task::Handle>,
     previews: std::collections::BTreeMap<iced::window::Id, preview::Preview>,
     // Decoded video frames of media previews, keyed by preview window. Each
     // presenter allocates in its own window's renderer and shows the last

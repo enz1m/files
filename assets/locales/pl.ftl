@@ -2059,3 +2059,6 @@ files-extract-encryption = ta metoda szyfrowania nie jest obsługiwana
 files-extract-missing-part = brakuje części archiwum { $name }
 files-extract-compression = ta metoda kompresji nie jest obsługiwana
 files-copy-not-confirmed = Kopie mogły nie zostać zapisane. Zachowaj oryginały. { $error }
+files-archive-preview-password = To archiwum wymaga hasła.
+files-archive-preview-error = Nie udało się odczytać tego archiwum.
+files-archive-preview-limit = Wyświetlanie pierwszych { $count } elementów

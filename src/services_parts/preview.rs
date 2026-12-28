@@ -14,6 +14,9 @@ pub(crate) const PREVIEW_TEXT_BYTES: usize = 64 * 1024;
 #[must_use]
 pub(crate) fn read_preview_content(path: &Path, mime: &str) -> crate::preview::PreviewContent {
     use crate::preview::PreviewContent;
+    if is_previewable_archive(path) {
+        return PreviewContent::Archive(None);
+    }
     if mime.starts_with("image/") {
         use enzui_core::decode_limits::DecodeLimits;
 
@@ -58,6 +61,12 @@ pub(crate) fn read_preview_content(path: &Path, mime: &str) -> crate::preview::P
         return crate::preview::MediaPreview::open(path, mime.starts_with("audio/"));
     }
     PreviewContent::Unsupported
+}
+
+pub(crate) fn is_previewable_archive(path: &Path) -> bool {
+    !is_virtual(path)
+        && crate::archive::ArchiveFormat::detect(path)
+            .is_some_and(|format| enzui_services::archive::capabilities().reads(format))
 }
 
 #[must_use]

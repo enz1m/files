@@ -162,6 +162,64 @@ fn preview_body<'a>(
                 .height(Length::Fill)
                 .into()
         }
+        PreviewContent::Archive(Some(Ok(entries))) => {
+            use enzui_widgets::icon_label::{IconLabelDisplay, enz_icon_label};
+            use iced::widget::{column, row};
+
+            let limit = crate::preview::ARCHIVE_PREVIEW_LIMIT;
+            let rows = entries
+                .iter()
+                .take(limit)
+                .map(|entry| {
+                    let name = entry.path.to_string_lossy();
+                    let size = entry
+                        .size
+                        .filter(|_| !entry.directory)
+                        .map_or_else(|| "—".into(), crate::services::format_bytes);
+                    row![
+                        crate::icon::line_file_icon(&name, entry.directory),
+                        enz_icon_label("", name.into_owned())
+                            .display(IconLabelDisplay::TitleOnly)
+                            .fill(true),
+                        enz_text(size).size(TextSize::Caption).tone(TextTone::Muted),
+                    ]
+                    .mirrored(crate::i18n::rtl())
+                    .spacing(theme.spacing.sm())
+                    .padding([4, 8])
+                    .align_y(iced::Alignment::Center)
+                    .width(Length::Fill)
+                    .into()
+                })
+                .collect();
+            let mut body = column![
+                enz_scroll_column(rows)
+                    .inset(theme.spacing.sm())
+                    .into_element()
+            ]
+            .height(Length::Fill);
+            if entries.len() > limit {
+                body = body.push(
+                    container(
+                        enz_text(crate::i18n::format(
+                            "files-archive-preview-limit",
+                            &[("count", limit.to_string())],
+                        ))
+                        .tone(TextTone::Muted),
+                    )
+                    .padding(theme.spacing.sm()),
+                );
+            }
+            body.into()
+        }
+        PreviewContent::Archive(state) => {
+            let text = match state {
+                Some(Err(error)) => error.clone(),
+                _ => crate::i18n::format("files-loading-preview", &[]),
+            };
+            container(enz_status_page(text).icon("archive").into_element())
+                .center(Length::Fill)
+                .into()
+        }
         PreviewContent::Text(text) => {
             // The theme's fixed-width face keeps indentation and columns.
             let body_text = enz_text(text.clone())
@@ -214,11 +272,24 @@ pub(crate) fn view<'a>(
     enz_app_shell(move || preview_body(item, frame, theme, id))
         .layout(ShellLayout::TitlebarContent)
         .titlebar(move || {
-            enz_title_bar()
+            let mut bar = enz_title_bar()
                 .id(format!("files-preview-{id}"))
                 .title(item.name.clone())
-                .title_heading(enzui_core::semantics::HeadingLevel::Page)
-                .into_element()
+                .title_heading(enzui_core::semantics::HeadingLevel::Page);
+            if matches!(item.content, PreviewContent::Archive(_)) {
+                use enzui_widgets::button::{ButtonSize, enz_button};
+                bar = bar.push(
+                    enz_button(
+                        crate::i18n::tr("Extract Here"),
+                        Msg::ExtractArchive {
+                            archive: item.path.clone(),
+                            dest_dir: None,
+                        },
+                    )
+                    .size(ButtonSize::Sm),
+                );
+            }
+            bar.into_element()
         })
         .on_window_gesture(move |command| Msg::PreviewWindow(id, command))
         .into_element()

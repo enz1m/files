@@ -1993,3 +1993,6 @@ files-extract-encryption = den här krypteringsmetoden stöds inte
 files-extract-missing-part = arkivdelen { $name } saknas
 files-extract-compression = den här komprimeringsmetoden stöds inte
 files-copy-not-confirmed = Kopiorna kanske inte har sparats. Behåll originalen. { $error }
+files-archive-preview-password = Det här arkivet kräver ett lösenord.
+files-archive-preview-error = Det gick inte att läsa arkivet.
+files-archive-preview-limit = Visar de första { $count } objekten

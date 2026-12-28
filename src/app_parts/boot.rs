@@ -621,6 +621,7 @@ impl App {
             main_window: None,
             detaching_window: false,
             slot: 0,
+            archive_previews: std::collections::BTreeMap::new(),
             previews: std::collections::BTreeMap::new(),
             preview_frames: std::collections::BTreeMap::new(),
             launcher: launch::default_launcher(),

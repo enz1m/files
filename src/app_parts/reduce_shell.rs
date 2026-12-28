@@ -311,10 +311,36 @@ impl App {
             );
             player.service.play();
         }
+        let task = if matches!(item.content, preview::PreviewContent::Archive(None)) {
+            let path = item.path.clone();
+            let (task, handle) = Task::perform(
+                crate::shell_work::run_cancellable(
+                    crate::shell_work::Pool::Background,
+                    move |cancelled| {
+                        use enzui_services::archive::{self, ArchiveError};
+                        archive::list(&path, preview::ARCHIVE_PREVIEW_LIMIT + 1, cancelled).map_err(
+                            |error| {
+                                let key = if matches!(error, ArchiveError::PasswordRequired) {
+                                    "files-archive-preview-password"
+                                } else {
+                                    "files-archive-preview-error"
+                                };
+                                crate::i18n::format(key, &[])
+                            },
+                        )
+                    },
+                ),
+                move |result| Msg::ArchivePreviewLoaded(id, result),
+            )
+            .abortable();
+            self.archive_previews.insert(id, handle);
+            task
+        } else {
+            Task::none()
+        };
         self.previews.insert(id, *item);
-        // `opened`: closing a preview does not end the app.
         self.ledger.opened(id);
-        Task::none()
+        task
     }
 
     pub(crate) fn reduce_close_requested(&mut self, message: Msg) -> Task<Msg> {
@@ -465,6 +491,9 @@ impl App {
         if self.main_window == Some(id) && !self.detaching_window {
             self.model.shared.downloads.cancel_all();
         }
+        if let Some(handle) = self.archive_previews.remove(&id) {
+            handle.abort();
+        }
         self.previews.remove(&id);
         // Drops the shown frame's allocation; a completion still in flight
         // finds no presenter and is ignored.
@@ -512,6 +541,12 @@ impl App {
         use enzui_services::media::{PlaybackState, SeekMode};
         use enzui_widgets::media_controls::MediaControlsMessage as Control;
         match message {
+            Msg::ArchivePreviewLoaded(id, result) => {
+                self.archive_previews.remove(&id);
+                if let Some(item) = self.previews.get_mut(&id) {
+                    item.content = PreviewContent::Archive(Some(result));
+                }
+            }
             Msg::PreviewMediaWake(id) => {
                 if let Some(item) = self.previews.get_mut(&id)
                     && let PreviewContent::Media { player, status } = &mut item.content

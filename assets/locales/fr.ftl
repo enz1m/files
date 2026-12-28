@@ -1993,3 +1993,6 @@ files-extract-encryption = cette méthode de chiffrement n’est pas prise en ch
 files-extract-missing-part = la partie { $name } de l’archive est manquante
 files-extract-compression = cette méthode de compression n’est pas prise en charge
 files-copy-not-confirmed = Les copies n’ont peut-être pas été enregistrées. Conservez les originaux. { $error }
+files-archive-preview-password = Cette archive nécessite un mot de passe.
+files-archive-preview-error = Impossible de lire cette archive.
+files-archive-preview-limit = Affichage des { $count } premiers éléments

@@ -1990,3 +1990,6 @@ files-extract-encryption = metode enkripsi ini tidak didukung
 files-extract-missing-part = bagian arsip { $name } tidak ditemukan
 files-extract-compression = metode kompresi ini tidak didukung
 files-copy-not-confirmed = Salinan mungkin belum tersimpan. Simpan berkas asli. { $error }
+files-archive-preview-password = Arsip ini memerlukan kata sandi.
+files-archive-preview-error = Arsip ini tidak dapat dibaca.
+files-archive-preview-limit = Menampilkan { $count } item pertama

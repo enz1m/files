@@ -1994,3 +1994,6 @@ files-extract-encryption = एन्क्रिप्शन का यह त�
 files-extract-missing-part = संग्रह का भाग { $name } नहीं मिला
 files-extract-compression = संपीड़न का यह तरीका समर्थित नहीं है
 files-copy-not-confirmed = हो सकता है कि प्रतियाँ सहेजी न गई हों। मूल फ़ाइलें रखें। { $error }
+files-archive-preview-password = इस संग्रह के लिए पासवर्ड चाहिए।
+files-archive-preview-error = यह संग्रह पढ़ा नहीं जा सका।
+files-archive-preview-limit = पहले { $count } आइटम दिखाए जा रहे हैं

@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use enzui_widgets::window_lifecycle::{PlacementKey, PlacementKeyed};
 
+pub(crate) const ARCHIVE_PREVIEW_LIMIT: usize = 1_000;
+
 // The placement default for a preview with no stored geometry.
 //
 // The tracker sanitises it against the real output; a tiling compositor may
@@ -60,6 +62,7 @@ pub(crate) enum PreviewContent {
     },
     // A text file, holding the first N bytes decoded lossily to UTF-8.
     Text(String),
+    Archive(Option<Result<Vec<enzui_services::archive::ArchiveEntry>, String>>),
     // A type for which no preview backend exists.
     Unsupported,
     // A supported preview whose source could not be read; distinct from

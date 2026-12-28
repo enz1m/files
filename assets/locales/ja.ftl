@@ -1990,3 +1990,6 @@ files-extract-encryption = この暗号化方式には対応していません
 files-extract-missing-part = 分割ファイル { $name } がありません
 files-extract-compression = この圧縮方式には対応していません
 files-copy-not-confirmed = コピーが保存されていない可能性があります。元のファイルは残してください。 { $error }
+files-archive-preview-password = このアーカイブにはパスワードが必要です。
+files-archive-preview-error = このアーカイブを読み込めませんでした。
+files-archive-preview-limit = 最初の { $count } 件を表示しています

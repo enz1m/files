@@ -819,6 +819,10 @@ pub(crate) enum Msg {
     // Off-thread preview classification/read completed; the window may now be
     // opened without blocking the reducer on a file or network mount.
     PreviewPrepared(Box<crate::preview::Preview>),
+    ArchivePreviewLoaded(
+        iced::window::Id,
+        Result<Vec<enzui_services::archive::ArchiveEntry>, String>,
+    ),
     PreviewMediaWake(iced::window::Id),
     PreviewMediaFrame(iced::window::Id, Box<enzui_widgets::video::ReadyFrame>),
     PreviewMediaControl(

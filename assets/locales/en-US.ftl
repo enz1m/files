@@ -1995,3 +1995,6 @@ files-extract-encryption = this encryption method is not supported
 files-extract-missing-part = archive part { $name } is missing
 files-extract-compression = this compression method is not supported
 files-copy-not-confirmed = The copies may not have been saved. Keep the originals. { $error }
+files-archive-preview-password = This archive needs a password.
+files-archive-preview-error = This archive could not be read.
+files-archive-preview-limit = Showing the first { $count } items

@@ -1994,3 +1994,6 @@ files-extract-encryption = এই এনক্রিপশন পদ্ধতি
 files-extract-missing-part = আর্কাইভের { $name } অংশটি পাওয়া যায়নি
 files-extract-compression = এই কম্প্রেশন পদ্ধতি সমর্থিত নয়
 files-copy-not-confirmed = কপিগুলি সংরক্ষিত হয়েছে কি না নিশ্চিত করা যায়নি। মূল ফাইলগুলি রাখুন। { $error }
+files-archive-preview-password = এই আর্কাইভের জন্য পাসওয়ার্ড প্রয়োজন।
+files-archive-preview-error = এই আর্কাইভটি পড়া যায়নি।
+files-archive-preview-limit = প্রথম { $count }টি উপাদান দেখানো হচ্ছে

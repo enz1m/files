@@ -2053,3 +2053,6 @@ files-extract-encryption = طريقة التشفير هذه غير مدعومة
 files-extract-missing-part = الجزء { $name } من الأرشيف مفقود
 files-extract-compression = طريقة الضغط هذه غير مدعومة
 files-copy-not-confirmed = تعذّر التأكد من حفظ النسخ. احتفظ بالملفات الأصلية. { $error }
+files-archive-preview-password = يتطلب هذا الأرشيف كلمة مرور.
+files-archive-preview-error = تعذرت قراءة هذا الأرشيف.
+files-archive-preview-limit = عرض أول { $count } عنصر

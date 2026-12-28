@@ -1998,3 +1998,6 @@ files-extract-encryption = diese Verschlüsselungsmethode wird nicht unterstütz
 files-extract-missing-part = der Archivteil { $name } fehlt
 files-extract-compression = diese Kompressionsmethode wird nicht unterstützt
 files-copy-not-confirmed = Es ist unklar, ob die Kopien gespeichert wurden. Behalten Sie die Originale. { $error }
+files-archive-preview-password = Dieses Archiv ist passwortgeschützt.
+files-archive-preview-error = Dieses Archiv konnte nicht gelesen werden.
+files-archive-preview-limit = Die ersten { $count } Einträge werden angezeigt

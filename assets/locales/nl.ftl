@@ -1993,3 +1993,6 @@ files-extract-encryption = deze versleutelingsmethode wordt niet ondersteund
 files-extract-missing-part = archiefdeel { $name } ontbreekt
 files-extract-compression = deze compressiemethode wordt niet ondersteund
 files-copy-not-confirmed = De kopieën zijn mogelijk niet opgeslagen. Bewaar de originelen. { $error }
+files-archive-preview-password = Dit archief heeft een wachtwoord nodig.
+files-archive-preview-error = Dit archief kon niet worden gelezen.
+files-archive-preview-limit = De eerste { $count } items worden getoond

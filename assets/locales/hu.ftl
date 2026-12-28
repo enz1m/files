@@ -1993,3 +1993,6 @@ files-extract-encryption = ez a titkosítási mód nem támogatott
 files-extract-missing-part = hiányzik az archívum következő része: { $name }
 files-extract-compression = ez a tömörítési mód nem támogatott
 files-copy-not-confirmed = Lehet, hogy a másolatok mentése nem sikerült. Tartsa meg az eredetiket. { $error }
+files-archive-preview-password = Ehhez az archívumhoz jelszó szükséges.
+files-archive-preview-error = Az archívum nem olvasható.
+files-archive-preview-limit = Az első { $count } elem látható

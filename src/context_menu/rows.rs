@@ -286,9 +286,10 @@ impl RowKind {
                         .enabled(crate::features::FeatureId::Downloads)
                     && model.shared.downloads.backend == crate::downloads::Aria2Status::Ready
             }
-            // Matches the decoders behind `services::is_previewable_mime`.
             RowKind::OpenPreview => {
-                !is_dir && crate::services::is_previewable_mime(preview_mime_of(model, path))
+                !is_dir
+                    && (crate::services::is_previewable_mime(preview_mime_of(model, path))
+                        || crate::services::is_previewable_archive(path))
             }
             // Virtual locations have no filesystem target.
             RowKind::MoveToTrash | RowKind::DeletePermanently => {

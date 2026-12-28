@@ -2002,3 +2002,6 @@ files-extract-encryption = этот метод шифрования не под�
 files-extract-missing-part = отсутствует часть архива { $name }
 files-extract-compression = этот метод сжатия не поддерживается
 files-copy-not-confirmed = Возможно, копии не сохранились. Сохраните оригиналы. { $error }
+files-archive-preview-password = Для этого архива нужен пароль.
+files-archive-preview-error = Не удалось прочитать этот архив.
+files-archive-preview-limit = Показаны первые { $count } элементов

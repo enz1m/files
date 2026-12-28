@@ -1993,3 +1993,6 @@ files-extract-encryption = este método de criptografia não é compatível
 files-extract-missing-part = falta a parte { $name } do arquivo
 files-extract-compression = este método de compactação não é compatível
 files-copy-not-confirmed = As cópias podem não ter sido salvas. Mantenha os originais. { $error }
+files-archive-preview-password = Este arquivo precisa de uma senha.
+files-archive-preview-error = Não foi possível ler este arquivo.
+files-archive-preview-limit = Mostrando os primeiros { $count } itens
