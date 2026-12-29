@@ -1819,7 +1819,7 @@ files-zoom-out-58e2c340 = { "Verkleinern" }
 files-drop-content-saved = { $name } gespeichert
 files-drop-content-failed = Abgelegter Inhalt konnte nicht gespeichert werden: { $error }
 
-files-create-links-in-folder = Ordner für Verknüpfungen auswählen
+files-create-links-in-folder = Verknüpfung erstellen in…
 files-choose-local-folder = Wähle einen lokalen Ordner
 files-shortcuts = Tastenkürzel
 files-previous-page = Vorherige Seite

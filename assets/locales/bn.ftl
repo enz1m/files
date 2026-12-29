@@ -1816,7 +1816,7 @@ files-zoom-out-58e2c340 = { "Zoom out" }
 files-drop-content-saved = সংরক্ষিত { $name }
 files-drop-content-failed = বাদ পড়া সামগ্রী সংরক্ষণ করা যায়নি: { $error }
 
-files-create-links-in-folder = ফোল্ডারে লিঙ্ক তৈরি করুন
+files-create-links-in-folder = এখানে লিঙ্ক তৈরি করুন…
 files-choose-local-folder = একটি স্থানীয় ফোল্ডার নির্বাচন করুন
 files-shortcuts = শর্টকাট
 files-previous-page = আগের পৃষ্ঠা

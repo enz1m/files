@@ -1916,7 +1916,7 @@ files-zoom-out-58e2c340 = { "تصغير" }
 files-drop-content-saved = تم حفظ { $name }
 files-drop-content-failed = تعذر حفظ المحتوى المُفلَت: { $error }
 
-files-create-links-in-folder = إنشاء روابط في مجلد
+files-create-links-in-folder = إنشاء رابط في…
 files-choose-local-folder = اختر مجلدًا محليًا
 files-shortcuts = الاختصارات
 files-previous-page = الصفحة السابقة

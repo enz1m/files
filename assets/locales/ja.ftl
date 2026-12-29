@@ -1814,7 +1814,7 @@ files-zoom-out-58e2c340 = { "Zoom out" }
 files-drop-content-saved = { $name } を保存しました
 files-drop-content-failed = ドロップされたコンテンツを保存できませんでした: { $error }
 
-files-create-links-in-folder = フォルダー内にリンクを作成する
+files-create-links-in-folder = リンクの作成先…
 files-choose-local-folder = ローカルフォルダーを選択してください
 files-shortcuts = ショートカット
 files-previous-page = 前のページへ

@@ -1814,7 +1814,7 @@ files-zoom-out-58e2c340 = { "Zoom out" }
 files-drop-content-saved = Disimpan { $name }
 files-drop-content-failed = Tidak dapat menyimpan konten yang dihapus: { $error }
 
-files-create-links-in-folder = Buat tautan di folder
+files-create-links-in-folder = Buat tautan di…
 files-choose-local-folder = Pilih folder lokal
 files-shortcuts = Jalan pintas
 files-previous-page = Halaman sebelumnya

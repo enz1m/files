@@ -1816,7 +1816,7 @@ files-zoom-out-58e2c340 = { "Zoom out" }
 files-drop-content-saved = Saved { $name }
 files-drop-content-failed = Could not save dropped content: { $error }
 
-files-create-links-in-folder = Create links in folder
+files-create-links-in-folder = Create link in…
 files-choose-local-folder = Choose a local folder
 files-shortcuts = Shortcuts
 files-previous-page = Previous page

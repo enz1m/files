@@ -1820,7 +1820,7 @@ files-zoom-out-58e2c340 = { "Zoom out" }
 files-drop-content-saved = Сохранено { $name }
 files-drop-content-failed = Не удалось сохранить удаленный контент: { $error }.
 
-files-create-links-in-folder = Создать ссылки в папке
+files-create-links-in-folder = Создать ссылку в…
 files-choose-local-folder = Выберите локальную папку
 files-shortcuts = Ярлыки
 files-previous-page = Предыдущая страница

@@ -41,7 +41,7 @@ impl PickerTarget {
         match self {
             Self::MoveSelection => crate::i18n::tr("Move selection to folder"),
             Self::CopySelection => crate::i18n::tr("Copy selection to folder"),
-            Self::LinkSelection => crate::i18n::tr("Create links in folder"),
+            Self::LinkSelection => crate::i18n::tr("Create link in…"),
             Self::ExtractArchive => crate::i18n::tr("Extract archive to folder"),
             Self::InstallExtension => crate::i18n::tr("Install a Files extension (.enzfiles)"),
         }

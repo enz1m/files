@@ -1814,7 +1814,7 @@ files-zoom-out-58e2c340 = { "缩小" }
 files-drop-content-saved = 已保存 { $name }
 files-drop-content-failed = 无法保存删除的内容：{ $error }
 
-files-create-links-in-folder = 在文件夹中创建链接
+files-create-links-in-folder = 在此创建链接…
 files-choose-local-folder = 选择本地文件夹
 files-shortcuts = 快捷方式
 files-previous-page = 上一页
