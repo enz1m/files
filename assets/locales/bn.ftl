@@ -1816,7 +1816,7 @@ files-zoom-out-58e2c340 = { "Zoom out" }
 files-drop-content-saved = সংরক্ষিত { $name }
 files-drop-content-failed = বাদ পড়া সামগ্রী সংরক্ষণ করা যায়নি: { $error }
 
-files-create-links-in-folder = এখানে লিঙ্ক তৈরি করুন…
+files-create-links-in-folder = লিঙ্কটি কোথায় তৈরি করবেন তা বেছে নিন।
 files-choose-local-folder = একটি স্থানীয় ফোল্ডার নির্বাচন করুন
 files-shortcuts = শর্টকাট
 files-previous-page = আগের পৃষ্ঠা
@@ -2014,3 +2014,4 @@ files-connect-backup = নতুন কপির জন্য ব্যাকআ
 files-backup-off = স্বয়ংক্রিয় ব্যাকআপ বন্ধ আছে।
 files-backup-unknown = ব্যাকআপের অবস্থা জানা যায়নি।
 files-torrent-enzimos = enzimOS-এর সঙ্গে থাকা aria2 খুঁজে পাচ্ছে না ফাইল অ্যাপ। আপনি এখনও ওয়েব থেকে ফাইল ডাউনলোড করতে পারবেন।
+files-create-link-action = লিঙ্ক তৈরি করুন

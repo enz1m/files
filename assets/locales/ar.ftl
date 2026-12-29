@@ -1916,7 +1916,7 @@ files-zoom-out-58e2c340 = { "تصغير" }
 files-drop-content-saved = تم حفظ { $name }
 files-drop-content-failed = تعذر حفظ المحتوى المُفلَت: { $error }
 
-files-create-links-in-folder = إنشاء رابط في…
+files-create-links-in-folder = اختر مكان إنشاء الرابط.
 files-choose-local-folder = اختر مجلدًا محليًا
 files-shortcuts = الاختصارات
 files-previous-page = الصفحة السابقة
@@ -2073,3 +2073,4 @@ files-connect-backup = صِل قرص النسخ الاحتياطي لإنشاء 
 files-backup-off = النسخ الاحتياطي التلقائي متوقف.
 files-backup-unknown = حالة النسخ الاحتياطي غير متاحة.
 files-torrent-enzimos = يتعذّر على تطبيق الملفات العثور على aria2 المرفق مع enzimOS. لا يزال بإمكانك تنزيل الملفات من الويب.
+files-create-link-action = إنشاء رابط

@@ -1816,7 +1816,7 @@ files-zoom-out-58e2c340 = { "ज़ूम आउट" }
 files-drop-content-saved = सहेजा गया{ $name }
 files-drop-content-failed = छोड़ी गई सामग्री को सहेजा नहीं जा सका: { $error }
 
-files-create-links-in-folder = यहाँ लिंक बनाएँ…
+files-create-links-in-folder = चुनें कि लिंक कहाँ बनाना है।
 files-choose-local-folder = एक स्थानीय फ़ोल्डर चुनें
 files-shortcuts = शॉर्टकट
 files-previous-page = पिछला पृष्ठ
@@ -2014,3 +2014,4 @@ files-connect-backup = नई प्रति के लिए बैकअप �
 files-backup-off = अपने आप बैकअप लेना बंद है।
 files-backup-unknown = बैकअप की स्थिति उपलब्ध नहीं है।
 files-torrent-enzimos = फ़ाइलें ऐप को enzimOS के साथ आने वाला aria2 नहीं मिला। आप अब भी वेब से फ़ाइलें डाउनलोड कर सकते हैं।
+files-create-link-action = लिंक बनाएँ

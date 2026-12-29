@@ -48,3 +48,5 @@ files-archive-preview-error = This archive could not be read.
 files-archive-preview-limit = Showing the first { $count } items
 files-torrent-install = Install aria2 to use magnet links and .torrent files. Web downloads still work.
 files-torrent-enzimos = Files can’t find aria2, which comes with enzimOS. You can still download files from the web.
+files-create-links-in-folder = Choose where to create the link.
+files-create-link-action = Create Link

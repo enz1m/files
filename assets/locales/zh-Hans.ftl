@@ -1814,7 +1814,7 @@ files-zoom-out-58e2c340 = { "缩小" }
 files-drop-content-saved = 已保存 { $name }
 files-drop-content-failed = 无法保存删除的内容：{ $error }
 
-files-create-links-in-folder = 在此创建链接…
+files-create-links-in-folder = 请选择创建链接的位置。
 files-choose-local-folder = 选择本地文件夹
 files-shortcuts = 快捷方式
 files-previous-page = 上一页
@@ -2010,3 +2010,4 @@ files-connect-backup = 连接备份驱动器以创建新副本。
 files-backup-off = 自动备份已关闭。
 files-backup-unknown = 无法获取备份状态。
 files-torrent-enzimos = “文件”找不到 enzimOS 自带的 aria2。你仍可从网页下载文件。
+files-create-link-action = 创建链接

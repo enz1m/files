@@ -1814,7 +1814,7 @@ files-zoom-out-58e2c340 = { "Zoom out" }
 files-drop-content-saved = Disimpan { $name }
 files-drop-content-failed = Tidak dapat menyimpan konten yang dihapus: { $error }
 
-files-create-links-in-folder = Buat tautan di…
+files-create-links-in-folder = Pilih tempat untuk membuat tautan.
 files-choose-local-folder = Pilih folder lokal
 files-shortcuts = Jalan pintas
 files-previous-page = Halaman sebelumnya
@@ -2010,3 +2010,4 @@ files-connect-backup = Sambungkan drive cadangan untuk membuat salinan baru.
 files-backup-off = Pencadangan otomatis nonaktif.
 files-backup-unknown = Status cadangan tidak tersedia.
 files-torrent-enzimos = Files tidak menemukan aria2 yang disertakan dengan enzimOS. Anda masih bisa mengunduh berkas dari web.
+files-create-link-action = Buat Tautan

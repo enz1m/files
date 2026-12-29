@@ -41,7 +41,7 @@ impl PickerTarget {
         match self {
             Self::MoveSelection => crate::i18n::tr("Move selection to folder"),
             Self::CopySelection => crate::i18n::tr("Copy selection to folder"),
-            Self::LinkSelection => crate::i18n::tr("Create link in…"),
+            Self::LinkSelection => crate::i18n::tr("Choose where to create the link."),
             Self::ExtractArchive => crate::i18n::tr("Extract archive to folder"),
             Self::InstallExtension => crate::i18n::tr("Install a Files extension (.enzfiles)"),
         }
@@ -144,6 +144,11 @@ impl Picker {
         let options = ChooserOptions::new()
             .title(target.title())
             .current_folder(model.cwd.clone());
+        let options = if target == PickerTarget::LinkSelection {
+            options.accept_label(crate::i18n::tr("Create Link"))
+        } else {
+            options
+        };
         self.generation = generation;
         self.active = Some((request, context));
         #[cfg(test)]

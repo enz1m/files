@@ -1819,7 +1819,7 @@ files-zoom-out-58e2c340 = { "Verkleinern" }
 files-drop-content-saved = { $name } gespeichert
 files-drop-content-failed = Abgelegter Inhalt konnte nicht gespeichert werden: { $error }
 
-files-create-links-in-folder = Verknüpfung erstellen in…
+files-create-links-in-folder = Wählen Sie, wo die Verknüpfung erstellt werden soll.
 files-choose-local-folder = Wähle einen lokalen Ordner
 files-shortcuts = Tastenkürzel
 files-previous-page = Vorherige Seite
@@ -2018,3 +2018,4 @@ files-connect-backup = Schließe das Sicherungslaufwerk für eine neue Kopie an.
 files-backup-off = Automatische Sicherungen sind aus.
 files-backup-unknown = Sicherungsstatus nicht verfügbar.
 files-torrent-enzimos = Dateien findet das mit enzimOS gelieferte aria2 nicht. Downloads aus dem Web sind weiterhin möglich.
+files-create-link-action = Verknüpfung erstellen

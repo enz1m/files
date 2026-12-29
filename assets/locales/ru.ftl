@@ -1820,7 +1820,7 @@ files-zoom-out-58e2c340 = { "Zoom out" }
 files-drop-content-saved = Сохранено { $name }
 files-drop-content-failed = Не удалось сохранить удаленный контент: { $error }.
 
-files-create-links-in-folder = Создать ссылку в…
+files-create-links-in-folder = Выберите, где создать ссылку.
 files-choose-local-folder = Выберите локальную папку
 files-shortcuts = Ярлыки
 files-previous-page = Предыдущая страница
@@ -2022,3 +2022,4 @@ files-connect-backup = Для новой копии подключите дис�
 files-backup-off = Автоматическое копирование отключено.
 files-backup-unknown = Статус резервной копии недоступен.
 files-torrent-enzimos = Приложение «Файлы» не нашло aria2, входящий в состав enzimOS. Скачивать файлы с сайтов по-прежнему можно.
+files-create-link-action = Создать ссылку

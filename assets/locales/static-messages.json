@@ -388,6 +388,10 @@
     "files-choose-the-shared-folder-to-connect-to-9dc5b2e3"
   ],
   [
+    "Choose where to create the link.",
+    "files-create-links-in-folder"
+  ],
+  [
     "Cleanup could not complete.",
     "files-cleanup-could-not-complete-e15dcdba"
   ],
@@ -668,12 +672,12 @@
     "files-count-changes-eac76d21"
   ],
   [
-    "Create Link…",
-    "files-create-link-bb42d69c"
+    "Create Link",
+    "files-create-link-action"
   ],
   [
-    "Create link in…",
-    "files-create-links-in-folder"
+    "Create Link…",
+    "files-create-link-bb42d69c"
   ],
   [
     "Created Untitled Folder",

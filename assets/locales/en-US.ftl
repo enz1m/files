@@ -1816,7 +1816,7 @@ files-zoom-out-58e2c340 = { "Zoom out" }
 files-drop-content-saved = Saved { $name }
 files-drop-content-failed = Could not save dropped content: { $error }
 
-files-create-links-in-folder = Create link in…
+files-create-links-in-folder = Choose where to create the link.
 files-choose-local-folder = Choose a local folder
 files-shortcuts = Shortcuts
 files-previous-page = Previous page
@@ -2018,3 +2018,4 @@ files-connect-backup = Connect the backup drive to make a new copy.
 files-backup-off = Automatic backups are off.
 files-backup-unknown = Backup status unavailable.
 files-torrent-enzimos = Files can’t find aria2, which comes with enzimOS. You can still download files from the web.
+files-create-link-action = Create Link

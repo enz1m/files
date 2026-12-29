@@ -1814,7 +1814,7 @@ files-zoom-out-58e2c340 = { "Zoom out" }
 files-drop-content-saved = { $name } を保存しました
 files-drop-content-failed = ドロップされたコンテンツを保存できませんでした: { $error }
 
-files-create-links-in-folder = リンクの作成先…
+files-create-links-in-folder = リンクを作成する場所を選んでください。
 files-choose-local-folder = ローカルフォルダーを選択してください
 files-shortcuts = ショートカット
 files-previous-page = 前のページへ
@@ -2010,3 +2010,4 @@ files-connect-backup = 新しいコピーを作成するにはバックアップ
 files-backup-off = 自動バックアップはオフです。
 files-backup-unknown = バックアップ状況を取得できません。
 files-torrent-enzimos = enzimOS に付属する aria2 が見つかりません。ウェブからのダウンロードは引き続き利用できます。
+files-create-link-action = リンクを作成
