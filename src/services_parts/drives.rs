@@ -14,6 +14,15 @@ pub(crate) fn list_drives() -> Vec<Drive> {
     let Ok(raw) = std::fs::read_to_string("/proc/mounts") else {
         return Vec::new();
     };
+    // `/` is the sandbox's own memory-backed root inside Flatpak. The host's
+    // system folder is mounted from the real one.
+    let host = Path::new("/.flatpak-info").exists().then_some(HOST_SYSTEM);
+    drives_from(&raw, host)
+}
+
+const HOST_SYSTEM: &str = "/run/host/usr";
+
+fn drives_from(raw: &str, host: Option<&str>) -> Vec<Drive> {
     let uid = current_uid_or_zero();
     let gvfs_prefix = format!("/run/user/{uid}/gvfs");
 
@@ -26,8 +35,16 @@ pub(crate) fn list_drives() -> Vec<Drive> {
             continue;
         }
         let source = decode_mount_field(cols[0]);
-        let mount = decode_mount_field(cols[1]);
+        let mut mount = decode_mount_field(cols[1]);
         let fstype = cols[2].to_owned();
+        if let Some(host) = host {
+            if mount == "/" {
+                continue;
+            }
+            if mount == host {
+                "/".clone_into(&mut mount);
+            }
+        }
 
         if !seen.insert(mount.clone()) {
             continue;
@@ -41,7 +58,8 @@ pub(crate) fn list_drives() -> Vec<Drive> {
         let (total, free) = if kind == DriveKind::Network || fstype.starts_with("fuse") {
             (0, 0)
         } else {
-            statvfs_bytes(&mount_path).unwrap_or((0, 0))
+            let measured = host.filter(|_| mount == "/").unwrap_or(&mount);
+            statvfs_bytes(Path::new(measured)).unwrap_or((0, 0))
         };
         let used = total.saturating_sub(free);
 
@@ -202,4 +220,38 @@ pub(crate) fn statvfs_bytes(path: &Path) -> io::Result<(u64, u64)> {
     )]
     let free = block.saturating_mul(buf.f_bavail as u64);
     Ok((total, free))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sandbox_lists_the_system_disk_once() {
+        for (source, fstype) in [("/dev/mapper/root", "btrfs"), ("/dev/nvme0n1p2", "ext4")] {
+            let mounts = format!(
+                "tmpfs / tmpfs ro 0 0\n\
+                 {source} /.snapshots {fstype} rw 0 0\n\
+                 {source} /home {fstype} rw 0 0\n\
+                 {source} /run/host/usr {fstype} ro 0 0\n\
+                 /dev/sda1 /run/media/me/Stick vfat rw 0 0\n"
+            );
+            let drives = drives_from(&mounts, Some(HOST_SYSTEM));
+            let listed: Vec<_> = drives
+                .iter()
+                .map(|drive| (drive.kind, drive.mount.as_path(), drive.filesystem.as_str()))
+                .collect();
+            assert_eq!(
+                listed,
+                [
+                    (DriveKind::System, Path::new("/"), fstype),
+                    (
+                        DriveKind::Removable,
+                        Path::new("/run/media/me/Stick"),
+                        "vfat"
+                    ),
+                ]
+            );
+        }
+    }
 }
