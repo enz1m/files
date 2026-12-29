@@ -1,12 +1,13 @@
 // Files' enzui-center functions, behind the `center` feature.
 //
-// Navigation within what the window can already browse: list the open
-// folder, open one of its sub-folders by name, go up, go home. There is no
-// "read any path" function — an agent reaches a folder the way a user does,
-// so a grant never widens what the app touches. Copying, moving, renaming,
-// deleting and opening files are not exposed. Every navigation is an
+// Reading and navigation follow the window: list the open folder, open one of
+// its sub-folders or one in home, go up, go home. Every navigation is an
 // ordinary [`Msg`] through [`App::update`]; the listing that follows loads
-// asynchronously, and `current_folder` reads it.
+// asynchronously, and `current_folder` reads it. Every change names its exact
+// target and needs approval each time.
+
+#[path = "center_move.rs"]
+mod movement;
 
 use crate::services::display_folder;
 use std::path::Path;
@@ -49,6 +50,7 @@ pub(crate) enum CenterCall {
         parent: String,
         name: String,
     },
+    MoveFile(movement::MoveArgs),
     RenameEntry {
         parent: String,
         name: String,
@@ -144,7 +146,8 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
                 }), &["name", "kind", "size"])},
                 "truncated": {"type": "boolean"},
                 "next_offset": {"type": ["integer", "null"]},
-                "total": {"type": "integer"}
+                "total": {"type": "integer"},
+                "note": {"type": "string"}
             }),
             &["folder", "entries", "truncated", "next_offset", "total"],
         ),
@@ -154,10 +157,11 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
     let open = FunctionSpec::new(
         "open_folder",
         crate::i18n::tr("Open a folder"),
-        "Opens a sub-folder by exact name (with parent from current_folder), or pass name=\"..\" to go up or name=\"~\" to go home.",
+        "Opens a folder by name, such as Downloads. Use \"~\" for home or \"..\" to go up. \
+         Pass parent from current_folder for a sub-folder of the open folder.",
         enzui_agent::center::object_schema(
             json!({
-                "parent": {"type":"string","description":"Exact folder from current_folder (required for sub-folders)","minLength":1,"maxLength":4096},
+                "parent": {"type":"string","description":"Folder from current_folder; omit for a folder in home","minLength":1,"maxLength":4096},
                 "name": {"type": "string", "minLength": 1, "maxLength": 255}
             }),
             &["name"],
@@ -169,7 +173,7 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
     let search = FunctionSpec::new(
         "search_files",
         "Search current folder",
-        "Searches entries in the current folder by case-insensitive name substring.",
+        "Finds names in the open folder only, not in its sub-folders. Open the folder first.",
         enzui_agent::center::object_schema(
             json!({
                 "query": {"type": "string", "minLength": 1, "maxLength": 200},
@@ -185,7 +189,8 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
                     "kind": {"type": "string", "enum": ["folder", "file", "link"]},
                     "size": {"type": "integer"}
                 }), &["name", "kind", "size"])},
-                "total": {"type": "integer"}
+                "total": {"type": "integer"},
+                "note": {"type": "string"}
             }),
             &["folder", "entries", "total"],
         ),
@@ -283,6 +288,7 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
             name: args.name,
         })
         .expect("open_file spec"),
+        movement::function(),
         AppFunction::typed(rename, |args: RenameArgs| CenterCall::RenameEntry {
             parent: args.parent,
             name: args.name,
@@ -313,15 +319,37 @@ fn is_plain_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\0')
 }
 
+// `~/Work`, `Work` and the absolute path name the same folder.
 fn matches_parent(cwd: &Path, home: &Path, parent: &str) -> bool {
-    cwd.to_str().is_some() && display_folder(cwd, home) == parent
+    let shown = display_folder(cwd, home);
+    let parent = match parent.trim_end_matches('/') {
+        "" => parent,
+        trimmed => trimmed,
+    };
+    cwd.to_str()
+        .is_some_and(|absolute| shown == parent || absolute == parent)
+        || shown.strip_prefix("~/") == Some(parent)
+}
+
+// Names the open folder, so the caller can correct `parent` in one step.
+fn other_folder(cwd: &Path, home: &Path) -> CenterFailure {
+    CenterFailure::new(
+        "folder_changed",
+        format!(
+            "The open folder is {}, not that parent. Open the right folder first, or send this one as parent.",
+            display_folder(cwd, home)
+        ),
+    )
 }
 
 #[test]
 fn same_name_under_a_different_parent_is_not_authorized() {
     let home = Path::new("/home/test");
     assert!(matches_parent(&home.join("Work"), home, "~/Work"));
+    assert!(matches_parent(&home.join("Work"), home, "Work/"));
+    assert!(matches_parent(&home.join("Work"), home, "/home/test/Work"));
     assert!(!matches_parent(&home.join("Other"), home, "~/Work"));
+    assert!(!matches_parent(&home.join("Other/Work"), home, "Work"));
 }
 
 impl App {
@@ -492,6 +520,12 @@ impl App {
                 page["entries"] = json!(entries);
                 page["truncated"] = json!(truncated);
                 page["next_offset"] = if truncated { json!(next) } else { Value::Null };
+                if visible.is_empty() {
+                    page["note"] = json!(format!(
+                        "{} is empty or has only hidden files. Open another folder with open_folder, such as Documents or Downloads.",
+                        display_folder(&self.model.cwd, &self.model.home)
+                    ));
+                }
                 (Task::none(), Ok(page))
             }
             CenterCall::OpenFolder { parent, name } => {
@@ -513,22 +547,28 @@ impl App {
                     let task = self.update(Msg::NavigateTo(home));
                     return (task, Ok(self.center_location()));
                 }
-                let Some(parent) = parent else {
-                    return (
-                        Task::none(),
-                        Err(CenterFailure::new(
-                            "invalid_arguments",
-                            "provide parent from current_folder when opening a sub-folder",
-                        )),
-                    );
-                };
+                let named = name.strip_prefix("~/").unwrap_or(&name);
+                if parent.is_none() || named != name {
+                    let target = self.model.home.join(named);
+                    if !is_plain_name(named)
+                        || !target.symlink_metadata().is_ok_and(|meta| meta.is_dir())
+                    {
+                        return (
+                            Task::none(),
+                            Err(CenterFailure::new(
+                                "not_found",
+                                "Home has no such folder. For a sub-folder send its parent from current_folder.",
+                            )),
+                        );
+                    }
+                    let task = self.update(Msg::NavigateTo(target));
+                    return (task, Ok(self.center_location()));
+                }
+                let parent = parent.unwrap_or_default();
                 if !matches_parent(&self.model.cwd, &self.model.home, &parent) {
                     return (
                         Task::none(),
-                        Err(CenterFailure::new(
-                            "folder_changed",
-                            "Check the current folder before opening a sub-folder.",
-                        )),
+                        Err(other_folder(&self.model.cwd, &self.model.home)),
                     );
                 }
                 if !is_plain_name(&name) {
@@ -595,23 +635,23 @@ impl App {
                 }
                 let total = matched.len();
                 matched.truncate(limit);
-                (
-                    Task::none(),
-                    Ok(json!({
-                        "folder": display_folder(&self.model.cwd, &self.model.home),
-                        "entries": matched,
-                        "total": total,
-                    })),
-                )
+                let mut result = json!({
+                    "folder": display_folder(&self.model.cwd, &self.model.home),
+                    "entries": matched,
+                    "total": total,
+                });
+                if total == 0 {
+                    result["note"] = json!(
+                        "Sub-folders were not searched. Open one with open_folder and search again."
+                    );
+                }
+                (Task::none(), Ok(result))
             }
             CenterCall::OpenFile { parent, name } => {
                 if !matches_parent(&self.model.cwd, &self.model.home, &parent) {
                     return (
                         Task::none(),
-                        Err(CenterFailure::new(
-                            "folder_changed",
-                            "Check the current folder before opening a file.",
-                        )),
+                        Err(other_folder(&self.model.cwd, &self.model.home)),
                     );
                 }
                 if !is_plain_name(&name) {
@@ -648,6 +688,7 @@ impl App {
                     })),
                 )
             }
+            CenterCall::MoveFile(args) => movement::apply(self, &args),
             CenterCall::RenameEntry {
                 parent,
                 name,
@@ -656,10 +697,7 @@ impl App {
                 if !matches_parent(&self.model.cwd, &self.model.home, &parent) {
                     return (
                         Task::none(),
-                        Err(CenterFailure::new(
-                            "folder_changed",
-                            "Check the current folder before renaming an entry.",
-                        )),
+                        Err(other_folder(&self.model.cwd, &self.model.home)),
                     );
                 }
                 if crate::services::is_virtual(&self.model.cwd) {
@@ -676,7 +714,7 @@ impl App {
                         Task::none(),
                         Err(CenterFailure::new(
                             "invalid_arguments",
-                            "provide distinct plain names without path separators",
+                            "Use two distinct file names. To change folders use move_file.",
                         )),
                     );
                 }
@@ -713,6 +751,11 @@ impl App {
                     };
                     return (Task::none(), Err(CenterFailure::new(code, err.to_string())));
                 }
+                self.record_center_change(&dst, |dst_inode| crate::journal::OpRecord::Rename {
+                    src,
+                    dst: dst.clone(),
+                    dst_inode,
+                });
                 let task = self.update(Msg::Refresh);
                 (
                     task,
@@ -730,6 +773,25 @@ impl App {
                     "trash_entry must run asynchronously",
                 )),
             ),
+        }
+    }
+
+    /// Lets Undo take back a finished move or rename of one item.
+    fn record_center_change(
+        &mut self,
+        dst: &Path,
+        op: impl FnOnce(crate::journal::InodeIdent) -> crate::journal::OpRecord,
+    ) {
+        let mut tally = crate::JournalAdmissionTally::default();
+        let journal = &mut self.model.shared.journal;
+        journal.start_batch();
+        match crate::journal::InodeIdent::of(dst) {
+            Ok(inode) => tally.observe(journal.record(op(inode), crate::journal::now_ms())),
+            Err(_) => tally.note_capture_unavailable(),
+        }
+        self.sweep_journal_prompts();
+        if let Some(warning) = tally.warning_for(crate::i18n::tr("Move")) {
+            self.post_status(warning, ToastTone::Warning);
         }
     }
 
