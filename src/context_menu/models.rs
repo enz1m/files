@@ -508,7 +508,13 @@ fn append_extensions(
             .cloned()
             .collect()
     };
-    let actions = model.shared.extensions.actions(&entries, background);
+    let actions: Vec<_> = model
+        .shared
+        .extensions
+        .actions(&entries, background)
+        .into_iter()
+        .filter(|(extension, _)| extension.id != "dev.enzim.checksums")
+        .collect();
     if !actions.is_empty() {
         menu.push(ContextMenuItem::separator());
     }

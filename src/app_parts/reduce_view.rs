@@ -566,11 +566,38 @@ impl App {
         // The snapshot is cheap; a directory's recursive size is computed off-thread
         // and arrives as `PropertiesRecursiveSizeReady`.
         match services::build_properties(&path) {
-            Ok(info) => {
-                let needs_recursive = info.recursive_size_pending();
-                self.model.properties_page = 0;
+            Ok(mut info) => {
+                use crate::desktop_storage::Kind;
+                if self.model.is_selected(&path) && self.model.selection.len() > 1 {
+                    info.selection = self.model.selection.iter().cloned().collect();
+                }
+                let remote = self.model.storage_locations.iter().any(|loc| {
+                    loc.contains(&path)
+                        && matches!(loc.kind, Kind::Network | Kind::Cloud | Kind::Phone)
+                });
+                let local = !remote
+                    && self.model.screen != model::Screen::Trash
+                    && info.selection.is_empty();
+                info.local = local;
+                info.editable &= local;
+                let needs_recursive =
+                    info.recursive_size_pending() && info.selection.is_empty() && !info.is_symlink;
+                self.model.properties_details = false;
+                self.model.properties_generation = self.model.properties_generation.wrapping_add(1);
+                self.model.backup_status = None;
+                let generation = self.model.properties_generation;
+                let backup = if local
+                    && self.model.history_available
+                    && crate::history::covers(&self.model.home, &path)
+                {
+                    Task::perform(crate::history::backup_status(), move |status| {
+                        Msg::PropertiesBackup(generation, status)
+                    })
+                } else {
+                    Task::none()
+                };
                 self.model.open_properties(info);
-                if needs_recursive {
+                let size = if needs_recursive {
                     let walk_path = path.clone();
                     Task::perform(recursive_size(walk_path.clone()), move |(total, count)| {
                         Msg::PropertiesRecursiveSizeReady {
@@ -581,7 +608,8 @@ impl App {
                     })
                 } else {
                     Task::none()
-                }
+                };
+                Task::batch([size, backup])
             }
             Err(_) => Task::none(),
         }
@@ -600,8 +628,15 @@ impl App {
             unreachable!("misrouted message in view_apply_permissions");
         };
         // Re-read after writing, since a chmod can be refused or clamped.
-        if let Some(info) = self.model.properties.clone() {
-            let _ = services::apply_permissions(&info);
+        if let Some(info) = self
+            .model
+            .properties
+            .clone()
+            .filter(|info| info.editable && self.model.permissions_dirty())
+        {
+            if let Err(error) = services::apply_permissions(&info) {
+                self.post_status(error, ToastTone::Error);
+            }
             if let Ok(reread) = services::build_properties(&info.path) {
                 // Keep a computed recursive size so the re-read does not restart it.
                 let prior = info.recursive_size_text.clone();

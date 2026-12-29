@@ -93,7 +93,9 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::ShowProperties(..) => "ShowProperties",
             Self::PropertiesShortcut => "PropertiesShortcut",
 
-            Self::PropertiesPage(..) => "PropertiesPage",
+            Self::PropertiesDetails(..) => "PropertiesDetails",
+            Self::PropertiesAccess(..) => "PropertiesAccess",
+            Self::PropertiesBackup(..) => "PropertiesBackup",
             Self::TogglePermissionBit { .. } => "TogglePermissionBit",
             Self::ApplyPermissions => "ApplyPermissions",
             Self::PropertiesRecursiveSizeReady { .. } => "PropertiesRecursiveSizeReady",

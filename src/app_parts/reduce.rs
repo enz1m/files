@@ -466,8 +466,26 @@ impl App {
                 })
             }
 
-            Msg::PropertiesPage(page) => {
-                self.model.properties_page = page;
+            Msg::PropertiesDetails(open) => {
+                self.model.properties_details = open;
+                Task::none()
+            }
+            Msg::PropertiesBackup(generation, text) => {
+                if generation == self.model.properties_generation && self.model.properties.is_some()
+                {
+                    self.model.backup_status = Some(text);
+                }
+                Task::none()
+            }
+            Msg::PropertiesAccess(index) => {
+                if let Some(info) = self.model.properties.as_mut().filter(|info| info.editable) {
+                    if let Some(mode) = info.preset_modes().get(index) {
+                        let baseline = info.baseline_mode;
+                        info.set_mode_bits(*mode);
+                        info.baseline_mode = baseline;
+                    }
+                    self.model.properties_details = true;
+                }
                 Task::none()
             }
             Msg::TogglePermissionBit { .. } => self.view_toggle_permission_bit(message),

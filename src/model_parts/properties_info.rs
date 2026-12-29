@@ -7,6 +7,10 @@ use super::*;
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PropertiesInfo {
     pub(crate) path: PathBuf,
+    pub(crate) editable: bool,
+    pub(crate) local: bool,
+    pub(crate) special: bool,
+    pub(crate) selection: Vec<PathBuf>,
     pub(crate) name: String,
     pub(crate) kind_label: String,
     pub(crate) icon: String,
@@ -46,6 +50,24 @@ pub(crate) struct PropertiesInfo {
 }
 
 impl PropertiesInfo {
+    pub(crate) fn preset_modes(&self) -> [u32; 3] {
+        if self.icon == "folder" {
+            [0o700, 0o755, 0o777]
+        } else {
+            [0o600, 0o644, 0o666]
+        }
+    }
+
+    pub(crate) fn preset(&self) -> usize {
+        if self.special || !self.editable || !self.selection.is_empty() {
+            return 3;
+        }
+        self.preset_modes()
+            .iter()
+            .position(|mode| *mode == self.mode_bits())
+            .unwrap_or(3)
+    }
+
     pub(crate) fn recursive_size_pending(&self) -> bool {
         self.size_text == "\u{2014}" && self.recursive_size_text.is_empty()
     }
@@ -156,4 +178,26 @@ impl PropertiesInfo {
         }
         true
     }
+}
+
+#[test]
+fn access_presets_require_an_exact_mode_and_leave_the_snapshot_unchanged() {
+    let file = tempfile::NamedTempFile::new().unwrap();
+    let mut info = crate::services::build_properties(file.path()).unwrap();
+    for (mode, choice) in [
+        (0o600, 0),
+        (0o644, 1),
+        (0o666, 2),
+        (0o664, 3),
+        (0o444, 3),
+        (0o755, 3),
+    ] {
+        info.set_mode_bits(mode);
+        assert_eq!(info.preset(), choice);
+        assert_eq!(info.mode_bits(), mode);
+        assert_eq!(info.baseline_mode, mode);
+    }
+    info.set_mode_bits(0o644);
+    info.selection.push(file.path().to_owned());
+    assert_eq!(info.preset(), 3);
 }

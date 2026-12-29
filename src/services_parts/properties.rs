@@ -80,6 +80,14 @@ pub(crate) fn build_properties(path: &Path) -> Result<PropertiesInfo, String> {
 
     let mut info = PropertiesInfo {
         path: path.to_path_buf(),
+        local: true,
+        editable: (md.is_file() || md.is_dir()) && md.uid() == crate::trash::current_uid(),
+        special: md.mode() & 0o7000 != 0
+            || !matches!(
+                rustix::fs::lgetxattr(path, "system.posix_acl_access", &mut [0u8; 1][..]),
+                Err(rustix::io::Errno::NODATA | rustix::io::Errno::OPNOTSUPP)
+            ),
+        selection: Vec::new(),
         name,
         kind_label,
         icon,

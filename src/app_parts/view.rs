@@ -190,11 +190,12 @@ impl App {
                 // `Apply Permissions` stays inert until a bit is edited.
                 self.model.permissions_dirty(),
                 (self.model.history_available
+                    && info.local
                     && crate::history::covers(&self.model.home, &info.path))
                 .then(|| crate::dialog::BackupInfo {
                     path: info.path.clone(),
-                    // Directories show an em dash for their own size.
-                    dir: info.size_text == "\u{2014}",
+                    dir: info.icon == "folder",
+                    status: self.model.backup_status.clone(),
                     exclusion: crate::history::exclusion(&self.model.history_excluded, &info.path),
                 }),
                 crate::server_link::for_path(

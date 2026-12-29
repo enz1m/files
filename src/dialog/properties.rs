@@ -18,17 +18,27 @@ const PERM_CELL_WIDTH: f32 = 68.0;
 // Two lines of text, so a row without a name is as high as the others.
 const PERM_ROW_HEIGHT: f32 = 36.0;
 
-// A label/value metadata row that sits side by side when wide and stacks when
-// narrow, using `enz_labeled_content`'s auto-compact.
-fn meta_row<'a>(label: &'a str, value: impl Into<String>) -> Element<'a, Msg> {
-    enz_labeled_content(label).value(value).into_element()
+fn meta_row<'a>(label: &'a str, value: String) -> Element<'a, Msg> {
+    row![
+        enz_text(label.to_owned())
+            .size(TextSize::Callout)
+            .tone(TextTone::Muted),
+        enz_text(value)
+            .size(TextSize::Callout)
+            .align(enzui_widgets::enz_text::TextAlign::End)
+            .wrapping(iced::widget::text::Wrapping::WordOrGlyph)
+            .full_width(),
+    ]
+    .mirrored(crate::i18n::rtl())
+    .spacing(SpaceToken::Lg.px())
+    .padding([SpaceToken::Space3.px(), SpaceToken::Md.px()])
+    .into()
 }
 
-// The Backups page of Properties, for an item in the home when the
-// enzimOS history service is installed.
 pub(crate) struct BackupInfo {
     pub(crate) path: std::path::PathBuf,
     pub(crate) dir: bool,
+    pub(crate) status: Option<String>,
     pub(crate) exclusion: crate::history::Exclusion,
 }
 
@@ -36,7 +46,9 @@ fn backups_page<'a>(backup: BackupInfo) -> Element<'a, Msg> {
     use crate::history::{Exclusion, HistoryMsg};
     let (subtitle, enabled) = match &backup.exclusion {
         Exclusion::Included => (
-            crate::i18n::tr("Kept in backups, with earlier versions every hour.").to_owned(),
+            backup
+                .status
+                .unwrap_or_else(|| crate::i18n::tr("Loading…").to_owned()),
             true,
         ),
         Exclusion::Excluded => (crate::i18n::tr("Left out of backups.").to_owned(), true),
@@ -56,6 +68,7 @@ fn backups_page<'a>(backup: BackupInfo) -> Element<'a, Msg> {
     let path = backup.path.clone();
     let toggle = enz_preferences_row(crate::i18n::tr("Back up"))
         .subtitle(subtitle)
+        .subtitle_wrap(true)
         .switch(backup.exclusion == Exclusion::Included, move |on| {
             Msg::History(HistoryMsg::Exclude(path.clone(), !on))
         })
@@ -75,16 +88,40 @@ fn backups_page<'a>(backup: BackupInfo) -> Element<'a, Msg> {
 }
 
 fn general_page<'a>(model: &Model, info: &PropertiesInfo) -> Element<'a, Msg> {
-    let is_dir = info.icon == "folder";
     let mut rows = Vec::new();
-    if let Some(folder) = info.path.parent() {
+    let original = model
+        .trash_entries
+        .iter()
+        .find(|entry| entry.trashed_path == info.path);
+    let path = original.map_or(&info.path, |entry| &entry.original_path);
+    if let Some(folder) = path.parent()
+        && info.selection.iter().all(|p| p.parent() == Some(folder))
+    {
         rows.push(meta_row(
             crate::i18n::tr("Location"),
             crate::services::display_folder(folder, &model.home),
         ));
     }
+    if !info.selection.is_empty() {
+        let total = info.selection.iter().try_fold(0u64, |total, path| {
+            let entry = model.entry_for_path(path)?;
+            if entry.kind != crate::model::EntryKind::File {
+                return None;
+            }
+            total.checked_add(entry.size)
+        });
+        if let Some(bytes) = total {
+            rows.push(meta_row(
+                crate::i18n::tr("Size"),
+                crate::services::format_bytes(bytes),
+            ));
+        }
+        return iced::widget::Column::with_children(rows)
+            .width(Length::Fill)
+            .into();
+    }
     // A folder's size arrives when its walk finishes, with a spinner until then.
-    rows.push(if info.recursive_size_pending() {
+    rows.push(if info.recursive_size_pending() && !info.is_symlink {
         enz_labeled_content(crate::i18n::tr("Size"))
             .control_view(|_| {
                 row![
@@ -108,20 +145,12 @@ fn general_page<'a>(model: &Model, info: &PropertiesInfo) -> Element<'a, Msg> {
     let texts = [
         (crate::i18n::tr("Contents"), &info.content_summary),
         (crate::i18n::tr("Date modified"), &info.modified_text),
-        (crate::i18n::tr("Accessed"), &info.accessed_text),
         (crate::i18n::tr("Link target"), &info.link_target),
     ];
     for (label, value) in texts {
         if !value.is_empty() {
             rows.push(meta_row(label, value.clone()));
         }
-    }
-    // `inode/directory` says nothing the picture doesn't.
-    if !is_dir && !info.mime_type.is_empty() {
-        rows.push(meta_row(
-            crate::i18n::tr("MIME type"),
-            info.mime_type.clone(),
-        ));
     }
     iced::widget::Column::with_children(rows)
         .width(Length::Fill)
@@ -168,6 +197,7 @@ fn permissions_page<'a>(info: &PropertiesInfo, dirty: bool) -> Element<'a, Msg> 
                         col: bit,
                     }
                 })
+                .enabled(info.editable)
                 .aria_label(format!("{who}, {}", crate::i18n::tr(column)))
                 .id(iced::advanced::widget::Id::from(format!(
                     "files-app-perm-{index}-{bit}"
@@ -214,47 +244,151 @@ pub(crate) fn properties<'a>(
     )>,
     window: iced::Size,
 ) -> Element<'a, Msg> {
+    let multiple = !info.selection.is_empty();
     let is_dir = info.icon == "folder";
-    let summary = if is_dir {
+    let name = if multiple {
+        crate::i18n::count("files-item-count", info.selection.len() as u64)
+    } else {
+        model
+            .trash_entries
+            .iter()
+            .find(|entry| entry.trashed_path == info.path)
+            .map_or_else(|| info.name.clone(), |entry| entry.name.clone())
+    };
+    let summary = if multiple {
+        String::new()
+    } else if is_dir {
         info.kind_label.clone()
     } else {
         format!("{} · {}", info.kind_label, info.size_text)
     };
-    let mut dialog = enz_properties_dialog(
-        info.name.clone(),
+    let label = crate::i18n::format("files-who", &[]);
+    let options = [
+        "files-only-me",
+        "files-all-read",
+        "files-all-write",
+        "files-custom",
+    ]
+    .map(|key| crate::i18n::format(key, &[]));
+    let access = enz_preferences_row(label.clone())
+        .control(
+            enz_combo_box("", options.to_vec(), None, |_| Msg::PropertiesAccess(3))
+                .selected_index(Some(info.preset()))
+                .on_select_index(Msg::PropertiesAccess)
+                .enabled(info.editable)
+                .aria_label(label)
+                .id_prefix("files-access")
+                .width(Length::Fixed(190.0))
+                .popup_width(245.0),
+        )
+        .into_element();
+    let mut page = column![
+        general_page(model, info),
+        enzui_widgets::divider::enz_divider().into_element(),
+        access
+    ]
+    .spacing(SpaceToken::Xs.px())
+    .width(Length::Fill);
+    if let Some(backup) = backup {
+        page = page.push(backups_page(backup));
+    }
+    if !multiple && let Some((server, share)) = server {
+        page = page.push(crate::view::server_strip::properties_page(server, share));
+    }
+    let mut details = column![].width(Length::Fill);
+    if !multiple {
+        if !is_dir && !info.mime_type.is_empty() {
+            details = details.push(meta_row(
+                crate::i18n::tr("MIME type"),
+                info.mime_type.clone(),
+            ));
+        }
+        if !info.accessed_text.is_empty() {
+            details = details.push(meta_row(
+                crate::i18n::tr("Accessed"),
+                info.accessed_text.clone(),
+            ));
+        }
+    }
+    let paths = if multiple {
+        info.selection.as_slice()
+    } else {
+        std::slice::from_ref(&info.path)
+    };
+    if model.screen != crate::model::Screen::Trash
+        && !crate::services::is_virtual(&model.cwd)
+        && paths.len() <= 32
+        && let Some(entries) = paths
+            .iter()
+            .map(|p| model.entry_for_path(p).cloned())
+            .collect::<Option<Vec<_>>>()
+        && model
+            .shared
+            .extensions
+            .actions(&entries, false)
+            .iter()
+            .any(|(ext, _)| ext.id == "dev.enzim.checksums")
+    {
+        details = details.push(
+            enz_preferences_row(crate::i18n::format("files-checksum", &[]))
+                .subtitle(crate::i18n::format("files-sha-compare", &[]))
+                .subtitle_wrap(true)
+                .control(
+                    enz_button(
+                        crate::i18n::tr("Copy"),
+                        Msg::RunExtension {
+                            extension: "dev.enzim.checksums".into(),
+                            action: "sha256".into(),
+                            path: info.path.clone(),
+                            background: false,
+                        },
+                    )
+                    .enabled(!model.shared.extensions.busy)
+                    .kind(ButtonKind::Secondary)
+                    .size(enzui_widgets::button::ButtonSize::Sm),
+                )
+                .into_element(),
+        );
+    }
+    if multiple {
+        for path in paths.iter().take(32) {
+            details = details.push(meta_row(
+                "",
+                crate::services::display_folder(path, &model.home),
+            ));
+        }
+        if paths.len() > 32 {
+            details = details.push(meta_row("", "…".into()));
+        }
+    } else {
+        details = details.push(permissions_page(info, dirty));
+    }
+    let page = page
+        .push(enzui_widgets::divider::enz_divider().into_element())
+        .push(
+            enz_expander(
+                crate::i18n::format("files-technical", &[]),
+                model.properties_details,
+                Msg::PropertiesDetails,
+            )
+            .variant(enzui_widgets::expander::ExpanderVariant::Plain)
+            .content(details.into())
+            .into_element(),
+        );
+    enz_properties_dialog(
+        name,
         crate::icon::item_preview(model, &info.path, &info.name, &info.mime_type, is_dir),
         window,
-        Msg::PropertiesPage,
+        |_| Msg::PropertiesDetails(false),
     )
     .summary(summary)
     .id_prefix("files-app-properties")
-    .page(
-        "general",
-        crate::i18n::tr("General"),
-        general_page(model, info),
+    .page("all", crate::i18n::tr("General"), page)
+    .on_close(
+        Msg::DialogEvent(ModalHostEvent::Dismissed(
+            enzui_core::modal::DismissCause::CloseButton,
+        )),
+        Some(iced::advanced::widget::Id::new("files-app-dialog-close")),
     )
-    .page(
-        "permissions",
-        crate::i18n::tr("Permissions"),
-        permissions_page(info, dirty),
-    );
-    if let Some(backup) = backup {
-        dialog = dialog.page("backups", crate::i18n::tr("Backups"), backups_page(backup));
-    }
-    if let Some((server, share)) = server {
-        dialog = dialog.page(
-            "server",
-            crate::i18n::tr("Server protection"),
-            crate::view::server_strip::properties_page(server, share),
-        );
-    }
-    dialog
-        .selected(model.properties_page)
-        .on_close(
-            Msg::DialogEvent(ModalHostEvent::Dismissed(
-                enzui_core::modal::DismissCause::CloseButton,
-            )),
-            Some(iced::advanced::widget::Id::new("files-app-dialog-close")),
-        )
-        .into_surface()
+    .into_surface()
 }

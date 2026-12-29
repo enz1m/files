@@ -489,9 +489,9 @@ pub(crate) struct Model {
     // construction.
     pub(crate) settings_menu: Option<SettingsMenu>,
 
-    // Whether the Properties Permissions section is expanded; kept outside
-    // `PropertiesInfo` so it survives an Apply re-read.
-    pub(crate) properties_page: usize,
+    pub(crate) properties_details: bool,
+    pub(crate) properties_generation: u64,
+    pub(crate) backup_status: Option<String>,
 
     // Whether the framework titlebar's measured command overflow is open.
     // Geometry remains view-derived; this is only the controlled popup state.

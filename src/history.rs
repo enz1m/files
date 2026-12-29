@@ -495,5 +495,47 @@ pub(crate) enum HistoryMsg {
     Refreshed(Option<Vec<PathBuf>>),
 }
 
-#[cfg(test)]
-mod tests {}
+pub(crate) async fn backup_status() -> String {
+    let query = async {
+        let connection = bus().await.ok()?;
+        let reply = connection
+            .call_method(
+                Some("dev.enzim.System1"),
+                "/dev/enzim/System1",
+                Some("dev.enzim.System1"),
+                "Query",
+                &(r#"{"schema":1,"query":"backups"}"#,),
+            )
+            .await
+            .ok()?;
+        let body = reply.body().deserialize::<String>().ok()?;
+        let response: serde_json::Value = serde_json::from_str(&body).ok()?;
+        let backups = response.get("result")?;
+        let mut lines = Vec::new();
+        if let Some(time) = backups
+            .pointer("/run/last_success")
+            .and_then(serde_json::Value::as_i64)
+            .filter(|time| *time > 0)
+        {
+            lines.push(crate::i18n::format(
+                "files-last-backup",
+                &[("name", crate::services::format_time(system_time(time)))],
+            ));
+        }
+        if backups["local_configured"] == true
+            && backups["destination_available"] == false
+            && backups["primary"] != "share"
+        {
+            lines.push(crate::i18n::format("files-connect-backup", &[]));
+        }
+        if backups["schedule_enabled"] == false {
+            lines.push(crate::i18n::format("files-backup-off", &[]));
+        }
+        (!lines.is_empty()).then(|| lines.join(" "))
+    };
+    tokio::time::timeout(Duration::from_secs(5), query)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| crate::i18n::format("files-backup-unknown", &[]))
+}

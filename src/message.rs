@@ -283,8 +283,9 @@ pub(crate) enum Msg {
     ShowProperties(PathBuf),
     PropertiesShortcut,
 
-    // Show the Properties dialog's page at this index.
-    PropertiesPage(usize),
+    PropertiesDetails(bool),
+    PropertiesAccess(usize),
+    PropertiesBackup(u64, String),
     // Flip one permission: `row` is owner, group, other (0–2); `col` is
     // read, write, execute (0–2).
     TogglePermissionBit {
