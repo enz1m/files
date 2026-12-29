@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.50 — 2026-12-29
+
+- See access permissions, backup status and checksums together in Properties. You can also correct a failed download and try again.
+
 ## 0.1.49 — 2026-12-28
 
 - Press Shift+F10 or the Menu key to open the right-click menu for the selected file or the folder background.
