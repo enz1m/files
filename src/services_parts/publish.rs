@@ -613,6 +613,9 @@ fn copy_file_with_links(
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(src)?;
+    // The kernel's SMB client fills what a file gained since its folder was
+    // listed with zeros, unless its name is looked up after opening it.
+    let _ = std::fs::symlink_metadata(src);
     let metadata = src_file.metadata()?;
     if !metadata.is_file()
         || output.is_some() && (metadata.len() > SMALL_FILE || metadata.nlink() != 1)
