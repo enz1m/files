@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.51" date="2026-12-29">
+      <description><p>The Assistant can move your files after you allow it, and Undo brings them back. Copying or moving files from a server folder no longer goes wrong when a file has just grown.</p></description>
+    </release>
     <release version="0.1.50" date="2026-12-29">
       <description><p>See access permissions, backup status and checksums together in Properties. You can also correct a failed download and try again.</p></description>
     </release>

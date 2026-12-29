@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.51 — 2026-12-29
+
+- The Assistant can move your files after you allow it, and Undo brings them back.
+- Copying or moving files from a server folder no longer goes wrong when a file has just grown.
+
 ## 0.1.50 — 2026-12-29
 
 - See access permissions, backup status and checksums together in Properties. You can also correct a failed download and try again.
