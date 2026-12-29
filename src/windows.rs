@@ -124,8 +124,12 @@ impl Desktop {
 
     pub(crate) fn subscription(&self) -> Subscription<Message> {
         let events = iced::event::listen_with(|event, status, id| {
-            if matches!(event, iced::Event::Window(window::Event::Focused)) {
-                return Some(Message::Focused(id));
+            match event {
+                iced::Event::Window(window::Event::Focused) => return Some(Message::Focused(id)),
+                iced::Event::Window(window::Event::Unfocused) => {
+                    return Some(Message::Window(id, Msg::WindowFocus(false)));
+                }
+                _ => {}
             }
             classify_event_with_status(&event, status, id)
                 .map(|message| Message::Window(id, message))
@@ -178,10 +182,11 @@ impl Desktop {
                 (slot, Some(id), message)
             }
             Message::Focused(id) => {
-                if let Some(slot) = self.slot_of(id).filter(|slot| self.windows[slot].live()) {
-                    self.active = slot;
-                }
-                return window::invalidate(window::Invalidation::none());
+                let Some(slot) = self.slot_of(id).filter(|slot| self.windows[slot].live()) else {
+                    return window::invalidate(window::Invalidation::none());
+                };
+                self.active = slot;
+                (slot, Some(id), Msg::WindowFocus(true))
             }
             Message::WorkDone(slot) => {
                 if let Some(lane) = self.windows.get_mut(&slot) {

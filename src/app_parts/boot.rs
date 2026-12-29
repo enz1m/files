@@ -682,6 +682,7 @@ impl App {
             dir_watch_rescan_due: None,
             listed_mtime: None,
             verify_after_listing: false,
+            network_refresh: crate::network_refresh::NetworkRefresh::new(),
             listings_in_flight: std::collections::HashMap::new(),
             projection_work: None,
             search_walk: None,

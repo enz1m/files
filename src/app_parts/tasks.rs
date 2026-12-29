@@ -8,6 +8,14 @@ const WATCH_SETTLE: std::time::Duration = std::time::Duration::from_millis(300);
 // How long a navigation's listing may take before the view says it is loading.
 const LISTING_SLOW_AFTER: std::time::Duration = std::time::Duration::from_millis(400);
 
+#[derive(Clone, Debug)]
+pub(crate) struct ListingCheck {
+    watch_generation: u64,
+    network: bool,
+    took: std::time::Duration,
+    mtime: Result<std::time::SystemTime, std::io::ErrorKind>,
+}
+
 impl App {
     // Owns a new, independent desktop launch and returns its worker token.
     // Launches never cancel each other; only app drop or the matching
@@ -266,6 +274,7 @@ impl App {
         self.dir_watch_rescan_due = None;
         self.dir_watch_pending_rescan = false;
         self.verify_after_listing = false;
+        self.network_refresh.folder_changed();
         self.dir_watch.submit(dir_watch_worker::InstallRequest {
             generation: self.dir_watch_generation,
             target,
@@ -497,34 +506,57 @@ impl App {
             return Task::none();
         }
         let path = self.model.cwd.clone();
-        Task::perform(
-            crate::shell_work::run(move || {
-                let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-                (path, mtime)
-            }),
-            |(path, mtime)| Msg::ListingVerified { path, mtime },
-        )
+        let watch_generation = self.dir_watch_generation;
+        let network = self.network_refresh.asked();
+        Task::batch([
+            Task::perform(
+                crate::shell_work::run(move || {
+                    let started = std::time::Instant::now();
+                    let mtime = std::fs::metadata(&path)
+                        .and_then(|m| m.modified())
+                        .map_err(|error| error.kind());
+                    let took = started.elapsed();
+                    ListingCheck {
+                        watch_generation,
+                        network: network.unwrap_or_else(|| {
+                            enzui_core::background_io::is_network_filesystem(&path)
+                        }),
+                        took,
+                        mtime,
+                    }
+                }),
+                Msg::ListingVerified,
+            ),
+            iced::window::invalidate(iced::window::Invalidation::none()),
+        ])
     }
 
-    pub(crate) fn consume_listing_verified(
-        &mut self,
-        path: PathBuf,
-        mtime: Option<std::time::SystemTime>,
-    ) -> Task<Msg> {
-        if self.model.screen != Screen::Directory || path != self.model.cwd {
+    pub(crate) fn consume_listing_verified(&mut self, check: ListingCheck) -> Task<Msg> {
+        if self.model.screen != Screen::Directory
+            || check.watch_generation != self.dir_watch_generation
+        {
             return Task::none();
         }
-        let listed = self
-            .listed_mtime
+        let away = check
+            .mtime
             .as_ref()
-            .filter(|(listed, _)| *listed == path);
-        match (listed, mtime) {
-            (Some((_, Some(before))), Some(now)) if *before == now => Task::none(),
-            _ if self.dir_load_in_flight => {
-                self.dir_watch_pending_rescan = true;
-                Task::none()
-            }
-            _ => self.reload(),
+            .is_err_and(|kind| *kind != std::io::ErrorKind::NotFound);
+        let unchanged = self.listed_mtime.as_ref().is_some_and(|(listed, before)| {
+            *listed == self.model.cwd && before.is_some() && *before == check.mtime.ok()
+        });
+        // A server that doesn't answer leaves the last listing on screen.
+        if self
+            .network_refresh
+            .answered(check.network, check.took, away)
+            || unchanged
+        {
+            return iced::window::invalidate(iced::window::Invalidation::none());
+        }
+        if self.dir_load_in_flight {
+            self.dir_watch_pending_rescan = true;
+            Task::none()
+        } else {
+            self.reload()
         }
     }
 

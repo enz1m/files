@@ -338,7 +338,15 @@ impl App {
             Msg::DirPrepared { .. } => self.nav_dir_prepared(message),
             Msg::TypedPathChecked { .. } => self.reduce_typed_path_checked(message),
             Msg::WatchRescanDue { generation } => self.consume_watch_rescan_due(generation),
-            Msg::ListingVerified { path, mtime } => self.consume_listing_verified(path, mtime),
+            Msg::ListingVerified(check) => self.consume_listing_verified(check),
+            Msg::NetworkRefreshDue => self.verify_listing(),
+            Msg::WindowFocus(focused) => {
+                if self.network_refresh.focus(focused) && !self.dir_load_in_flight {
+                    self.verify_listing()
+                } else {
+                    iced::window::invalidate(iced::window::Invalidation::none())
+                }
+            }
             Msg::ItemDropValidated(validated) => self.finish_item_drop(*validated),
             Msg::ListingSlow { generation } => {
                 if generation == self.model.load_generation && self.model.listing_pending {

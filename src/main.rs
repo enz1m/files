@@ -514,6 +514,7 @@ struct App {
     // whether an armed watch asked for that to be checked once it lands.
     listed_mtime: Option<(PathBuf, Option<std::time::SystemTime>)>,
     verify_after_listing: bool,
+    network_refresh: network_refresh::NetworkRefresh,
     // A batched rescan for folder changes is scheduled.
     dir_watch_rescan_due: Option<(std::time::Instant, std::time::Instant)>,
     dir_watch_pending_rescan: bool,
@@ -649,6 +650,8 @@ mod fixtures;
 #[cfg(feature = "center")]
 #[path = "app_parts/graceful_stop.rs"]
 mod graceful_stop;
+#[path = "app_parts/network_refresh.rs"]
+mod network_refresh;
 #[path = "app_parts/persistence.rs"]
 mod persistence;
 pub(crate) use fixtures::{HelperOwner, PersistenceRoots};

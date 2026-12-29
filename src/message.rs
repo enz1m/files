@@ -40,11 +40,11 @@ pub(crate) enum Msg {
         generation: u64,
         result: Result<Vec<crate::model::FileEntry>, String>,
     },
-    // The folder's modification time, checked after its watch was armed.
-    ListingVerified {
-        path: PathBuf,
-        mtime: Option<std::time::SystemTime>,
-    },
+    // The folder's modification time, checked after its watch was armed and
+    // regularly on a network filesystem.
+    ListingVerified(crate::tasks::ListingCheck),
+    NetworkRefreshDue,
+    WindowFocus(bool),
     // A drag or keyboard drop, validated off the UI thread.
     ItemDropValidated(Box<Result<crate::drag_drop::PlannedDrop, crate::drag_drop::DropRefusal>>),
     // Folder changes gathered for a moment are due for one listing.

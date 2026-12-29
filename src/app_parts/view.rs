@@ -338,6 +338,12 @@ impl App {
                     .map(|_| Msg::ArchiveProgress),
             );
         }
+        if self.model.screen == Screen::Directory
+            && !self.dir_load_in_flight
+            && let Some(wait) = self.network_refresh.next_check()
+        {
+            subscriptions.push(iced::time::every(wait).map(|_| Msg::NetworkRefreshDue));
+        }
         // One deadline-keyed wake while a toast can expire; nothing when idle.
         if let Some((deadline, wait)) = self.toast_expiry.armed() {
             subscriptions.push(
