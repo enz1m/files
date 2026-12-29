@@ -273,12 +273,16 @@ impl DownloadsState {
             .map(|(id, outcome)| match outcome {
                 DestinationOutcome::Completed(_) => match self.admit_granted(id) {
                     Ok(admitted_hint) => DestinationDecision::Granted { id, admitted_hint },
-                    Err(error) => DestinationDecision::Refused(id, error),
+                    Err(error) => {
+                        self.pending_replacements.remove(&id.0);
+                        DestinationDecision::Refused(id, error)
+                    }
                 },
                 other => {
                     self.pending_sources.remove(&id.0);
                     self.pending_display_names.remove(&id.0);
                     self.pending_download_limits.remove(&id.0);
+                    self.pending_replacements.remove(&id.0);
                     DestinationDecision::Declined(id, other)
                 }
             })

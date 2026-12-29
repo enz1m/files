@@ -303,6 +303,7 @@ impl App {
             return Task::none();
         };
         let url = add.url.clone();
+        let replacing = add.replacing;
         let destination_hint = add.destination_hint.clone();
         let download_limit_kib = match add.speed_limit() {
             Ok(limit) => limit,
@@ -326,6 +327,13 @@ impl App {
         );
         match request {
             Ok(id) => {
+                if let Some(old) = replacing {
+                    self.model
+                        .shared
+                        .downloads
+                        .pending_replacements
+                        .insert(id.0, old);
+                }
                 // Keep the dialog open and disabled until the native picker
                 // opens or a terminal outcome arrives, so a portal still
                 // initialising never reads as a missing Save dialog.

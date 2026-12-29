@@ -164,3 +164,48 @@ fn failed_download_cleanup_refuses_a_replacement_and_retry_requires_a_free_name(
     assert!(state.reserve_retry(id));
     assert_eq!(std::fs::metadata(path).unwrap().len(), 0);
 }
+
+#[test]
+fn a_corrected_address_replaces_the_failed_download_and_its_message() {
+    use crate::{Msg, file_clipboard_tests::dispatch};
+
+    let root = TempDir::new("corrected-address");
+    let mut backend = MockBackend::new();
+    for name in ["old.txt", "new.txt"] {
+        backend.script(BackendReply {
+            response: PortalResponse::Success,
+            uris: vec![format!("file://{}", root.0.join(name).display())],
+        });
+    }
+    let mut state = ready();
+    state.set_destination_backend(Box::new(backend));
+    let failed = state
+        .request_destination("https://example.invalid/old.txt")
+        .unwrap();
+    state.pump_destinations();
+    let job = state.promote().pop().unwrap();
+    let mut app = settle_torrent(
+        state,
+        &job,
+        vec![DownloadEvent::failed(job.id, job.attempt, "refused")],
+        TransferOutcome::Failed {
+            error: TransferError::Transport {
+                category: TransportCategory::Other,
+                detail: "refused".into(),
+            },
+            bytes_on_disk: 0,
+        },
+    );
+    assert!(app.transfer_failure_toast.is_some());
+
+    dispatch(&mut app, Msg::EditDownloadAddress(failed));
+    dispatch(&mut app, Msg::EnqueueDownload);
+    // The app dialog closes as soon as the native picker opens.
+    app.model.shared.downloads.add = None;
+    // The returned task would start a real transfer.
+    let _ = app.update(Msg::DownloadPortalTick);
+
+    assert_eq!(app.model.shared.downloads.len(), 1);
+    assert!(app.model.shared.downloads.banner_error().is_none());
+    assert!(app.transfer_failure_toast.is_none());
+}

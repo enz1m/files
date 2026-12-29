@@ -394,6 +394,7 @@ impl DownloadsState {
         self.pending_sources.clear();
         self.pending_display_names.clear();
         self.pending_download_limits.clear();
+        self.pending_replacements.clear();
     }
 
     // Tell a running transfer to stop and delete its partial file.

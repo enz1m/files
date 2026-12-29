@@ -136,6 +136,8 @@ pub(crate) struct DownloadsState {
     pending_sources: HashMap<u64, String>,
     pending_display_names: HashMap<u64, String>,
     pending_download_limits: HashMap<u64, u32>,
+    // The failed download each pending request replaces once it is granted.
+    pub(crate) pending_replacements: HashMap<u64, DownloadId>,
     download_limits: HashMap<u64, u32>,
     // Per-process namespace beneath a granted torrent container directory.
     staging_namespace: String,
@@ -213,6 +215,7 @@ impl Default for DownloadsState {
             pending_sources: HashMap::new(),
             pending_display_names: HashMap::new(),
             pending_download_limits: HashMap::new(),
+            pending_replacements: HashMap::new(),
             download_limits: HashMap::new(),
             staging_namespace,
             controls: HashMap::new(),
