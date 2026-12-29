@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.52 — 2026-12-29
+
+- The system disk appears once under Computer. When you correct a failed download and start it again, the old error message goes away.
+
 ## 0.1.51 — 2026-12-29
 
 - The Assistant can move your files after you allow it, and Undo brings them back.
