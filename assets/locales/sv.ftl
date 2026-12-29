@@ -1996,3 +1996,5 @@ files-copy-not-confirmed = Kopiorna kanske inte har sparats. Behåll originalen.
 files-archive-preview-password = Det här arkivet kräver ett lösenord.
 files-archive-preview-error = Det gick inte att läsa arkivet.
 files-archive-preview-limit = Visar de första { $count } objekten
+files-remove-location-future = Filer kopplar från ”{ $name }” och glömmer det sparade lösenordet. Filerna finns kvar på servern.
+files-scan-duration = Det kan ta några sekunder.

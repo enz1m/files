@@ -1997,3 +1997,5 @@ files-copy-not-confirmed = কপিগুলি সংরক্ষিত হয
 files-archive-preview-password = এই আর্কাইভের জন্য পাসওয়ার্ড প্রয়োজন।
 files-archive-preview-error = এই আর্কাইভটি পড়া যায়নি।
 files-archive-preview-limit = প্রথম { $count }টি উপাদান দেখানো হচ্ছে
+files-remove-location-future = ফাইলস “{ $name }” সংযোগ বিচ্ছিন্ন করবে এবং সংরক্ষিত পাসওয়ার্ড ভুলে যাবে। ফাইলগুলো সার্ভারেই থাকবে।
+files-scan-duration = এতে কয়েক সেকেন্ড লাগতে পারে।

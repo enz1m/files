@@ -1993,3 +1993,5 @@ files-copy-not-confirmed = コピーが保存されていない可能性があ�
 files-archive-preview-password = このアーカイブにはパスワードが必要です。
 files-archive-preview-error = このアーカイブを読み込めませんでした。
 files-archive-preview-limit = 最初の { $count } 件を表示しています
+files-remove-location-future = 「{ $name }」を切断し、保存済みのパスワードを削除します。サーバー上のファイルは残ります。
+files-scan-duration = 数秒かかることがあります。

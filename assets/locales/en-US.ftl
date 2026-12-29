@@ -2001,3 +2001,5 @@ files-archive-preview-limit = Showing the first { $count } items
 
 files-clear-failed-downloads = Clear failed downloads
 files-remove-failed-download = Remove download
+files-remove-location-future = Files will disconnect “{ $name }” and forget its saved password. The files on the server stay there.
+files-scan-duration = This can take a few seconds.

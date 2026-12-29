@@ -2005,3 +2005,5 @@ files-copy-not-confirmed = Возможно, копии не сохранили�
 files-archive-preview-password = Для этого архива нужен пароль.
 files-archive-preview-error = Не удалось прочитать этот архив.
 files-archive-preview-limit = Показаны первые { $count } элементов
+files-remove-location-future = Приложение «Файлы» отключит «{ $name }» и забудет сохранённый пароль. Файлы останутся на сервере.
+files-scan-duration = Это может занять несколько секунд.

@@ -1996,3 +1996,5 @@ files-copy-not-confirmed = As cópias podem não ter sido salvas. Mantenha os or
 files-archive-preview-password = Este arquivo precisa de uma senha.
 files-archive-preview-error = Não foi possível ler este arquivo.
 files-archive-preview-limit = Mostrando os primeiros { $count } itens
+files-remove-location-future = Arquivos desconectará “{ $name }” e esquecerá a senha salva. Os arquivos permanecerão no servidor.
+files-scan-duration = Isso pode levar alguns segundos.

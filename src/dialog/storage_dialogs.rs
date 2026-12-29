@@ -962,10 +962,7 @@ pub(crate) fn location<'a>(
                     ButtonKind::Destructive,
                 ),
                 Confirmation::Remove => (
-                    crate::i18n::format(
-                        "files-name-is-disconnected-and-removed-from-files-7d3b9a52",
-                        &[("name", name.clone())],
-                    ),
+                    crate::i18n::format("files-remove-location-future", &[("name", name.clone())]),
                     crate::i18n::tr("Remove"),
                     ButtonKind::Destructive,
                 ),

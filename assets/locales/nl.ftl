@@ -1996,3 +1996,5 @@ files-copy-not-confirmed = De kopieën zijn mogelijk niet opgeslagen. Bewaar de 
 files-archive-preview-password = Dit archief heeft een wachtwoord nodig.
 files-archive-preview-error = Dit archief kon niet worden gelezen.
 files-archive-preview-limit = De eerste { $count } items worden getoond
+files-remove-location-future = Bestanden verbreekt de verbinding met ‘{ $name }’ en vergeet het opgeslagen wachtwoord. De bestanden blijven op de server.
+files-scan-duration = Dit kan enkele seconden duren.

@@ -1993,3 +1993,5 @@ files-copy-not-confirmed = Salinan mungkin belum tersimpan. Simpan berkas asli. 
 files-archive-preview-password = Arsip ini memerlukan kata sandi.
 files-archive-preview-error = Arsip ini tidak dapat dibaca.
 files-archive-preview-limit = Menampilkan { $count } item pertama
+files-remove-location-future = Berkas akan memutus “{ $name }” dan melupakan kata sandi tersimpan. Berkas tetap di server.
+files-scan-duration = Ini mungkin memerlukan beberapa detik.

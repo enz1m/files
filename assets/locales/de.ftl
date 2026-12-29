@@ -2001,3 +2001,5 @@ files-copy-not-confirmed = Es ist unklar, ob die Kopien gespeichert wurden. Beha
 files-archive-preview-password = Dieses Archiv ist passwortgeschützt.
 files-archive-preview-error = Dieses Archiv konnte nicht gelesen werden.
 files-archive-preview-limit = Die ersten { $count } Einträge werden angezeigt
+files-remove-location-future = Dateien trennt die Verbindung zu „{ $name }“ und vergisst das gespeicherte Passwort. Die Dateien bleiben auf dem Server.
+files-scan-duration = Das kann einige Sekunden dauern.

@@ -1993,3 +1993,5 @@ files-copy-not-confirmed = 副本可能未保存。请保留原文件。 { $erro
 files-archive-preview-password = 此归档需要密码。
 files-archive-preview-error = 无法读取此归档。
 files-archive-preview-limit = 正在显示前 { $count } 项
+files-remove-location-future = “文件”将断开与“{ $name }”的连接并忘记已保存的密码。服务器上的文件将保留。
+files-scan-duration = 这可能需要几秒钟。

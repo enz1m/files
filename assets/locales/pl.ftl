@@ -2062,3 +2062,5 @@ files-copy-not-confirmed = Kopie mogły nie zostać zapisane. Zachowaj oryginał
 files-archive-preview-password = To archiwum wymaga hasła.
 files-archive-preview-error = Nie udało się odczytać tego archiwum.
 files-archive-preview-limit = Wyświetlanie pierwszych { $count } elementów
+files-remove-location-future = Pliki rozłączą „{ $name }” i usuną zapisane hasło. Pliki pozostaną na serwerze.
+files-scan-duration = Może to potrwać kilka sekund.

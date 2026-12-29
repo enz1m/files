@@ -1997,3 +1997,5 @@ files-copy-not-confirmed = हो सकता है कि प्रतिय�
 files-archive-preview-password = इस संग्रह के लिए पासवर्ड चाहिए।
 files-archive-preview-error = यह संग्रह पढ़ा नहीं जा सका।
 files-archive-preview-limit = पहले { $count } आइटम दिखाए जा रहे हैं
+files-remove-location-future = फ़ाइलें “{ $name }” का कनेक्शन हटाकर सहेजा पासवर्ड भूल जाएगा। फ़ाइलें सर्वर पर रहेंगी।
+files-scan-duration = इसमें कुछ सेकंड लग सकते हैं।

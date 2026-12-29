@@ -2,7 +2,6 @@
 
 use enzui_core::Action;
 use enzui_theme::EnzTheme;
-use enzui_widgets::enz_text::{TextSize, TextTone, enz_text};
 use enzui_widgets::page_header::enz_page_header;
 use enzui_widgets::scroll_column::enz_scroll_column;
 use enzui_widgets::section_header::enz_section_header;
@@ -98,19 +97,6 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
         .width(Length::Fill)
         .into();
 
-    // The backend line only speaks up while something is running; an
-    // unavailable backend is explained by the page body, not in red above it.
-    let quiet = matches!(
-        state.backend,
-        BackendStatus::Ready | BackendStatus::Unavailable
-    );
-    let status = (!quiet).then(|| {
-        enz_text(state.backend.status_line())
-            .size(TextSize::Caption)
-            .tone(TextTone::Muted)
-            .into_element()
-    });
-
     // Saved servers and cloud drives from the mount service, with their
     // state and commands, as the Computer page lists them.
     let saved: Vec<_> = model
@@ -149,9 +135,7 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
         } else {
             crate::i18n::tr("Searching for shares…")
         })
-        .description(crate::i18n::tr(
-            "You can cancel this operation; the window remains responsive.",
-        ))
+        .description(crate::i18n::format("files-scan-duration", &[]))
         .announce_heading(false)
         .icon("radar")
         .secondary_action(
@@ -274,7 +258,6 @@ pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Msg
     };
 
     let mut sections = vec![header];
-    sections.extend(status);
     sections.extend(saved_section);
     if !discovered_list || !state.discovered.is_empty() {
         let mut found = column![].spacing(theme.spacing.xs()).width(Length::Fill);

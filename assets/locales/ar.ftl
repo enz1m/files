@@ -2056,3 +2056,5 @@ files-copy-not-confirmed = تعذّر التأكد من حفظ النسخ. اح�
 files-archive-preview-password = يتطلب هذا الأرشيف كلمة مرور.
 files-archive-preview-error = تعذرت قراءة هذا الأرشيف.
 files-archive-preview-limit = عرض أول { $count } عنصر
+files-remove-location-future = سيفصل تطبيق الملفات الاتصال بـ «{ $name }» وينسى كلمة المرور المحفوظة. ستبقى الملفات على الخادم.
+files-scan-duration = قد يستغرق هذا بضع ثوانٍ.

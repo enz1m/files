@@ -1996,3 +1996,5 @@ files-copy-not-confirmed = Lehet, hogy a másolatok mentése nem sikerült. Tart
 files-archive-preview-password = Ehhez az archívumhoz jelszó szükséges.
 files-archive-preview-error = Az archívum nem olvasható.
 files-archive-preview-limit = Az első { $count } elem látható
+files-remove-location-future = A Fájlok bontja a kapcsolatot ezzel: „{ $name }”, és elfelejti a mentett jelszót. A fájlok a kiszolgálón maradnak.
+files-scan-duration = Ez néhány másodpercig tarthat.
