@@ -2,7 +2,21 @@
 
 use super::*;
 
-pub(crate) const ARIA2C_INSTALL_HINT: &str = "Install it with `pacman -S aria2` or `apt install aria2` to enable magnet links and .torrent files. HTTP/HTTPS downloads remain available.";
+pub(crate) fn torrent_hint() -> &'static str {
+    if std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| {
+        desktop
+            .split(':')
+            .any(|name| name.eq_ignore_ascii_case("enzimOS"))
+    }) {
+        crate::i18n::tr(
+            "Files can’t find aria2, which comes with enzimOS. You can still download files from the web.",
+        )
+    } else {
+        crate::i18n::tr(
+            "Install aria2 to use magnet links and .torrent files. Web downloads still work.",
+        )
+    }
+}
 
 // The backend name carried by [`TransferError::BackendUnavailable`] when
 // `aria2c` is missing.

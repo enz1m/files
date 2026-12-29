@@ -55,11 +55,11 @@ use publication::{PublicationOutcome, publish_owned_payload};
 pub(crate) use publication::{PublicationSettlement, SharedPublicationDebt};
 pub(crate) use settings::ARIA2C_BACKEND;
 pub(crate) use settings::{
-    ADD_DOWNLOAD_HINT, ADD_DOWNLOAD_LABEL, ADD_DOWNLOAD_PLACEHOLDER, ARIA2C_INSTALL_HINT,
-    ARIA2C_MISSING_TITLE, DownloadSettings, DownloadSettingsDraft, ENQUEUE_LABEL,
-    MEDIA_SITE_UNSUPPORTED, NO_DOWNLOADS, PausedCleanupJob, SETTINGS_REFUSED_TITLE,
-    SettingsLoadOutcome, SettingsPersistence, SettingsPublishOutcome, SettingsRefusal,
-    TRANSFER_FAILED_TITLE, TorrentPolicy, TorrentTelemetry,
+    ADD_DOWNLOAD_HINT, ADD_DOWNLOAD_LABEL, ADD_DOWNLOAD_PLACEHOLDER, ARIA2C_MISSING_TITLE,
+    DownloadSettings, DownloadSettingsDraft, ENQUEUE_LABEL, MEDIA_SITE_UNSUPPORTED, NO_DOWNLOADS,
+    PausedCleanupJob, SETTINGS_REFUSED_TITLE, SettingsLoadOutcome, SettingsPersistence,
+    SettingsPublishOutcome, SettingsRefusal, TRANSFER_FAILED_TITLE, TorrentPolicy,
+    TorrentTelemetry, torrent_hint,
 };
 use settings::{DEFAULT_CONCURRENCY, MAX_CONCURRENCY, MAX_RATE_KIB};
 use settings::{

@@ -1036,6 +1036,10 @@
     "files-files-are-still-open-13e6f11e"
   ],
   [
+    "Files can’t find aria2, which comes with enzimOS. You can still download files from the web.",
+    "files-torrent-enzimos"
+  ],
+  [
     "Files could not establish single-instance ownership.",
     "files-instance-ownership-unavailable"
   ],
@@ -1276,16 +1280,16 @@
     "files-install-a-newer-extension-version-or-e622e3dd"
   ],
   [
+    "Install aria2 to use magnet links and .torrent files. Web downloads still work.",
+    "files-torrent-install"
+  ],
+  [
     "Install extension",
     "files-install-extension-300b457c"
   ],
   [
     "Install from file…",
     "files-install-from-file-01efcca3"
-  ],
-  [
-    "Install it with `pacman -S aria2` or `apt install aria2` to enable magnet links and .torrent files. HTTP/HTTPS downloads remain available.",
-    "files-install-it-with-pacman-s-aria2-0d8d319e"
   ],
   [
     "Install text recognition in Settings to copy image text",

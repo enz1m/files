@@ -2863,12 +2863,6 @@
     "pattern": "{ \"Install from file…\" }"
   },
   {
-    "source": "Install it with `pacman -S aria2` or `apt install aria2` to enable magnet links and .torrent files. HTTP/HTTPS downloads remain available.",
-    "kind": "text",
-    "id": "files-install-it-with-pacman-s-aria2-0d8d319e",
-    "pattern": "{ \"Install it with `pacman -S aria2` or `apt install aria2` to enable magnet links and .torrent files. HTTP/HTTPS downloads remain available.\" }"
-  },
-  {
     "source": "Invalid action MIME filter",
     "kind": "text",
     "id": "files-invalid-action-mime-filter-c44fc65d",

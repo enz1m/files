@@ -583,7 +583,7 @@ fn map_process_error_to_outcome(
             let te = if diagnostic.contains("not found") || diagnostic.contains("No such file") {
                 TransferError::BackendUnavailable {
                     backend: ARIA2C_BACKEND.into(),
-                    hint: crate::i18n::tr(ARIA2C_INSTALL_HINT).into(),
+                    hint: torrent_hint().into(),
                 }
             } else {
                 TransferError::Transport {

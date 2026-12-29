@@ -31,7 +31,7 @@ use enzui_widgets::virtual_list::{ProviderHandle, enz_virtual_list};
 use iced::widget::{Space, column, container, row};
 use iced::{Alignment, Element, Length, Padding};
 
-use crate::downloads::{ADD_DOWNLOAD_LABEL, ARIA2C_INSTALL_HINT, ARIA2C_MISSING_TITLE, EmptyState};
+use crate::downloads::{ADD_DOWNLOAD_LABEL, ARIA2C_MISSING_TITLE, EmptyState, torrent_hint};
 use crate::message::Msg;
 use crate::model::Model;
 
@@ -143,7 +143,7 @@ pub(crate) fn view<'a>(
     if state.backend == crate::downloads::Aria2Status::Absent {
         top = top.push(
             enz_banner(crate::i18n::tr(ARIA2C_MISSING_TITLE))
-                .body(crate::i18n::tr(ARIA2C_INSTALL_HINT))
+                .body(torrent_hint())
                 .tone(BannerTone::Info)
                 .width(Length::Fill)
                 .into_element(),

@@ -60,10 +60,7 @@ pub(crate) struct SystemTransports;
 impl TransportFactory for SystemTransports {
     fn transport(&self, uri: &str, _backend: Aria2Status) -> Box<dyn DownloadTransport> {
         if uri.trim().starts_with("magnet:") {
-            return Box::new(UnavailableTransport::new(
-                ARIA2C_BACKEND,
-                crate::i18n::tr(ARIA2C_INSTALL_HINT),
-            ));
+            return Box::new(UnavailableTransport::new(ARIA2C_BACKEND, torrent_hint()));
         }
         // Media sites serve a page, not the media; Files does not download
         // from them.
