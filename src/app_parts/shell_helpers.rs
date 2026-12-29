@@ -37,8 +37,16 @@ impl App {
                 downloads::DestinationDecision::Granted { id, admitted_hint } => {
                     granted = true;
                     self.publish_download(id);
-                    if self.add_download_submitting() == Some(id) {
-                        self.model.shared.downloads.add = None;
+                    if self.add_download_submitting() == Some(id)
+                        && let Some(old) = self
+                            .model
+                            .shared
+                            .downloads
+                            .add
+                            .take()
+                            .and_then(|draft| draft.replacing)
+                    {
+                        let _ = self.remove_failed_downloads(Some(old));
                     }
                     // With existing debt or refusal, leave the hint unpublished;
                     // the download still starts.

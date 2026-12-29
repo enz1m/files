@@ -1995,3 +1995,5 @@ files-archive-preview-error = このアーカイブを読み込めませんで�
 files-archive-preview-limit = 最初の { $count } 件を表示しています
 files-remove-location-future = 「{ $name }」を切断し、保存済みのパスワードを削除します。サーバー上のファイルは残ります。
 files-scan-duration = 数秒かかることがあります。
+files-edit-address = アドレスを編集
+files-download-unreachable = { $name } に接続できません。アドレスまたは接続を確認してください。

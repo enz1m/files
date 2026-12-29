@@ -1999,3 +1999,5 @@ files-archive-preview-error = এই আর্কাইভটি পড়া �
 files-archive-preview-limit = প্রথম { $count }টি উপাদান দেখানো হচ্ছে
 files-remove-location-future = ফাইলস “{ $name }” সংযোগ বিচ্ছিন্ন করবে এবং সংরক্ষিত পাসওয়ার্ড ভুলে যাবে। ফাইলগুলো সার্ভারেই থাকবে।
 files-scan-duration = এতে কয়েক সেকেন্ড লাগতে পারে।
+files-edit-address = ঠিকানা সম্পাদনা করুন
+files-download-unreachable = { $name }-এ পৌঁছানো যায়নি। ঠিকানা বা সংযোগ পরীক্ষা করুন।

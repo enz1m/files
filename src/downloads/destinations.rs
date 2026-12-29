@@ -323,6 +323,36 @@ impl DownloadsState {
 
     // Reserves the granted local path before admitting the source to the queue.
     // Leaves `last_destination_uri` alone; the reducer applies the hint.
+    pub(crate) fn reserve_retry(&mut self, id: DownloadId) -> bool {
+        if self.owned_http_partials.contains_key(&id.0)
+            || self
+                .uris
+                .get(&id.0)
+                .is_some_and(|uri| is_torrent_source(uri))
+        {
+            return true;
+        }
+        let Some(grant) = self.destinations.destination(id) else {
+            return false;
+        };
+        match grant.reserve_file() {
+            Ok(reservation) => {
+                self.owned_http_partials
+                    .insert(id.0, reservation.path().to_owned());
+                self.http_cleanup_authorities.insert(id.0, reservation);
+                self.validators.remove(&id.0);
+                true
+            }
+            Err(error) => {
+                self.errors.insert(
+                    id.0,
+                    io_failure_reason(IoFailureCategory::classify(&error)).to_owned(),
+                );
+                false
+            }
+        }
+    }
+
     fn admit_granted(&mut self, id: DownloadId) -> Result<Option<String>, String> {
         let source = self.pending_sources.remove(&id.0).ok_or_else(|| {
             crate::i18n::tr("The save request no longer has a download source").to_owned()

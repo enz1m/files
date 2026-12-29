@@ -71,7 +71,13 @@ impl DownloadsState {
         self.torrent_stages.remove(&id.0);
         self.torrent_shared_stages.remove(&id.0);
         self.torrent_output_dirs.remove(&id.0);
-        self.errors.remove(&id.0);
+        if !self
+            .queue
+            .get(id)
+            .is_some_and(|row| row.phase == Phase::Failed)
+        {
+            self.errors.remove(&id.0);
+        }
         self.cleanup_error = None;
         self.settle_cleanup(id, attempt);
         self.cleanup_slots.remove(&id.0);
@@ -327,7 +333,6 @@ impl DownloadsState {
         self.errors.remove(&id.0);
         self.controls.remove(&id.0);
         self.torrent_shared_stages.remove(&id.0);
-        self.http_cleanup_authorities.remove(&id.0);
         self.publication_debts.remove(&id.0);
         true
     }
@@ -359,7 +364,27 @@ impl DownloadsState {
                     self.set_backend(Aria2Status::Absent);
                     self.errors.remove(&id.0);
                 } else {
-                    self.errors.insert(id.0, error.message());
+                    let message = match error {
+                        TransferError::Transport {
+                            category: TransportCategory::Other | TransportCategory::Timeout,
+                            ..
+                        } if let Some(host) = self
+                            .uris
+                            .get(&id.0)
+                            .filter(|uri| !is_torrent_source(uri))
+                            .and_then(|uri| {
+                                glib::Uri::parse(uri, glib::UriFlags::ENCODED_QUERY).ok()
+                            })
+                            .and_then(|uri| uri.host()) =>
+                        {
+                            crate::i18n::format(
+                                "files-download-unreachable",
+                                &[("name", host.to_string())],
+                            )
+                        }
+                        _ => error.message(),
+                    };
+                    self.errors.insert(id.0, message);
                 }
                 self.controls.remove(&id.0);
                 // Stage/output authority stays for CleanupSlot submission.

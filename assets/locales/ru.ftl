@@ -2007,3 +2007,5 @@ files-archive-preview-error = Не удалось прочитать этот а
 files-archive-preview-limit = Показаны первые { $count } элементов
 files-remove-location-future = Приложение «Файлы» отключит «{ $name }» и забудет сохранённый пароль. Файлы останутся на сервере.
 files-scan-duration = Это может занять несколько секунд.
+files-edit-address = Изменить адрес
+files-download-unreachable = Не удалось подключиться к { $name }. Проверьте адрес или соединение.

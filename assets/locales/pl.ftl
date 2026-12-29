@@ -2064,3 +2064,5 @@ files-archive-preview-error = Nie udało się odczytać tego archiwum.
 files-archive-preview-limit = Wyświetlanie pierwszych { $count } elementów
 files-remove-location-future = Pliki rozłączą „{ $name }” i usuną zapisane hasło. Pliki pozostaną na serwerze.
 files-scan-duration = Może to potrwać kilka sekund.
+files-edit-address = Edytuj adres
+files-download-unreachable = Nie można połączyć się z { $name }. Sprawdź adres lub połączenie.

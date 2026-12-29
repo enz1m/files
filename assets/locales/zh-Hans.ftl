@@ -1995,3 +1995,5 @@ files-archive-preview-error = 无法读取此归档。
 files-archive-preview-limit = 正在显示前 { $count } 项
 files-remove-location-future = “文件”将断开与“{ $name }”的连接并忘记已保存的密码。服务器上的文件将保留。
 files-scan-duration = 这可能需要几秒钟。
+files-edit-address = 编辑地址
+files-download-unreachable = 无法连接到 { $name }。请检查地址或网络连接。

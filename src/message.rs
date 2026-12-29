@@ -920,6 +920,7 @@ pub(crate) enum Msg {
     // The `aria2c` probe returned.
     Aria2Probed(crate::downloads::Aria2cProbeResult),
     ShowAddDownload,
+    EditDownloadAddress(enzui_core::download::DownloadId),
     // Close the Add-download dialog without adding anything.
     CloseAddDownload,
     AddDownloadUrlChanged(String),

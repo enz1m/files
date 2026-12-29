@@ -1999,3 +1999,5 @@ files-archive-preview-error = यह संग्रह पढ़ा नही�
 files-archive-preview-limit = पहले { $count } आइटम दिखाए जा रहे हैं
 files-remove-location-future = फ़ाइलें “{ $name }” का कनेक्शन हटाकर सहेजा पासवर्ड भूल जाएगा। फ़ाइलें सर्वर पर रहेंगी।
 files-scan-duration = इसमें कुछ सेकंड लग सकते हैं।
+files-edit-address = पता बदलें
+files-download-unreachable = { $name } से संपर्क नहीं हुआ। पता या कनेक्शन जाँचें।

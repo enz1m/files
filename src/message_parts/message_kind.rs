@@ -354,6 +354,7 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::RetryDownloadSettings => "RetryDownloadSettings",
             Self::RetireDownloadSettings => "RetireDownloadSettings",
             Self::Aria2Probed(..) => "Aria2Probed",
+            Self::EditDownloadAddress(..) => "EditDownloadAddress",
             Self::ShowAddDownload => "ShowAddDownload",
             Self::CloseAddDownload => "CloseAddDownload",
             Self::AddDownloadUrlChanged(..) => "AddDownloadUrlChanged",

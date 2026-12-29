@@ -49,9 +49,7 @@ pub(crate) const SHOW_IN_FOLDER_LABEL: &str = "Show in Folder";
 // The stable id of the list's scrollable.
 pub(crate) const DOWNLOADS_LIST_ID: &str = "files-app-downloads-list";
 
-// One row's fixed height: two text lines beside a 24 px file icon, with room
-// for the toolbar-icon hit targets. Uniform, so the virtual list's pitch is
-// exact and every row's columns sit on the same grid.
+// Every row shares the virtual list pitch, including wrapped failures.
 pub(crate) const ROW_HEIGHT: f32 = 56.0;
 
 // The file-type glyph at the start of a row.
@@ -67,8 +65,7 @@ const PROGRESS_MAX: f32 = 200.0;
 // for live work only.
 const BAR_HEIGHT: f32 = 6.0;
 
-// Most actions any phase offers at once (pause or resume, then cancel).
-const ACTION_SLOTS: f32 = 2.0;
+const ACTION_SLOTS: f32 = 3.0;
 
 pub(crate) fn progress_column_width(content_width: f32) -> f32 {
     (content_width * PROGRESS_SHARE).clamp(PROGRESS_MIN, PROGRESS_MAX)
@@ -185,7 +182,13 @@ pub(crate) fn view<'a>(
             .into()
         }
         None => {
+            let row_height = if content_width < 620.0 && state.failed_count() > 0 {
+                80.0
+            } else {
+                ROW_HEIGHT
+            };
             let columns = Columns {
+                row_height,
                 progress: progress_column_width(content_width - 2.0 * inset),
                 actions: actions_column_width(theme),
                 inset,
@@ -195,10 +198,10 @@ pub(crate) fn view<'a>(
                 len: state.downloads().count() as u64,
             });
             let list =
-                enz_virtual_list(ProviderHandle::Owned(provider), ROW_HEIGHT, move |_, id| {
+                enz_virtual_list(ProviderHandle::Owned(provider), row_height, move |_, id| {
                     match state.queue.get(*id) {
                         Some(download) => download_row(state, download, theme, columns),
-                        None => Space::new().height(Length::Fixed(ROW_HEIGHT)).into(),
+                        None => Space::new().height(Length::Fixed(row_height)).into(),
                     }
                 })
                 .scroll_offset(model.downloads_scroll_y)
@@ -230,6 +233,7 @@ pub(crate) fn view<'a>(
 
 #[derive(Debug, Clone, Copy)]
 struct Columns {
+    row_height: f32,
     progress: f32,
     actions: f32,
     inset: f32,
@@ -272,7 +276,7 @@ pub(crate) fn status_line(
         Phase::Queued if download.received == 0 => (word, TextTone::Muted),
         Phase::Queued | Phase::Paused => (pair(bytes, word), TextTone::Muted),
         Phase::Failed => match state.error_of(download.id) {
-            Some(error) => (pair(word, error.to_owned()), TextTone::Danger),
+            Some(error) => (error.to_owned(), TextTone::Danger),
             None => (word, TextTone::Danger),
         },
         Phase::Complete => (
@@ -359,11 +363,22 @@ fn download_row<'a>(
             .size(TextSize::Body)
             .single_line_elided()
             .full_width(),
-        enz_text(status)
-            .size(TextSize::Caption)
-            .tone(tone)
-            .single_line_elided()
-            .full_width(),
+        {
+            let line = enz_text(status)
+                .size(TextSize::Caption)
+                .tone(tone)
+                .full_width();
+            if download.phase == Phase::Failed {
+                line.wrapping(iced::widget::text::Wrapping::WordOrGlyph)
+                    .lines(if columns.row_height > ROW_HEIGHT {
+                        3
+                    } else {
+                        2
+                    })
+            } else {
+                line.single_line_elided()
+            }
+        },
     ]
     .spacing(theme.spacing.space1)
     .width(Length::Fill);
@@ -381,6 +396,15 @@ fn download_row<'a>(
     let mut actions = row![]
         .spacing(theme.spacing.xs())
         .align_y(Alignment::Center);
+    if state.failed_address(id).is_some() {
+        actions = actions.push(action_button(
+            id,
+            "pencil",
+            "edit",
+            crate::i18n::format("files-edit-address", &[]),
+            Msg::EditDownloadAddress(id),
+        ));
+    }
     for action in download.actions() {
         let key = match action {
             DownloadAction::Pause => "pause",
@@ -444,7 +468,7 @@ fn download_row<'a>(
     .semantics();
     SemanticsContainer::new(
         container(body)
-            .height(Length::Fixed(ROW_HEIGHT))
+            .height(Length::Fixed(columns.row_height))
             .padding(Padding::from([0.0, columns.inset]))
             .align_y(Alignment::Center)
             .width(Length::Fill),

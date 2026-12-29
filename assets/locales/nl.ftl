@@ -1998,3 +1998,5 @@ files-archive-preview-error = Dit archief kon niet worden gelezen.
 files-archive-preview-limit = De eerste { $count } items worden getoond
 files-remove-location-future = Bestanden verbreekt de verbinding met ‘{ $name }’ en vergeet het opgeslagen wachtwoord. De bestanden blijven op de server.
 files-scan-duration = Dit kan enkele seconden duren.
+files-edit-address = Adres bewerken
+files-download-unreachable = Kan { $name } niet bereiken. Controleer het adres of je verbinding.

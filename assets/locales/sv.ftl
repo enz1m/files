@@ -1998,3 +1998,5 @@ files-archive-preview-error = Det gick inte att läsa arkivet.
 files-archive-preview-limit = Visar de första { $count } objekten
 files-remove-location-future = Filer kopplar från ”{ $name }” och glömmer det sparade lösenordet. Filerna finns kvar på servern.
 files-scan-duration = Det kan ta några sekunder.
+files-edit-address = Redigera adress
+files-download-unreachable = Det gick inte att nå { $name }. Kontrollera adressen eller anslutningen.

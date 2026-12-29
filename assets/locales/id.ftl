@@ -1995,3 +1995,5 @@ files-archive-preview-error = Arsip ini tidak dapat dibaca.
 files-archive-preview-limit = Menampilkan { $count } item pertama
 files-remove-location-future = Berkas akan memutus “{ $name }” dan melupakan kata sandi tersimpan. Berkas tetap di server.
 files-scan-duration = Ini mungkin memerlukan beberapa detik.
+files-edit-address = Edit alamat
+files-download-unreachable = Tidak dapat menjangkau { $name }. Periksa alamat atau koneksi Anda.

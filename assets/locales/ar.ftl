@@ -2058,3 +2058,5 @@ files-archive-preview-error = تعذرت قراءة هذا الأرشيف.
 files-archive-preview-limit = عرض أول { $count } عنصر
 files-remove-location-future = سيفصل تطبيق الملفات الاتصال بـ «{ $name }» وينسى كلمة المرور المحفوظة. ستبقى الملفات على الخادم.
 files-scan-duration = قد يستغرق هذا بضع ثوانٍ.
+files-edit-address = تعديل العنوان
+files-download-unreachable = تعذر الوصول إلى { $name }. تحقق من العنوان أو الاتصال.

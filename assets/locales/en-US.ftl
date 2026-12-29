@@ -2003,3 +2003,5 @@ files-clear-failed-downloads = Clear failed downloads
 files-remove-failed-download = Remove download
 files-remove-location-future = Files will disconnect “{ $name }” and forget its saved password. The files on the server stay there.
 files-scan-duration = This can take a few seconds.
+files-edit-address = Edit address
+files-download-unreachable = Couldn’t reach { $name }. Check the address or your connection.

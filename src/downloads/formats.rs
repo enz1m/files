@@ -113,6 +113,7 @@ pub(crate) fn is_known_service_url(uri: &str) -> bool {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AddDownloadState {
     pub(crate) url: String,
+    pub(crate) replacing: Option<DownloadId>,
     pub(crate) advanced_open: bool,
     pub(crate) speed_limit_kib: String,
     pub(crate) destination_hint: PathBuf,
@@ -132,6 +133,7 @@ impl AddDownloadState {
     pub(crate) fn new(destination_hint: PathBuf, speed_limit_kib: u32) -> Self {
         Self {
             url: String::new(),
+            replacing: None,
             advanced_open: false,
             speed_limit_kib: speed_limit_kib.to_string(),
             destination_hint,

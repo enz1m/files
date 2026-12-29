@@ -1998,3 +1998,5 @@ files-archive-preview-error = Az archívum nem olvasható.
 files-archive-preview-limit = Az első { $count } elem látható
 files-remove-location-future = A Fájlok bontja a kapcsolatot ezzel: „{ $name }”, és elfelejti a mentett jelszót. A fájlok a kiszolgálón maradnak.
 files-scan-duration = Ez néhány másodpercig tarthat.
+files-edit-address = Cím szerkesztése
+files-download-unreachable = { $name } nem érhető el. Ellenőrizze a címet vagy a kapcsolatot.

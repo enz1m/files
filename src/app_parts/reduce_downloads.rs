@@ -443,7 +443,8 @@ impl App {
         }
         // Retry is refused before queue mutation while cleanup is unresolved.
         if action == enzui_core::download::DownloadAction::Retry
-            && !self.model.shared.downloads.can_retry(id)
+            && (!self.model.shared.downloads.can_remove_failed(id)
+                || !self.model.shared.downloads.reserve_retry(id))
         {
             return Task::none();
         }
@@ -548,8 +549,21 @@ impl App {
                 enzui_core::download::transfer::TransferOutcome::Paused { .. }
             );
         if cleanup_allowed {
-            // Stage cleanup is captured before `record_outcome`.
-            if let Some(stage_job) = self.model.shared.downloads.stage_cleanup_job(id, attempt) {
+            let downloads = &mut self.model.shared.downloads;
+            let job = if matches!(
+                outcome,
+                enzui_core::download::transfer::TransferOutcome::Failed {
+                    bytes_on_disk: 0,
+                    ..
+                }
+            ) && downloads.accepts_attempt(id, attempt)
+                && downloads.destination(id).is_some()
+            {
+                downloads.paused_cleanup_job(id)
+            } else {
+                downloads.stage_cleanup_job(id, attempt)
+            };
+            if let Some(stage_job) = job {
                 match self.model.shared.downloads.hold_cleanup(stage_job) {
                     Ok(()) | Err(downloads::HoldRefusal::AlreadyHeld) => {}
                     Err(downloads::HoldRefusal::Conflict) => {}

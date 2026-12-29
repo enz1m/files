@@ -1998,3 +1998,5 @@ files-archive-preview-error = Impossible de lire cette archive.
 files-archive-preview-limit = Affichage des { $count } premiers éléments
 files-remove-location-future = Fichiers déconnectera « { $name } » et oubliera le mot de passe enregistré. Les fichiers resteront sur le serveur.
 files-scan-duration = Cela peut prendre quelques secondes.
+files-edit-address = Modifier l’adresse
+files-download-unreachable = Impossible de joindre { $name }. Vérifiez l’adresse ou votre connexion.

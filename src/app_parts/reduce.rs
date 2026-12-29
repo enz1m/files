@@ -754,6 +754,24 @@ impl App {
             Msg::RetryDownloadSettings => self.aux_retry_download_settings(message),
             Msg::RetireDownloadSettings => self.aux_retire_download_settings(message),
             Msg::Aria2Probed(..) => self.aux_aria2_probed(message),
+            Msg::EditDownloadAddress(id) => {
+                if self.model.shared.downloads.add.is_none()
+                    && let Some(url) = self
+                        .model
+                        .shared
+                        .downloads
+                        .failed_address(id)
+                        .map(str::to_owned)
+                {
+                    let task = self.reduce_show_add_download(Msg::ShowAddDownload);
+                    if let Some(add) = &mut self.model.shared.downloads.add {
+                        add.url = url;
+                        add.replacing = Some(id);
+                    }
+                    return task;
+                }
+                Task::none()
+            }
             Msg::ShowAddDownload => self.aux_show_add_download(message),
             Msg::CloseAddDownload => self.aux_close_add_download(message),
             Msg::AddDownloadUrlChanged(..) => self.aux_add_download_url_changed(message),

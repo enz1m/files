@@ -136,3 +136,31 @@ fn portal_selected_existing_file_is_not_claimed_or_overwritten() {
     assert!(state.promote().is_empty());
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn failed_download_cleanup_refuses_a_replacement_and_retry_requires_a_free_name() {
+    use enzui_core::portal::{PortalResponse, backend::BackendReply};
+    let root = TempDir::new("download-reservation");
+    let path = root.0.join("report.txt");
+    let mut backend = MockBackend::new();
+    backend.script(BackendReply {
+        response: PortalResponse::Success,
+        uris: vec![format!("file://{}", path.display())],
+    });
+    let mut state = ready();
+    state.set_destination_backend(Box::new(backend));
+    let id = state
+        .request_destination("https://example.invalid/report.txt")
+        .unwrap();
+    state.pump_destinations();
+    let job = state.paused_cleanup_job(id).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    std::fs::write(&path, "replacement").unwrap();
+    let _ = job.http_reservation.unwrap().remove_if_reserved();
+    state.finish_paused_cleanup(id, job.attempt);
+    assert!(!state.reserve_retry(id));
+    assert_eq!(std::fs::read(&path).unwrap(), b"replacement");
+    std::fs::remove_file(&path).unwrap();
+    assert!(state.reserve_retry(id));
+    assert_eq!(std::fs::metadata(path).unwrap().len(), 0);
+}

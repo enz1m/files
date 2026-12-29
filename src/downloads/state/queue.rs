@@ -77,8 +77,6 @@ impl DownloadsState {
         self.names.get(&id.0).map_or("", String::as_str)
     }
 
-    // The originating URI for a download. The panel renders its derived name.
-
     // The downloads to render, in admission order.
     pub(crate) fn downloads(&self) -> impl Iterator<Item = &Download> {
         self.queue.iter()
@@ -88,6 +86,12 @@ impl DownloadsState {
         self.downloads()
             .filter(|row| row.phase == Phase::Failed)
             .count()
+    }
+
+    pub(crate) fn failed_address(&self, id: DownloadId) -> Option<&str> {
+        let uri = self.uris.get(&id.0)?;
+        (self.can_remove_failed(id) && (uri.starts_with("https://") || uri.starts_with("http://")))
+            .then_some(uri)
     }
 
     pub(crate) fn can_remove_failed(&self, id: DownloadId) -> bool {
