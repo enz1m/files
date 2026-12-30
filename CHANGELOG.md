@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.53 — 2026-12-30
+
+- Apps can keep working with the files you opened in them. The first window uses your chosen light or dark colors immediately. The app also redraws more reliably with software rendering.
+
 ## 0.1.52 — 2026-12-29
 
 - The system disk appears once under Computer. When you correct a failed download and start it again, the old error message goes away.
