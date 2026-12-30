@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.55 — 2026-12-30
+
+- Moving files between server shares now removes the originals after the copies are verified. Downloading many small files from a server is faster.
+
 ## 0.1.54 — 2026-12-30
 
 - Open server folders now refresh every five seconds.
