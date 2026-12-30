@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.54" date="2026-12-30">
+      <description><p>Open server folders now refresh every five seconds.</p></description>
+    </release>
     <release version="0.1.53" date="2026-12-30">
       <description><p>Apps can keep working with the files you opened in them. The first window uses your chosen light or dark colors immediately. The app also redraws more reliably with software rendering.</p></description>
     </release>

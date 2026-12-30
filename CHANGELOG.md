@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.54 — 2026-12-30
+
+- Open server folders now refresh every five seconds.
+
 ## 0.1.53 — 2026-12-30
 
 - Apps can keep working with the files you opened in them. The first window uses your chosen light or dark colors immediately. The app also redraws more reliably with software rendering.
