@@ -33,6 +33,34 @@ struct Removal {
     destination: EntryIdentity,
 }
 
+fn move_destination(path: &Path, smb: bool) -> io::Result<EntryIdentity> {
+    use rustix::fs::{AtFlags, CWD, StatxFlags, makedev, statx};
+
+    if !smb {
+        return Ok(EntryIdentity::of(&path.symlink_metadata()?));
+    }
+    // CIFS can cache the last write time after we restore the source date.
+    // Ask the server for the identity both before publication and after the flush.
+    let fields = StatxFlags::TYPE | StatxFlags::INO | StatxFlags::SIZE | StatxFlags::MTIME;
+    let stat = statx(
+        CWD,
+        path,
+        AtFlags::SYMLINK_NOFOLLOW | AtFlags::STATX_FORCE_SYNC,
+        fields,
+    )?;
+    let kind = u32::from(stat.stx_mode) & libc::S_IFMT;
+    if !StatxFlags::from_bits_retain(stat.stx_mask).contains(fields) || kind != libc::S_IFREG {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(EntryIdentity {
+        dev: makedev(stat.stx_dev_major, stat.stx_dev_minor),
+        ino: stat.stx_ino,
+        kind,
+        size: stat.stx_size,
+        modified: (stat.stx_mtime.tv_sec, i64::from(stat.stx_mtime.tv_nsec)),
+    })
+}
+
 impl SmallCopies {
     pub(crate) fn new(dst: &Path, mode: crate::conflict::ClipMode) -> io::Result<Self> {
         Ok(Self {
@@ -140,12 +168,16 @@ impl SmallCopies {
             let removal = if self.moving {
                 let mut source = CopiedSources::default();
                 source.record(src, &read);
+                let destination = move_destination(&entry, self.network.smb)?;
+                if destination.size != read.len() {
+                    return Err(io::ErrorKind::InvalidData.into());
+                }
                 Some(Removal {
                     index,
                     src: src.to_owned(),
                     dst: dst.to_owned(),
                     source,
-                    destination: EntryIdentity::of(&entry.symlink_metadata()?),
+                    destination,
                 })
             } else {
                 None
@@ -187,10 +219,8 @@ impl SmallCopies {
             if let Err(error) = flushed {
                 self.failures
                     .push((item.index, transfer_error(error.into())));
-            } else if !item
-                .dst
-                .symlink_metadata()
-                .is_ok_and(|metadata| EntryIdentity::of(&metadata) == item.destination)
+            } else if !move_destination(&item.dst, self.network.smb)
+                .is_ok_and(|identity| identity == item.destination)
                 || item.source.remove_from(&item.src).is_err()
             {
                 self.failures
@@ -398,4 +428,52 @@ fn failed_download_keeps_the_next_file_in_its_own_slot() {
         Some(ItemOutcome::Copied)
     ));
     assert_eq!(std::fs::read(dst.join("b")).unwrap(), b"complete");
+}
+
+#[test]
+fn move_rechecks_both_names_after_publication() {
+    use std::fs::{File, write};
+    use std::time::{Duration, UNIX_EPOCH};
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut batch = SmallCopies::new(dir.path(), crate::conflict::ClipMode::Cut).unwrap();
+    batch.network.smb = true;
+    for index in 0..3 {
+        let src = dir.path().join(format!("src{index}"));
+        let dst = dir.path().join(format!("dst{index}"));
+        let stage = dir.path().join("stage");
+        write(&src, b"copy").unwrap();
+        write(&stage, b"copy").unwrap();
+        let mut source = CopiedSources::default();
+        source.record(&src, &src.symlink_metadata().unwrap());
+        let destination = move_destination(&stage, true).unwrap();
+        assert_eq!(
+            destination,
+            EntryIdentity::of(&stage.symlink_metadata().unwrap())
+        );
+        std::fs::rename(stage, &dst).unwrap();
+        if index != 0 {
+            let changed = if index == 1 { &src } else { &dst };
+            write(changed, b"edit").unwrap();
+            File::open(changed)
+                .unwrap()
+                .set_modified(UNIX_EPOCH + Duration::from_secs(60))
+                .unwrap();
+        }
+        batch.removals.push(Removal {
+            index,
+            src,
+            dst,
+            source,
+            destination,
+        });
+    }
+    batch.finish_moves();
+    assert!(!dir.path().join("src0").exists());
+    assert_eq!(std::fs::read(dir.path().join("src1")).unwrap(), b"edit");
+    assert_eq!(std::fs::read(dir.path().join("src2")).unwrap(), b"copy");
+    assert_eq!(
+        batch.failures.iter().map(|f| f.0).collect::<Vec<_>>(),
+        [1, 2]
+    );
 }
