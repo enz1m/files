@@ -4,6 +4,7 @@
 
 mod about;
 mod activity;
+mod app_access;
 mod archive;
 mod atomic_publish;
 #[cfg(feature = "center")]

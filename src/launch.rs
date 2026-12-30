@@ -63,6 +63,43 @@ impl LaunchSpec {
         })
     }
 
+    // This launch and its target, with files a sandboxed app can keep.
+    fn lasting(&self, path: &Path) -> std::io::Result<(Vec<OsString>, PathBuf)> {
+        use crate::app_access::{self, Target};
+        let kept = || Ok((self.args.clone(), path.to_path_buf()));
+        // URI launches and custom commands do not export local files.
+        if self.program != "gio" || !path.is_absolute() {
+            return kept();
+        }
+        let (desktop, extra) = match self.args().split_first() {
+            Some((verb, [file, rest @ ..])) if verb == "launch" => {
+                (Some(PathBuf::from(file)), rest)
+            }
+            Some((verb, [])) if verb == "open" => (None, &[][..]),
+            _ => return kept(),
+        };
+        let target = Target::select(path)?;
+        let Some(desktop) = desktop.or_else(|| app_access::default_desktop_file(&target.path))
+        else {
+            target.verify()?;
+            return Ok((self.args.clone(), target.path));
+        };
+        let mut launch = Self::installed_handler(&desktop);
+        let Some(app) = app_access::sandboxed_app(&desktop) else {
+            target.verify()?;
+            launch.args.extend_from_slice(extra);
+            return Ok((launch.args, target.path));
+        };
+        let mut files = extra
+            .iter()
+            .map(|p| Target::select(Path::new(p)))
+            .collect::<std::io::Result<Vec<_>>>()?;
+        files.push(target);
+        let mut paths = app_access::lasting(&app, &files)?;
+        let target = paths.pop().expect("the launch has a target");
+        Ok((launch.with_files(paths).args, target))
+    }
+
     pub(crate) fn program(&self) -> &str {
         &self.program
     }
@@ -230,19 +267,31 @@ impl OpenLauncher for ProcessLauncher {
         }
         let program = spec.program();
         // Args and the target stay separate `OsString`s; nothing is re-split.
-        let result = self.search.resolve(program).map(|exe| {
+        let Some(exe) = self.search.resolve(program) else {
+            return Self::finish(program, path, None);
+        };
+        let result = {
             let folder = path
                 .parent()
                 .filter(|parent| parent.is_dir())
                 .map_or_else(|| PathBuf::from("/"), Path::to_path_buf);
+            let (args, target) = spec.lasting(path).map_err(|error| {
+                crate::i18n::format(
+                    "files-could-not-open-detail-fee436ad",
+                    &[
+                        ("arg0", path.to_string_lossy().into_owned()),
+                        ("detail", error.to_string()),
+                    ],
+                )
+            })?;
             let request = DetachedLaunch::new(exe, folder)
-                .args(spec.args().iter().cloned())
-                .arg(path.as_os_str().to_os_string())
+                .args(args)
+                .arg(target.into_os_string())
                 .envs(launch_environment(std::env::vars_os(), token))
                 .settle(LAUNCH_SETTLE);
             detached_launch::launch(&request)
-        });
-        Self::finish(program, path, result)
+        };
+        Self::finish(program, path, Some(result))
     }
 }
 

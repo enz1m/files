@@ -528,6 +528,8 @@ impl App {
                     .entries
                     .iter()
                     .find(|e| e.path == path)
+                    // A link may have a different extension from the file it opens.
+                    .filter(|e| e.kind != model::EntryKind::Symlink)
                     .and_then(|e| self.model.shared.mime_defaults.get(&e.mime).cloned())
             })
             .flatten();
