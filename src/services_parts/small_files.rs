@@ -3,7 +3,8 @@ use super::*;
 
 pub(super) const SMALL_FILE: u64 = 256 * 1024;
 pub(super) const BATCH_SIZE: usize = 500;
-pub(super) const NETWORK_WRITES: usize = 6;
+const NETWORK_WRITES: usize = 6;
+const NETWORK_READS: usize = 4;
 
 pub(super) fn smb_share(path: &Path) -> bool {
     rustix::fs::statfs(path).is_ok_and(|fs| matches!(fs.f_type as u32, 0xff534d42 | 0xfe534d42))
@@ -66,7 +67,8 @@ impl SmallCopies {
             {
                 return None;
             }
-            let current = dst.parent()?.metadata().ok()?;
+            let parent = dst.parent()?;
+            let current = parent.metadata().ok()?;
             let original = self.directory.metadata().ok()?;
             if self.moving && metadata.dev() == original.dev() {
                 return None;
@@ -74,6 +76,13 @@ impl SmallCopies {
             if (current.dev(), current.ino()) != (original.dev(), original.ino()) {
                 return None;
             }
+            self.network.download = (metadata.nlink() == 1
+                && metadata.dev() != original.dev()
+                && !following.is_empty()
+                && !self.network.smb
+                && !enzui_core::background_io::is_network_filesystem(parent)
+                && smb_share(src))
+            .then_some(metadata.dev());
         }
         if self.stage.is_none() {
             let path = marker_sibling(dst, "files-app-stage").ok()?;
@@ -84,11 +93,11 @@ impl SmallCopies {
         self.count += 1;
         let result = (|| {
             progress.check()?;
-            let read = if self.network.smb && !self.moving {
+            let read = if self.network.download.is_some() || self.network.smb && !self.moving {
                 let mut sources = std::iter::once((src, dst))
                     .chain(following.iter().map(|(a, b)| (a.as_path(), b.as_path())))
                     .skip(self.network.jobs.len());
-                while self.network.jobs.len() < NETWORK_WRITES {
+                while self.network.jobs.len() < self.network.limit() {
                     let Some((path, target)) = sources.next() else {
                         break;
                     };
@@ -97,7 +106,10 @@ impl SmallCopies {
                         && (pos.is_multiple_of(BATCH_SIZE)
                             || target.parent() != dst.parent()
                             || !path.symlink_metadata().is_ok_and(|m| {
-                                m.is_file() && m.len() <= SMALL_FILE && m.nlink() == 1
+                                m.is_file()
+                                    && m.len() <= SMALL_FILE
+                                    && m.nlink() == 1
+                                    && self.network.accepts(&m)
                             }))
                     {
                         break;
@@ -226,6 +238,8 @@ impl SmallCopies {
 // writes inside the private stage can overlap. Join before removing it.
 pub(super) struct NetworkWrites {
     pub(super) smb: bool,
+    // Only overlap downloads from the SMB device where this batch began.
+    pub(super) download: Option<u64>,
     jobs: std::collections::VecDeque<Writer>,
     idle: Vec<Writer>,
 }
@@ -244,7 +258,7 @@ impl Writer {
         let _ = self.thread.join();
     }
 
-    fn start() -> io::Result<Self> {
+    fn start(download: bool) -> io::Result<Self> {
         let (send, work) = std::sync::mpsc::channel::<Work>();
         let (done, result) = std::sync::mpsc::channel();
         let thread = std::thread::Builder::new().spawn(move || {
@@ -260,6 +274,12 @@ impl Writer {
                             batch,
                             Some(output),
                         )
+                    })
+                    .and_then(|metadata| {
+                        if download && dst.symlink_metadata()?.len() != metadata.len() {
+                            return Err(io::ErrorKind::UnexpectedEof.into());
+                        }
+                        Ok(metadata)
                     })
                     .map_err(|error| nested_transfer_error(&src, error));
                 if done.send(read.map(|metadata| (src, metadata))).is_err() {
@@ -287,9 +307,23 @@ impl NetworkWrites {
     pub(super) fn new(dst: &Path) -> Self {
         Self {
             smb: smb_share(dst),
+            download: None,
             jobs: Default::default(),
             idle: Vec::new(),
         }
+    }
+
+    pub(super) fn limit(&self) -> usize {
+        if self.smb {
+            NETWORK_WRITES
+        } else {
+            NETWORK_READS
+        }
+    }
+
+    pub(super) fn accepts(&self, metadata: &std::fs::Metadata) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        self.smb || self.download == Some(metadata.dev())
     }
 
     fn next(&mut self) -> Result<(PathBuf, std::fs::Metadata), String> {
@@ -308,7 +342,7 @@ impl NetworkWrites {
     ) -> io::Result<()> {
         let worker = match self.idle.pop() {
             Some(worker) => worker,
-            None => Writer::start()?,
+            None => Writer::start(self.download.is_some())?,
         };
         worker
             .send
@@ -332,4 +366,36 @@ impl NetworkWrites {
         }
         Ok(())
     }
+}
+
+#[test]
+fn failed_download_keeps_the_next_file_in_its_own_slot() {
+    use crate::conflict::{ClipMode, ItemOutcome};
+    use std::os::unix::fs::MetadataExt;
+    let root = tempfile::tempdir().unwrap();
+    let dst = root.path().join("target");
+    std::fs::create_dir(&dst).unwrap();
+    let missing = root.path().join("vanished");
+    let good = root.path().join("kept");
+    std::fs::write(&good, b"complete").unwrap();
+    let mut batch = SmallCopies::new(&dst, ClipMode::Copy).unwrap();
+    batch.network.download = Some(good.metadata().unwrap().dev());
+    let stage = CopyStage::create(dst.join(".stage")).unwrap();
+    for (slot, path) in [&missing, &good].into_iter().enumerate() {
+        batch
+            .network
+            .start(path, &stage.with_file_name(slot.to_string()), true, None)
+            .unwrap();
+    }
+    batch.stage = Some(stage);
+    let mut tick = || {};
+    let progress = CopyProgress::new(None, &mut tick);
+    let failed = batch.place(&missing, &dst.join("a"), &[], &progress);
+    assert!(matches!(failed, Some(ItemOutcome::Failed(s)) if s.contains("vanished")));
+    assert!(!dst.join("a").exists());
+    assert!(matches!(
+        batch.place(&good, &dst.join("b"), &[], &progress),
+        Some(ItemOutcome::Copied)
+    ));
+    assert_eq!(std::fs::read(dst.join("b")).unwrap(), b"complete");
 }

@@ -363,7 +363,7 @@ pub(crate) fn remove_copied_stage_report(path: &Path) -> String {
 #[path = "small_files.rs"]
 mod small_files;
 pub(crate) use small_files::SmallCopies;
-use small_files::{BATCH_SIZE, NETWORK_WRITES, NetworkWrites, SMALL_FILE, smb_share};
+use small_files::{BATCH_SIZE, NetworkWrites, SMALL_FILE, smb_share};
 
 pub(crate) struct CopyProgress<'a> {
     cancelled: Option<&'a dyn Fn() -> bool>,
@@ -419,7 +419,11 @@ pub(crate) fn copy_tree_into(
     progress: &mut CopyProgress<'_>,
     copied: &mut CopiedSources,
 ) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt;
     let mut pending = NetworkWrites::new(dst);
+    if !pending.smb && !enzui_core::background_io::is_network_filesystem(dst) && smb_share(src) {
+        pending.download = src.metadata().ok().map(|m| m.dev());
+    }
     copy_tree_entries(
         src,
         dst,
@@ -458,15 +462,20 @@ fn copy_tree_entries(
             let md = child_src.symlink_metadata().map_err(failed)?;
             Ok((child_src, child_dst, md))
         })();
-        if pending.smb
-            && let Ok((path, target, md)) = &entry
+        if let Ok((path, target, md)) = &entry
+            && pending.accepts(md)
             && md.is_file()
             && md.nlink() == 1
             && md.len() <= SMALL_FILE
         {
-            pending.finish(NETWORK_WRITES - 1, progress, copied)?;
+            pending.finish(pending.limit() - 1, progress, copied)?;
             if let Err(error) = new_copy_file(target).and_then(|output| {
-                pending.start(path, target, progress.ordinary_copy, Some(output))
+                pending.start(
+                    path,
+                    target,
+                    !pending.smb || progress.ordinary_copy,
+                    Some(output),
+                )
             }) {
                 pending.finish(0, progress, copied)?;
                 return Err(nested_transfer_error(path, error));
