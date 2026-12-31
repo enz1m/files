@@ -446,6 +446,11 @@ fn copy_tree_entries(
     pending: &mut NetworkWrites,
 ) -> Result<(), String> {
     use std::os::unix::fs::{FileTypeExt, MetadataExt};
+    let largest = if pending.large_downloads() && progress.ordinary_copy {
+        SHARED_FILE
+    } else {
+        SMALL_FILE
+    };
     let rd = std::fs::read_dir(src).map_err(|error| nested_transfer_error(src, error))?;
     for dent in rd {
         progress.check().map_err(transfer_error)?;
@@ -469,9 +474,12 @@ fn copy_tree_entries(
             && pending.accepts(md)
             && md.is_file()
             && md.nlink() == 1
-            && md.len() <= SMALL_FILE
+            && md.len() <= largest
         {
             pending.finish(pending.limit() - 1, progress, copied)?;
+            while !pending.has_room(md.len()) {
+                pending.finish(pending.len() - 1, progress, copied)?;
+            }
             if let Err(error) = new_copy_file(target).and_then(|output| {
                 pending.start(
                     path,
@@ -612,13 +620,45 @@ fn new_copy_file(dst: &Path) -> io::Result<std::fs::File> {
         .open(dst)
 }
 
+// A share answers "try again" for a moment after its server restarted.
 fn copy_file_with_links(
+    src: &Path,
+    dst: &Path,
+    progress: &CopyProgress<'_>,
+    mut links: Option<&mut HashMap<EntryIdentity, PathBuf>>,
+    batch: bool,
+    mut output: Option<std::fs::File>,
+) -> io::Result<std::fs::Metadata> {
+    let mut wrote = false;
+    let copied = copy_file_once(
+        src,
+        dst,
+        progress,
+        links.as_deref_mut(),
+        batch,
+        &mut output,
+        &mut wrote,
+    );
+    let local = || rustix::fs::statfs(src).is_ok_and(|fs| !is_smb(&fs));
+    match copied {
+        Err(error) if error.kind() == io::ErrorKind::WouldBlock && !wrote && !local() => {}
+        copied => return copied,
+    }
+    for _ in 0..10 {
+        progress.check()?;
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    copy_file_once(src, dst, progress, links, batch, &mut output, &mut wrote)
+}
+
+fn copy_file_once(
     src: &Path,
     dst: &Path,
     progress: &CopyProgress<'_>,
     links: Option<&mut HashMap<EntryIdentity, PathBuf>>,
     batch: bool,
-    output: Option<std::fs::File>,
+    output: &mut Option<std::fs::File>,
+    wrote: &mut bool,
 ) -> io::Result<std::fs::Metadata> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 
@@ -658,7 +698,7 @@ fn copy_file_with_links(
             Err(error) => return Err(error),
         }
     }
-    let mut dst_file = match output {
+    let mut dst_file = match output.take() {
         Some(file) => file,
         None => new_copy_file(dst)?,
     };
@@ -684,6 +724,7 @@ fn copy_file_with_links(
         Ok::<(), io::Error>(())
     })();
     if let Err(err) = result {
+        *wrote = dst_file.metadata().map_or(true, |copy| copy.len() != 0);
         if let Err(cleanup) = enzui_security::tempstage::remove_if_path_names_file(dst, &dst_file) {
             return Err(io::Error::other(format!(
                 "{}{}",

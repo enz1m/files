@@ -18,6 +18,33 @@ pub(super) fn smb_share(path: &Path) -> bool {
     rustix::fs::statfs(path).is_ok_and(|fs| is_smb(&fs))
 }
 
+// Anything but an error that concerns this one file or the local drive.
+fn connection_lost(error: &io::Error) -> bool {
+    use io::ErrorKind::{
+        AlreadyExists, InvalidData, InvalidInput, NotFound, PermissionDenied, StorageFull,
+        UnexpectedEof,
+    };
+    !matches!(
+        error.kind(),
+        AlreadyExists
+            | InvalidData
+            | InvalidInput
+            | NotFound
+            | PermissionDenied
+            | StorageFull
+            | UnexpectedEof
+    )
+}
+
+fn on_usb(path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    path.metadata().is_ok_and(|metadata| {
+        let (major, minor) = (libc::major(metadata.dev()), libc::minor(metadata.dev()));
+        std::fs::canonicalize(format!("/sys/dev/block/{major}:{minor}"))
+            .is_ok_and(|device| device.to_string_lossy().contains("/usb"))
+    })
+}
+
 // The answer to a rename can get lost with the connection. It was made if the
 // staged name is gone and a file of this length has the final one.
 fn renamed(entry: &Path, dst: &Path, len: u64) -> bool {
@@ -117,17 +144,9 @@ impl SmallCopies {
         let index = self.index;
         self.index += 1;
         let uploading = self.network.smb && !self.moving;
-        let largest = if uploading && !self.full {
-            SHARED_FILE
-        } else {
-            SMALL_FILE
-        };
         if self.network.jobs.is_empty() {
             let metadata = src.symlink_metadata().ok()?;
-            if !metadata.is_file()
-                || metadata.len() > largest
-                || (self.network.smb && metadata.nlink() != 1)
-            {
+            if !metadata.is_file() || (self.network.smb && metadata.nlink() != 1) {
                 return None;
             }
             let parent = dst.parent()?;
@@ -146,7 +165,12 @@ impl SmallCopies {
                 && !enzui_core::background_io::is_network_filesystem(parent)
                 && smb_share(src))
             .then_some(metadata.dev());
+            if metadata.len() > self.largest() {
+                return None;
+            }
         }
+        let largest = self.largest();
+        let downloading = self.network.download.is_some() && !self.moving;
         if self.stage.is_none() {
             let path = marker_sibling(dst, "files-app-stage").ok()?;
             self.stage = Some(CopyStage::create(path).ok()?);
@@ -154,7 +178,7 @@ impl SmallCopies {
         let stage = self.stage.as_ref()?;
         let entry = stage.with_file_name(self.count.to_string());
         self.count += 1;
-        // The share has already confirmed this file's data.
+        // This file's data is already saved.
         let mut confirmed = false;
         let mut received = false;
         let result = (|| {
@@ -173,7 +197,7 @@ impl SmallCopies {
                     if !self.network.jobs.is_empty()
                         && (!uploading && pos.is_multiple_of(BATCH_SIZE)
                             || target.parent() != dst.parent()
-                            || self.network.bytes() + size > BYTES_AT_ONCE
+                            || !self.network.has_room(size)
                             || !found.is_ok_and(|m| {
                                 m.is_file()
                                     && m.len() <= largest
@@ -184,7 +208,8 @@ impl SmallCopies {
                         break;
                     }
                     let name = stage.with_file_name(pos.to_string());
-                    // A photo is confirmed by the share before it gets its name.
+                    // A photo is saved, or confirmed by the share, before it
+                    // gets its name.
                     let batch = size <= SMALL_FILE;
                     if let Err(error) = self.network.start(path, &name, batch, None, size) {
                         if self.network.jobs.is_empty() {
@@ -240,7 +265,7 @@ impl SmallCopies {
             }
             if let Some(removal) = removal {
                 self.removals.push(removal);
-            } else if !confirmed {
+            } else if !(confirmed && uploading) {
                 self.copies.push(index);
             }
             Ok::<_, io::Error>(())
@@ -248,13 +273,31 @@ impl SmallCopies {
         // A server saves more slowly after a folder was deleted, so an upload
         // keeps its one stage, which each finished file leaves.
         if !uploading && self.count.is_multiple_of(BATCH_SIZE) {
-            self.network.jobs.drain(..).for_each(Writer::stop);
+            self.network.stop();
             self.stage = None;
             self.finish_moves();
         }
-        self.full |= result
+        let full = result
             .as_ref()
             .is_err_and(|error| error.kind() == io::ErrorKind::StorageFull);
+        self.network.lost |= self.network.download.is_some()
+            && !received
+            && !progress.interrupted.get()
+            && result.as_ref().is_err_and(connection_lost);
+        if downloading
+            && result.is_err()
+            && !received
+            && !progress.interrupted.get()
+            && (confirmed || full && !self.full)
+        {
+            // The files behind it may have taken the space it needs, so give
+            // that back and copy it on its own.
+            self.full |= full;
+            self.network.stop();
+            self.stage = None;
+            return None;
+        }
+        self.full |= full;
         if confirmed && !received && !progress.interrupted.get() && !self.full {
             // The connection may be back by now, so copy it on its own.
             return None;
@@ -270,6 +313,16 @@ impl SmallCopies {
             }
             Err(e) => ItemOutcome::Failed(transfer_error(e)),
         })
+    }
+
+    // The largest file that may be copied beside others.
+    fn largest(&self) -> u64 {
+        let overlap = self.network.smb || self.network.large_downloads();
+        if overlap && !self.moving && !self.full {
+            SHARED_FILE
+        } else {
+            SMALL_FILE
+        }
     }
 
     fn finish_moves(&mut self) {
@@ -300,7 +353,7 @@ impl SmallCopies {
         queue: &mut crate::conflict::ConflictQueue,
         flush: impl FnOnce(&std::fs::File) -> io::Result<()>,
     ) {
-        self.network.jobs.drain(..).for_each(Writer::stop);
+        self.network.stop();
         self.stage = None;
         self.finish_moves();
         // Clear items form the prefix of the queue, also after cancellation.
@@ -332,6 +385,9 @@ pub(super) struct NetworkWrites {
     pub(super) smb: bool,
     // Only overlap downloads from the SMB device where this batch began.
     pub(super) download: Option<u64>,
+    usb: bool,
+    // The connection broke, so the rest is downloaded one by one.
+    lost: bool,
     jobs: std::collections::VecDeque<Writer>,
     idle: Vec<Writer>,
 }
@@ -348,10 +404,7 @@ struct Writer {
 }
 
 impl Writer {
-    // A file still being copied is no longer wanted.
-    fn stop(self) {
-        self.stopped
-            .store(true, std::sync::atomic::Ordering::Relaxed);
+    fn join(self) {
         drop(self.send);
         let _ = self.thread.join();
     }
@@ -392,9 +445,8 @@ impl Writer {
 
 impl Drop for NetworkWrites {
     fn drop(&mut self) {
-        for worker in self.jobs.drain(..).chain(self.idle.drain(..)) {
-            worker.stop();
-        }
+        self.stop();
+        self.idle.drain(..).for_each(Writer::join);
     }
 }
 
@@ -403,6 +455,8 @@ impl NetworkWrites {
         Self {
             smb: smb_share(dst),
             download: None,
+            usb: on_usb(dst),
+            lost: false,
             jobs: Default::default(),
             idle: Vec::new(),
         }
@@ -411,6 +465,8 @@ impl NetworkWrites {
     pub(super) fn limit(&self) -> usize {
         if self.smb {
             NETWORK_WRITES
+        } else if self.lost {
+            1
         } else {
             NETWORK_READS
         }
@@ -419,6 +475,29 @@ impl NetworkWrites {
     pub(super) fn accepts(&self, metadata: &std::fs::Metadata) -> bool {
         use std::os::unix::fs::MetadataExt;
         self.smb || self.download == Some(metadata.dev())
+    }
+
+    // USB drives get one photo at a time.
+    pub(super) fn large_downloads(&self) -> bool {
+        self.download.is_some() && !self.usb && !self.lost
+    }
+
+    pub(super) fn has_room(&self, size: u64) -> bool {
+        self.jobs.is_empty() || self.bytes() + size <= BYTES_AT_ONCE
+    }
+
+    pub(super) fn len(&self) -> usize {
+        self.jobs.len()
+    }
+
+    // The files still being copied are no longer wanted. All of them hear it
+    // before the first one is waited for.
+    fn stop(&mut self) {
+        for job in &self.jobs {
+            job.stopped
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        self.jobs.drain(..).for_each(Writer::join);
     }
 
     fn bytes(&self) -> u64 {
@@ -505,6 +584,38 @@ fn failed_download_keeps_the_next_file_in_its_own_slot() {
         Some(ItemOutcome::Copied)
     ));
     assert_eq!(std::fs::read(dst.join("b")).unwrap(), b"complete");
+}
+
+#[test]
+fn a_photo_that_fails_beside_others_is_left_for_a_copy_on_its_own() {
+    use crate::conflict::{ClipMode, ItemOutcome};
+    use std::os::unix::fs::MetadataExt;
+    let root = tempfile::tempdir().unwrap();
+    let dst = root.path().join("target");
+    std::fs::create_dir(&dst).unwrap();
+    let photos = ["good", "vanished", "next"].map(|name| root.path().join(name));
+    std::fs::write(&photos[0], vec![7; 1024 * 1024]).unwrap();
+    std::fs::write(&photos[2], vec![7; 1024 * 1024]).unwrap();
+    let mut batch = SmallCopies::new(&dst, ClipMode::Copy).unwrap();
+    batch.network.download = Some(dst.metadata().unwrap().dev());
+    let stage = CopyStage::create(dst.join(".stage")).unwrap();
+    for (slot, path) in photos.iter().enumerate() {
+        let name = stage.with_file_name(slot.to_string());
+        let size = 1024 * 1024;
+        batch.network.start(path, &name, false, None, size).unwrap();
+    }
+    batch.stage = Some(stage);
+    let mut tick = || {};
+    let progress = CopyProgress::new(None, &mut tick);
+    let mut place = |index: usize| {
+        let name = dst.join(photos[index].file_name().unwrap());
+        batch.place(&photos[index], &name, &[], &progress)
+    };
+    assert!(matches!(place(0), Some(ItemOutcome::Copied)));
+    assert!(place(1).is_none());
+    let left = std::fs::read_dir(&dst).unwrap().map(|e| e.unwrap());
+    assert_eq!(left.map(|e| e.file_name()).collect::<Vec<_>>(), ["good"]);
+    assert_eq!(batch.copies, [0]);
 }
 
 #[test]
