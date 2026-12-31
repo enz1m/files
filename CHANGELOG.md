@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.56 — 2026-12-31
+
+- The Assistant shows which file it wants to change. Copying several selected photos to a server share is faster, and an interrupted copy is cleared up when the share is back. In a preview, the arrow keys show the next file. Files says why a typed location cannot open.
+
 ## 0.1.55 — 2026-12-30
 
 - Moving files between server shares now removes the originals after the copies are verified. Downloading many small files from a server is faster.
