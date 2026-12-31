@@ -370,6 +370,8 @@ pub(crate) struct CopyProgress<'a> {
     entry_copied: &'a mut dyn FnMut(),
     interrupted: std::cell::Cell<bool>,
     ordinary_copy: bool,
+    // The source is known to be on a share, which is slow to ask.
+    from_share: bool,
     // When set, nested FIFOs and sockets are recreated and device nodes are
     // left out and listed here instead of failing the copy.
     skipped_devices: Option<Vec<PathBuf>>,
@@ -385,6 +387,7 @@ impl<'a> CopyProgress<'a> {
             entry_copied,
             interrupted: std::cell::Cell::new(false),
             ordinary_copy: false,
+            from_share: false,
             skipped_devices: None,
         }
     }
@@ -625,7 +628,12 @@ fn copy_file_with_links(
         .open(src)?;
     // The kernel's SMB client fills what a file gained since its folder was
     // listed with zeros, unless its name is looked up after opening it.
-    let _ = std::fs::symlink_metadata(src);
+    let looked_up = std::fs::symlink_metadata(src);
+    let from_share =
+        progress.from_share || rustix::fs::fstatfs(&src_file).is_ok_and(|fs| is_smb(&fs));
+    if from_share {
+        looked_up?;
+    }
     let metadata = src_file.metadata()?;
     if !metadata.is_file()
         || output.is_some() && (metadata.len() > SHARED_FILE || metadata.nlink() != 1)
@@ -661,7 +669,13 @@ fn copy_file_with_links(
         {
             return Err(io::Error::from_raw_os_error(libc::EFBIG));
         }
-        copy_file_data(&mut src_file, &mut dst_file, metadata.len(), progress)?;
+        copy_file_data(
+            &mut src_file,
+            &mut dst_file,
+            metadata.len(),
+            from_share,
+            progress,
+        )?;
         copy_access(&src_file, &dst_file, &metadata)?;
         dst_file.set_times(copied_times(&metadata))?;
         if !batch {
@@ -685,10 +699,17 @@ fn copy_file_with_links(
     Ok(metadata)
 }
 
+// The kernel's SMB client reads zeros where a file ended early on the server,
+// so only the server can tell. It is asked whenever someone seeks to the end.
+fn shrank(file: &std::fs::File, len: u64) -> io::Result<bool> {
+    Ok(rustix::fs::seek(file, rustix::fs::SeekFrom::End(0))? < len)
+}
+
 fn copy_file_data(
     src: &mut std::fs::File,
     dst: &mut std::fs::File,
     len: u64,
+    from_share: bool,
     progress: &CopyProgress<'_>,
 ) -> io::Result<()> {
     use rustix::fs::{SeekFrom, seek};
@@ -715,18 +736,25 @@ fn copy_file_data(
                     progress.check()?;
                     extent = data_extent(src, end, len)?;
                 }
+                if from_share && shrank(src, len)? {
+                    return Err(io::ErrorKind::UnexpectedEof.into());
+                }
                 dst.set_len(len)?;
                 return progress.check();
             }
         }
     }
-    let copied = if progress.cancelled.is_some() {
+    let copied = if from_share {
+        // What is added meanwhile, as to a log or a recording, stays out.
+        copy_bytes(src, dst, len, progress)?
+    } else if progress.cancelled.is_some() {
         copy_bytes(src, dst, u64::MAX, progress)?
     } else {
         io::copy(src, dst)?
     };
-    // Someone shortened the file during its upload.
-    if copied < len && rustix::fs::fstatfs(&*dst).is_ok_and(|fs| is_smb(&fs)) {
+    // Someone changed the file meanwhile, or the share stopped short.
+    let short = copied < len && rustix::fs::fstatfs(&*dst).is_ok_and(|fs| is_smb(&fs));
+    if short || from_share && (copied < len || shrank(src, len)?) {
         return Err(io::ErrorKind::UnexpectedEof.into());
     }
     progress.check()
@@ -1534,6 +1562,22 @@ mod paste_failure_tests {
             let mut buf = [0; 128];
             let size = fgetxattr(&copy, name, &mut buf[..]).unwrap();
             assert_eq!(&buf[..size], value);
+        }
+    }
+
+    #[test]
+    fn a_share_sends_exactly_what_it_promised_or_the_copy_fails() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("photo");
+        std::fs::write(&path, vec![7; 5000]).unwrap();
+        let mut tick = || {};
+        let progress = CopyProgress::new(None, &mut tick);
+        for (promised, whole) in [(5000, true), (6000, false), (4000, true)] {
+            let mut src = std::fs::File::open(&path).unwrap();
+            let mut dst = tempfile::tempfile().unwrap();
+            let copied = copy_file_data(&mut src, &mut dst, promised, true, &progress);
+            assert_eq!(copied.is_ok(), whole, "{promised}");
+            assert_eq!(dst.metadata().unwrap().len(), promised.min(5000));
         }
     }
 

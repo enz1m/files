@@ -364,23 +364,13 @@ impl Writer {
         let thread = std::thread::Builder::new().spawn(move || {
             let ended = || ended.load(std::sync::atomic::Ordering::Relaxed);
             while let Ok((src, dst, output, batch)) = work.recv() {
+                let mut tick = || {};
+                let mut progress = CopyProgress::new(Some(&ended), &mut tick);
+                progress.from_share = download;
                 let read = output
                     .map_or_else(|| new_copy_file(&dst), Ok)
                     .and_then(|output| {
-                        copy_file_with_links(
-                            &src,
-                            &dst,
-                            &CopyProgress::new(Some(&ended), &mut || {}),
-                            None,
-                            batch,
-                            Some(output),
-                        )
-                    })
-                    .and_then(|metadata| {
-                        if download && dst.symlink_metadata()?.len() != metadata.len() {
-                            return Err(io::ErrorKind::UnexpectedEof.into());
-                        }
-                        Ok(metadata)
+                        copy_file_with_links(&src, &dst, &progress, None, batch, Some(output))
                     })
                     .map_err(|error| {
                         io::Error::new(error.kind(), nested_transfer_error(&src, error))
