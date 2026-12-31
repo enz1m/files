@@ -466,6 +466,7 @@ pub(crate) struct Model {
 
     pub(crate) path_edit_active: bool,
     pub(crate) path_edit_draft: String,
+    pub(crate) path_edit_error: Option<String>,
     pub(crate) path_suggestions: Vec<PathBuf>,
 
     // The collapsed display of `cwd` shown by the idle path field.

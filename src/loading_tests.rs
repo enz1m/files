@@ -22,3 +22,46 @@ fn a_named_pipe_is_never_opened_for_preview() {
     assert!(opened.is_err());
     assert!(started.elapsed() < std::time::Duration::from_secs(1));
 }
+
+#[test]
+fn a_typed_location_that_cannot_open_keeps_the_field_and_says_why() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().to_path_buf();
+    let file = home.join("My notes/plan.txt");
+    std::fs::create_dir(home.join("My notes")).unwrap();
+    std::fs::write(&file, []).unwrap();
+    let (mut app, _task) = App::new();
+    app.model.home = home.clone();
+    app.model.cwd = home.clone();
+    app.model.screen = Screen::Directory;
+
+    let mut enter = |typed: &str| {
+        let _ = app.update(Msg::BeginPathEdit);
+        let _ = app.update(Msg::PathDraftChanged(typed.into()));
+        let _ = app.update(Msg::CommitPathEdit);
+        let path = services::expand_user_path(typed, &app.model.home);
+        let result = services::check_typed_path(&path);
+        let _ = app.update(Msg::TypedPathChecked { path, result });
+        (
+            app.model
+                .path_edit_active
+                .then(|| app.model.path_edit_draft.clone()),
+            app.model.path_edit_error.clone(),
+            app.model.cwd.clone(),
+            app.model.focus_after_load.clone(),
+        )
+    };
+    for (typed, error) in [
+        ("~/Missing folder/", services::TypedPathError::Missing),
+        ("smb://nas/photos", services::TypedPathError::Disconnected),
+    ] {
+        let kept = (Some(typed.into()), Some(error.notice()), home.clone(), None);
+        assert_eq!(enter(typed), kept);
+    }
+    let folder = home.join("My notes");
+    assert_eq!(enter("~/My notes/"), (None, None, folder.clone(), None));
+    assert_eq!(
+        enter("~/My notes/plan.txt/"),
+        (None, None, folder, Some(file))
+    );
+}

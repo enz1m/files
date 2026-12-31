@@ -355,6 +355,82 @@ pub(crate) fn expand_user_path(input: &str, home: &Path) -> PathBuf {
     PathBuf::from(trimmed)
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum TypedPath {
+    Folder(PathBuf),
+    File { folder: PathBuf, file: PathBuf },
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum TypedPathError {
+    Missing,
+    Refused,
+    Disconnected,
+}
+
+impl TypedPathError {
+    pub(crate) fn notice(self) -> String {
+        crate::i18n::format(
+            match self {
+                Self::Missing => "files-location-missing",
+                Self::Refused => "files-location-refused",
+                Self::Disconnected => "files-location-disconnected",
+            },
+            &[],
+        )
+    }
+}
+
+// What a typed location names. Blocks on the filesystem.
+pub(crate) fn check_typed_path(path: &Path) -> Result<TypedPath, TypedPathError> {
+    // Drops a trailing slash, which would make a file look missing.
+    let path: PathBuf = path.components().collect();
+    let checked = std::fs::metadata(&path).and_then(|meta| {
+        if meta.is_dir() {
+            std::fs::read_dir(&path)?;
+        }
+        Ok(meta.is_dir())
+    });
+    match checked {
+        Ok(true) => Ok(TypedPath::Folder(path)),
+        Ok(false) => Ok(TypedPath::File {
+            folder: path.parent().unwrap_or(&path).to_path_buf(),
+            file: path,
+        }),
+        Err(error) => Err(match error.kind() {
+            io::ErrorKind::NotFound if is_network_location(&path) => TypedPathError::Disconnected,
+            io::ErrorKind::NotFound
+            | io::ErrorKind::NotADirectory
+            | io::ErrorKind::InvalidFilename => TypedPathError::Missing,
+            io::ErrorKind::NotConnected
+            | io::ErrorKind::TimedOut
+            | io::ErrorKind::HostUnreachable
+            | io::ErrorKind::NetworkUnreachable
+            | io::ErrorKind::NetworkDown
+            | io::ErrorKind::StaleNetworkFileHandle => TypedPathError::Disconnected,
+            _ => TypedPathError::Refused,
+        }),
+    }
+}
+
+// Whether a missing path is a server address, or a folder below a GVFS mount
+// that is not there.
+fn is_network_location(path: &Path) -> bool {
+    let address = path
+        .components()
+        .next()
+        .and_then(|part| part.as_os_str().to_str())
+        .is_some_and(|part| {
+            part.strip_suffix(':').is_some_and(|scheme| {
+                ["smb", "sftp", "ssh", "ftp", "ftps", "nfs", "dav", "davs"].contains(&scheme)
+            })
+        });
+    address
+        || path
+            .ancestors()
+            .any(|folder| crate::storage::gvfs_address(folder).is_some() && !folder.exists())
+}
+
 // The user's home directory, falling back to `/` so the app always opens.
 pub(crate) fn home_dir() -> PathBuf {
     dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))

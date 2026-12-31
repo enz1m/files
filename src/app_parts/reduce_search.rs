@@ -168,6 +168,7 @@ impl App {
             Task::none()
         };
         self.model.path_edit_active = true;
+        self.model.path_edit_error = None;
         self.model.path_suggestions.clear();
         self.model.path_edit_draft = self.model.cwd.to_string_lossy().into_owned();
         Task::batch([
@@ -181,6 +182,7 @@ impl App {
             unreachable!("misrouted message in reduce_path_draft_changed");
         };
         self.model.path_edit_draft.clone_from(&d);
+        self.model.path_edit_error = None;
         self.model.path_suggestions.clear();
         let home = self.model.home.clone();
         Task::perform(
@@ -212,29 +214,50 @@ impl App {
         let Msg::CommitPathEdit = message else {
             unreachable!("misrouted message in reduce_commit_path_edit");
         };
-        let target = services::expand_user_path(&self.model.path_edit_draft, &self.model.home);
-        self.model.path_edit_active = false;
+        let path = services::expand_user_path(&self.model.path_edit_draft, &self.model.home);
+        self.model.path_edit_error = None;
+        // Virtual pages have no folder on disk to check.
+        if path.as_os_str().is_empty() || (services::is_virtual(&path) && path == self.model.cwd) {
+            return self.reduce_cancel_path_edit(Msg::CancelPathEdit);
+        }
         // Checked on a worker: a typed path on a hung mount must not freeze
         // the window.
-        let check = Task::perform(
+        Task::perform(
             crate::shell_work::run(move || {
-                let is_dir = target.is_dir();
-                (target, is_dir)
+                let result = services::check_typed_path(&path);
+                (path, result)
             }),
-            |(path, is_dir)| Msg::TypedPathChecked { path, is_dir },
-        );
-        Task::batch([check, breadcrumb_focus_task(&BreadcrumbEditEvent::Commit)])
+            |(path, result)| Msg::TypedPathChecked { path, result },
+        )
     }
 
     pub(crate) fn reduce_typed_path_checked(&mut self, message: Msg) -> Task<Msg> {
-        let Msg::TypedPathChecked { path, is_dir } = message else {
+        let Msg::TypedPathChecked { path, result } = message else {
             unreachable!("misrouted message in reduce_typed_path_checked");
         };
-        if !is_dir {
+        // The field was closed or edited while the check ran.
+        if !self.model.path_edit_active
+            || services::expand_user_path(&self.model.path_edit_draft, &self.model.home) != path
+        {
             return Task::none();
         }
+        let (folder, file) = match result {
+            Ok(services::TypedPath::Folder(folder)) => (folder, None),
+            Ok(services::TypedPath::File { folder, file }) => (folder, Some(file)),
+            Err(error) => {
+                // The title bar has no room for the reason, so a toast gives it.
+                let reason = error.notice();
+                self.model.path_edit_error = Some(reason.clone());
+                self.post_status(reason, ToastTone::Warning);
+                return Task::none();
+            }
+        };
+        self.model.path_edit_active = false;
+        let focus = breadcrumb_focus_task(&BreadcrumbEditEvent::Commit);
         // The regular navigation, which also moves the folder watcher.
-        self.nav_navigate_to(Msg::NavigateTo(path))
+        let open = self.nav_navigate_to(Msg::NavigateTo(folder));
+        self.model.focus_after_load = file;
+        Task::batch([focus, open])
     }
 
     pub(crate) fn reduce_cancel_path_edit(&mut self, message: Msg) -> Task<Msg> {

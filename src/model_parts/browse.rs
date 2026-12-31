@@ -92,6 +92,7 @@ impl Model {
             filters_open: false,
             path_edit_active: false,
             path_edit_draft: String::new(),
+            path_edit_error: None,
             path_suggestions: Vec::new(),
             // Seeded below by `refresh_path_display`.
             path_display: String::new(),

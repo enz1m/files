@@ -2019,3 +2019,6 @@ files-backup-off = Automatic backups are off.
 files-backup-unknown = Backup status unavailable.
 files-torrent-enzimos = Files can’t find aria2, which comes with enzimOS. You can still download files from the web.
 files-create-link-action = Create Link
+files-location-missing = This folder doesn’t exist
+files-location-refused = You can’t open this folder
+files-location-disconnected = This network location isn’t connected

@@ -257,9 +257,8 @@ fn centre_region<'a>(
     .id_prefix("files-location")
     .placeholder(crate::i18n::tr("Folder path"))
     .palette(palette.clone())
-    .on_custom_value(|value| {
-        Msg::PathSuggestionAccepted(crate::services::expand_user_path(&value, &model.home))
-    });
+    .error(model.path_edit_error.as_deref().unwrap_or_default())
+    .on_custom_value(|_| Msg::CommitPathEdit);
 
     let breadcrumb = enz_breadcrumb(labels, move |index| {
         paths.get(index).cloned().map_or(Msg::Noop, Msg::NavigateTo)

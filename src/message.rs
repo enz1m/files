@@ -54,7 +54,7 @@ pub(crate) enum Msg {
     // A path typed in the location bar was checked off the UI thread.
     TypedPathChecked {
         path: PathBuf,
-        is_dir: bool,
+        result: Result<crate::services::TypedPath, crate::services::TypedPathError>,
     },
     // A navigation's listing is still out after a short delay: show loading.
     ListingSlow {
