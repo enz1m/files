@@ -6,8 +6,12 @@ use enzui_core::localization::{
 use std::sync::{LazyLock, OnceLock};
 
 static STATIC_MESSAGES: LazyLock<Vec<(String, String)>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../assets/locales/static-messages.json"))
-        .expect("embedded source-label index must be valid")
+    let mut messages: Vec<(String, String)> =
+        serde_json::from_str(include_str!("../assets/locales/static-messages.json"))
+            .expect("embedded source-label index must be valid");
+    // Lookups are binary searches.
+    messages.sort();
+    messages
 });
 
 include!(concat!(env!("OUT_DIR"), "/embedded_locales.rs"));
