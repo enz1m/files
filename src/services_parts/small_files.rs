@@ -8,7 +8,8 @@ pub(super) const SHARED_FILE: u64 = 64 * 1024 * 1024;
 const BYTES_AT_ONCE: u64 = 64 * 1024 * 1024;
 const CANCEL_CHECK: std::time::Duration = std::time::Duration::from_millis(100);
 const NETWORK_WRITES: usize = 6;
-const NETWORK_READS: usize = 4;
+const NETWORK_READS: usize = 6;
+const LARGE_READS: usize = 4;
 
 pub(super) fn is_smb(fs: &rustix::fs::StatFs) -> bool {
     matches!(fs.f_type as u32, 0xff534d42 | 0xfe534d42)
@@ -194,7 +195,7 @@ impl SmallCopies {
                 let mut sources = std::iter::once((src, dst))
                     .chain(following.iter().map(|(a, b)| (a.as_path(), b.as_path())))
                     .skip(self.network.jobs.len());
-                while self.network.jobs.len() < self.network.limit() {
+                while self.network.jobs.len() < self.network.limit(0) {
                     let Some((path, target)) = sources.next() else {
                         break;
                     };
@@ -204,6 +205,7 @@ impl SmallCopies {
                     if !self.network.jobs.is_empty()
                         && (!uploading && pos.is_multiple_of(BATCH_SIZE)
                             || target.parent() != dst.parent()
+                            || self.network.jobs.len() >= self.network.limit(size)
                             || !self.network.has_room(size)
                             || !found.is_ok_and(|m| {
                                 m.is_file()
@@ -476,11 +478,14 @@ impl NetworkWrites {
         }
     }
 
-    pub(super) fn limit(&self) -> usize {
+    // How many files are copied at once if the next one has this size.
+    pub(super) fn limit(&self, size: u64) -> usize {
         if self.smb {
             NETWORK_WRITES
         } else if self.lost {
             1
+        } else if size > SMALL_FILE || self.jobs.iter().any(|job| job.size > SMALL_FILE) {
+            LARGE_READS
         } else {
             NETWORK_READS
         }

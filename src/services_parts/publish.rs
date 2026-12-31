@@ -476,7 +476,7 @@ fn copy_tree_entries(
             && md.nlink() == 1
             && md.len() <= largest
         {
-            pending.finish(pending.limit() - 1, progress, copied)?;
+            pending.finish(pending.limit(md.len()) - 1, progress, copied)?;
             while !pending.has_room(md.len()) {
                 pending.finish(pending.len() - 1, progress, copied)?;
             }
