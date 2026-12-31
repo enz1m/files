@@ -190,7 +190,9 @@ fn centre_region<'a>(
             .on_clear(Msg::CloseSearch)
             .size(enzui_widgets::breadcrumb::EDIT_FIELD_SIZE)
             // The breadcrumb's corners, not the theme's pill search shape.
-            .radius(enzui_widgets::breadcrumb::EDIT_FIELD_SIZE.tokens().radius)
+            .radius(enzui_theme::text_defaults::shape_radius(|shape| {
+                shape.field
+            }))
             .presentation(SearchPresentation::Popover)
             .width(Length::Fill)
             .placeholder(if recursive {
