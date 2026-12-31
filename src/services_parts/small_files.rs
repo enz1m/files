@@ -63,6 +63,13 @@ fn renamed(entry: &Path, dst: &Path, len: u64) -> bool {
     })
 }
 
+// The kernel's SMB client keeps a closed file open for a second in case it is
+// used again. The rename that follows would first have to wait for that close,
+// and renames run one at a time. A file that was locked is closed right away.
+fn close_at_once(file: std::fs::File) {
+    let _ = rustix::fs::fcntl_lock(&file, rustix::fs::FlockOperation::NonBlockingLockExclusive);
+}
+
 // Each group shares one locked recovery receipt. Publication stays in queue
 // order. Only free names are eligible. Cross-drive moves retain their sources
 // until a flush covers the published batch and we have rechecked both names.
@@ -409,7 +416,7 @@ impl Writer {
         let _ = self.thread.join();
     }
 
-    fn start(download: bool) -> io::Result<Self> {
+    fn start(download: bool, smb: bool) -> io::Result<Self> {
         let (send, work) = std::sync::mpsc::channel::<Work>();
         let (done, result) = std::sync::mpsc::channel();
         let stopped = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
@@ -420,10 +427,17 @@ impl Writer {
                 let mut tick = || {};
                 let mut progress = CopyProgress::new(Some(&ended), &mut tick);
                 progress.from_share = download;
+                let renamed_next = smb && output.is_none();
                 let read = output
                     .map_or_else(|| new_copy_file(&dst), Ok)
                     .and_then(|output| {
-                        copy_file_with_links(&src, &dst, &progress, None, batch, Some(output))
+                        let staged = renamed_next.then(|| output.try_clone()).transpose()?;
+                        let read =
+                            copy_file_with_links(&src, &dst, &progress, None, batch, Some(output))?;
+                        if let Some(staged) = staged {
+                            close_at_once(staged);
+                        }
+                        Ok(read)
                     })
                     .map_err(|error| {
                         io::Error::new(error.kind(), nested_transfer_error(&src, error))
@@ -527,7 +541,7 @@ impl NetworkWrites {
     ) -> io::Result<()> {
         let mut worker = match self.idle.pop() {
             Some(worker) => worker,
-            None => Writer::start(self.download.is_some())?,
+            None => Writer::start(self.download.is_some(), self.smb)?,
         };
         worker
             .send
