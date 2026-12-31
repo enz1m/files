@@ -58,11 +58,14 @@ fn is_stage_name(name: &OsStr) -> bool {
     name.as_encoded_bytes().starts_with(b".files-app-stage.")
 }
 
-// FAT and exFAT number files anew whenever the drive is connected.
+// FAT and exFAT number files anew whenever the drive is connected, and a share
+// gets another device number.
 fn renumbers_files(directory: &File) -> bool {
     const EXFAT_SUPER_MAGIC: rustix::fs::FsWord = 0x2011_bab0;
     rustix::fs::fstatfs(directory).is_ok_and(|fs| {
-        fs.f_type == libc::MSDOS_SUPER_MAGIC as rustix::fs::FsWord || fs.f_type == EXFAT_SUPER_MAGIC
+        fs.f_type == libc::MSDOS_SUPER_MAGIC as rustix::fs::FsWord
+            || fs.f_type == EXFAT_SUPER_MAGIC
+            || matches!(fs.f_type as u32, 0xff53_4d42 | 0xfe53_4d42)
     })
 }
 
