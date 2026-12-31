@@ -7003,16 +7003,16 @@
     "pattern": "{ \"Search subfolders\" }"
   },
   {
-    "source": "Search subfolders…",
+    "source": "Search names in subfolders…",
     "kind": "text",
-    "id": "files-search-subfolders-8bd714ca",
-    "pattern": "{ \"Search subfolders…\" }"
+    "id": "files-search-names-in-subfolders-2487a7bf",
+    "pattern": "{ \"Search names in subfolders…\" }"
   },
   {
-    "source": "Search this folder…",
+    "source": "Search names in this folder…",
     "kind": "text",
-    "id": "files-search-this-folder-5729a115",
-    "pattern": "{ \"Search this folder…\" }"
+    "id": "files-search-names-in-this-folder-667bf32a",
+    "pattern": "{ \"Search names in this folder…\" }"
   },
   {
     "source": "Searching for shares…",

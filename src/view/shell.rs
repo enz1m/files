@@ -61,7 +61,7 @@ fn up_folds(window_width: f32) -> bool {
 
 pub(crate) const TOGGLE_DETAILS_LABEL: &str = "Toggle Details";
 
-pub(crate) const SEARCH_SUBFOLDERS_PLACEHOLDER: &str = "Search subfolders\u{2026}";
+pub(crate) const SEARCH_SUBFOLDERS_PLACEHOLDER: &str = "Search names in subfolders\u{2026}";
 
 // The stable widget id of the sidebar's activity status row.
 //
@@ -196,7 +196,7 @@ fn centre_region<'a>(
             .placeholder(if recursive {
                 crate::i18n::tr(SEARCH_SUBFOLDERS_PLACEHOLDER)
             } else {
-                crate::i18n::tr("Search this folder\u{2026}")
+                crate::i18n::tr("Search names in this folder\u{2026}")
             })
             .palette(palette.clone())
             .focus_on_mount(true)

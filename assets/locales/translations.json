@@ -259,13 +259,13 @@
     "de": "Suchen",
     "ar": "بحث"
   },
-  "Search this folder…": {
-    "de": "Diesen Ordner durchsuchen…",
-    "ar": "البحث في هذا المجلد…"
+  "Search names in this folder…": {
+    "de": "Namen in diesem Ordner suchen…",
+    "ar": "البحث بالاسم في هذا المجلد…"
   },
-  "Search subfolders…": {
-    "de": "Unterordner durchsuchen…",
-    "ar": "البحث في المجلدات الفرعية…"
+  "Search names in subfolders…": {
+    "de": "Namen in Unterordnern suchen…",
+    "ar": "البحث بالاسم في المجلدات الفرعية…"
   },
   "Search this folder": {
     "de": "Diesen Ordner durchsuchen",
