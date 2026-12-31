@@ -995,6 +995,41 @@ pub(crate) fn marker_sibling(dst: &Path, marker: &str) -> io::Result<PathBuf> {
     )))
 }
 
+// Whether `dest_dir` has each source's name already. A share takes a while to
+// answer, so several names are asked for at once. A name without an answer here
+// is asked for again.
+fn taken_names(srcs: &[PathBuf], dest_dir: &Path, cancel: Option<&CancelToken>) -> Vec<bool> {
+    const AT_ONCE: usize = 8;
+    if srcs.len() < 2 || !smb_share(dest_dir) {
+        return Vec::new();
+    }
+    let ask = |srcs: &[PathBuf]| -> Vec<bool> {
+        srcs.iter()
+            .map(|src| {
+                !cancel.is_some_and(CancelToken::is_terminal)
+                    && src
+                        .file_name()
+                        .is_some_and(|name| dest_dir.join(name).symlink_metadata().is_ok())
+            })
+            .collect()
+    };
+    std::thread::scope(|scope| {
+        let threads: Vec<_> = srcs
+            .chunks(srcs.len().div_ceil(AT_ONCE))
+            .map_while(|part| {
+                std::thread::Builder::new()
+                    .spawn_scoped(scope, move || ask(part))
+                    .ok()
+            })
+            .collect();
+        threads
+            .into_iter()
+            .map_while(|thread| thread.join().ok())
+            .flatten()
+            .collect()
+    })
+}
+
 // Splits a paste of `srcs` into `dest_dir` into the part that needs no decision
 // and the part that does.
 //
@@ -1009,7 +1044,8 @@ pub(crate) fn plan_paste(
 ) -> crate::conflict::PastePlan {
     let mut plan = crate::conflict::PastePlan::default();
     let mut reserved = std::collections::BTreeSet::new();
-    for src in srcs {
+    let taken = taken_names(srcs, dest_dir, cancel);
+    for (index, src) in srcs.iter().enumerate() {
         if cancel.is_some_and(CancelToken::is_terminal) {
             break;
         }
@@ -1017,6 +1053,7 @@ pub(crate) fn plan_paste(
             continue;
         };
         let mut dst = dest_dir.join(name);
+        let mut known = taken.get(index).copied();
         let is_dir = crate::conflict::is_real_dir(src);
         if is_dir && is_within(dest_dir, src) {
             // Copying would re-enter its own output until the path is too long;
@@ -1035,13 +1072,15 @@ pub(crate) fn plan_paste(
                 continue;
             }
             dst = unique_copy_destination(src, dest_dir, &mut reserved);
+            known = None;
         }
         if reserved.contains(&dst) {
             // Another item in this batch already takes the name (two
             // `report.txt` from different folders): keep both.
             dst = unique_copy_destination(src, dest_dir, &mut reserved);
+            known = None;
         }
-        if dst.symlink_metadata().is_ok() {
+        if known.unwrap_or_else(|| dst.symlink_metadata().is_ok()) {
             plan.conflicts.push(crate::conflict::Conflict {
                 kind: crate::conflict::classify(src, &dst),
                 dst_info: describe_for_conflict(&dst),
