@@ -677,6 +677,8 @@ impl App {
             dir_watch_generation: 0,
             trash_load_generation: 0,
             dir_watch_pending_rescan: false,
+            rescan_started: None,
+            rescan_took: std::time::Duration::ZERO,
             dir_load_in_flight: false,
             dir_watch_warned: 0,
             dir_watch_rescan_due: None,

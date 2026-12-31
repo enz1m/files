@@ -518,6 +518,9 @@ struct App {
     // A batched rescan for folder changes is scheduled.
     dir_watch_rescan_due: Option<(std::time::Instant, std::time::Instant)>,
     dir_watch_pending_rescan: bool,
+    // When the running rescan began, and how long the last one took.
+    rescan_started: Option<std::time::Instant>,
+    rescan_took: std::time::Duration,
     dir_load_in_flight: bool,
     // Listings running on a worker, by folder, with the newest load generation
     // that adopted each. A reload of a folder already being listed waits for

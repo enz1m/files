@@ -33,6 +33,10 @@ impl NetworkRefresh {
         self.wait = SHORTEST_WAIT;
     }
 
+    pub(crate) fn is_local(&self) -> bool {
+        self.network == Some(false)
+    }
+
     pub(crate) fn asked(&mut self) -> Option<bool> {
         self.asking = true;
         self.network

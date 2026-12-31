@@ -105,6 +105,9 @@ impl App {
         // Keep the accepted listing's modification time, and run the check
         // its watch asked for.
         if accepted_now {
+            if let Some(started) = self.rescan_started.take() {
+                self.rescan_took = started.elapsed();
+            }
             let restored = self.restored_folder.take();
             if missing && restored.as_ref() == Some(&listed_path) {
                 return Task::batch([task, self.leave_missing_folder(&listed_path)]);

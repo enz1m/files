@@ -5,6 +5,10 @@ use super::*;
 // How long folder changes are gathered before one listing answers them.
 const WATCH_SETTLE: std::time::Duration = std::time::Duration::from_millis(300);
 
+// How long changes that keep coming wait for that listing.
+const WATCH_LIMIT: std::ops::RangeInclusive<std::time::Duration> =
+    std::time::Duration::from_millis(500)..=std::time::Duration::from_secs(2);
+
 // How long a navigation's listing may take before the view says it is loading.
 const LISTING_SLOW_AFTER: std::time::Duration = std::time::Duration::from_millis(400);
 
@@ -273,6 +277,8 @@ impl App {
         self.current_dir_watch = None;
         self.dir_watch_rescan_due = None;
         self.dir_watch_pending_rescan = false;
+        self.rescan_started = None;
+        self.rescan_took = std::time::Duration::ZERO;
         self.verify_after_listing = false;
         self.network_refresh.folder_changed();
         self.dir_watch.submit(dir_watch_worker::InstallRequest {
@@ -560,6 +566,15 @@ impl App {
         }
     }
 
+    // Reading the folder again and again takes at most a twentieth of the time.
+    fn watch_limit(&self) -> std::time::Duration {
+        if self.network_refresh.is_local() {
+            (self.rescan_took * 20).clamp(*WATCH_LIMIT.start(), *WATCH_LIMIT.end())
+        } else {
+            *WATCH_LIMIT.end()
+        }
+    }
+
     pub(crate) fn consume_watch_rescan_due(&mut self, generation: u64) -> Task<Msg> {
         if generation != self.dir_watch_generation || self.model.screen != Screen::Directory {
             return Task::none();
@@ -569,7 +584,7 @@ impl App {
         };
         let delay = WATCH_SETTLE
             .saturating_sub(last.elapsed())
-            .min(std::time::Duration::from_secs(2).saturating_sub(first.elapsed()));
+            .min(self.watch_limit().saturating_sub(first.elapsed()));
         if !delay.is_zero() {
             return Task::perform(crate::shell_work::delay(delay), move |()| {
                 Msg::WatchRescanDue { generation }
@@ -580,6 +595,7 @@ impl App {
             self.dir_watch_pending_rescan = true;
             Task::none()
         } else {
+            self.rescan_started = Some(std::time::Instant::now());
             self.reload()
         }
     }
