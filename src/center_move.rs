@@ -2,7 +2,6 @@ use super::*;
 use rustix::fs::{
     AtFlags, FileType, Mode, OFlags, RenameFlags, open, openat, renameat_with, statat,
 };
-use std::path::PathBuf;
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -10,6 +9,15 @@ pub(crate) struct MoveArgs {
     name: String,
     from: String,
     to: String,
+}
+
+impl MoveArgs {
+    /// The file to move and the folder it goes to.
+    pub(super) fn paths(&self, home: &Path) -> Option<(PathBuf, PathBuf)> {
+        let from = home_folder(&self.from, home)?;
+        let to = home_folder(&self.to, home)?;
+        is_plain_name(&self.name).then(|| (home.join(from).join(&self.name), home.join(to)))
+    }
 }
 
 pub(super) fn function() -> AppFunction<CenterCall> {

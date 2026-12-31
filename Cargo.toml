@@ -21,28 +21,28 @@ default = []
 center = ["dep:enzui-agent", "dep:enzui-agent-app"]
 
 [dependencies]
-enzui-ai = { git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
+enzui-ai = { git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
 files-extension-sdk = { path = "extensions/sdk" }
-enzui-activity = { features = ["operation-center"], git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-clipboard = { git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-clipboard-runtime = { git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-wayland = { git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
+enzui-activity = { features = ["operation-center"], git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
+enzui-clipboard = { git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
+enzui-clipboard-runtime = { git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
+enzui-wayland = { git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
 iced = { default-features = false, features = ["wgpu", "tiny-skia", "crisp", "web-colors", "thread-pool", "linux-theme-detection", "wayland", "wayland-dlopen", "wayland-decorations", "canvas", "svg", "a11y", "tokio"], git = "https://github.com/enz1m/enzim-iced.git", rev = "92dc4338ea34f685fe5cfb6888bc6ccee76b703b" }
 iced_runtime = { git = "https://github.com/enz1m/enzim-iced.git", rev = "92dc4338ea34f685fe5cfb6888bc6ccee76b703b" }
 iced_renderer = { default-features = false, git = "https://github.com/enz1m/enzim-iced.git", rev = "92dc4338ea34f685fe5cfb6888bc6ccee76b703b" }
-enzui-core = { features = ["accesskit", "portal-dbus", "application-dbus", "activation-native-iced"], git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
+enzui-core = { features = ["accesskit", "portal-dbus", "application-dbus", "activation-native-iced"], git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
 # PDF thumbnails optionally load Pdfium; full previews use Poppler/Cairo.
-enzui-services = { features = ["gstreamer", "pdf-preview", "archive", "extension-package", "desktop-icons"], git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-security = { git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-theme = { git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-widgets = { features = ["portal-dbus", "application-dbus"], git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-agent = { features = ["iced-consumer"], optional = true, git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-agent-app = { optional = true, git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
+enzui-services = { features = ["gstreamer", "pdf-preview", "archive", "extension-package", "desktop-icons"], git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
+enzui-security = { git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
+enzui-theme = { git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
+enzui-widgets = { features = ["portal-dbus", "application-dbus"], git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
+enzui-agent = { features = ["iced-consumer"], optional = true, git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
+enzui-agent-app = { optional = true, git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-enzui-icons = { git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
+enzui-icons = { git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
 # HEIF decoding loads the host library at runtime.
-enzui-resources = { features = ["heif"], git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
+enzui-resources = { features = ["heif"], git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
 dirs = "5"
 libc = "0.2"
 rustix = { version = "1.1", features = ["fs"] }
@@ -72,8 +72,8 @@ serde_json = "1"
 tempfile = "3"
 futures-timer = "3"
 iced_test = { git = "https://github.com/enz1m/enzim-iced.git", rev = "92dc4338ea34f685fe5cfb6888bc6ccee76b703b" }
-enzui-security = { features = ["fault-injection"], git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-test-support = { git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
+enzui-security = { features = ["fault-injection"], git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
+enzui-test-support = { git = "https://github.com/enz1m/enzui.git", rev = "1f8794ec9f4be3e23a46079f9e6d603f0f909b86" }
 
 [patch.crates-io]
 zbus_macros = { git = "https://github.com/enz1m/enzim-zbus.git", rev = "e182645b56d15e637bb6c8144f99ebfa7f900716" }

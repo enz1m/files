@@ -10,13 +10,14 @@
 mod movement;
 
 use crate::services::display_folder;
-use std::path::Path;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 
 #[cfg(not(test))]
 use enzui_agent::center::CenterHost;
 use enzui_agent::center::{
     AppFunction, AppFunctionRegistry, AppMetadata, CenterFailure, CenterOutcome, CenterTurn,
-    ConnectorEvent, ConsentScope, FunctionRisk, FunctionSpec,
+    ConnectorEvent, ConsentScope, FunctionRisk, FunctionSpec, Subject, SubjectLabel,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -60,6 +61,7 @@ pub(crate) enum CenterCall {
         parent: String,
         name: String,
     },
+    Describe(Box<CenterCall>),
 }
 
 #[derive(Deserialize)]
@@ -267,7 +269,7 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
         vec![ConsentScope::Once],
     )
     .required_capabilities(vec!["consent.exact-target".into()]);
-    AppFunctionRegistry::from_functions(vec![
+    let mut registry = AppFunctionRegistry::from_functions(vec![
         AppFunction::typed(current, |args: PageArgs| CenterCall::CurrentFolder {
             offset: args.offset,
             limit: args.limit,
@@ -301,7 +303,14 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
         })
         .expect("trash_entry spec"),
     ])
-    .expect("the files registry is valid")
+    .expect("the files registry is valid");
+    registry
+        .describe_subjects(
+            &["move_file", "rename_entry", "trash_entry"],
+            CenterCall::Describe,
+        )
+        .expect("approval subjects");
+    registry
 }
 
 pub(crate) fn metadata() -> AppMetadata {
@@ -329,6 +338,15 @@ fn matches_parent(cwd: &Path, home: &Path, parent: &str) -> bool {
     cwd.to_str()
         .is_some_and(|absolute| shown == parent || absolute == parent)
         || shown.strip_prefix("~/") == Some(parent)
+}
+
+// One answer for every reason, because a refusal here comes before consent and must not tell
+// which files exist.
+fn undescribed() -> CenterFailure {
+    CenterFailure::new(
+        "unavailable",
+        "No such file in that folder. Read current_folder for the open folder and its file names.",
+    )
 }
 
 // Names the open folder, so the caller can correct `parent` in one step.
@@ -400,14 +418,16 @@ impl App {
         let CenterTurn::Call(call, request) = update.turn else {
             return Task::none();
         };
-        if let CenterCall::TrashEntry { parent, name } = request {
-            return self.start_trash_center_call(call, parent, name);
-        }
         // A listing read while a folder is still loading waits for
         // that load. A cold-started worker is asked before its first listing
         // arrives, and a window mid-navigation would otherwise pair the new
         // folder's name with the previous folder's entries.
-        if self.dir_load_in_flight && matches!(request, CenterCall::CurrentFolder { .. }) {
+        if self.dir_load_in_flight
+            && matches!(
+                request,
+                CenterCall::CurrentFolder { .. } | CenterCall::Describe(_)
+            )
+        {
             if self.waiting_center_calls.len() >= WAITING_CALLS_MAX {
                 host.fail(
                     call,
@@ -418,6 +438,15 @@ impl App {
                 self.waiting_center_calls.push((call, request));
             }
             return Task::none();
+        }
+        if let Err(failure) = call.confirm(|| self.subject(&request)) {
+            if let Some(host) = self.shared.center.as_mut() {
+                host.answer(call, Err(failure));
+            }
+            return Task::none();
+        }
+        if let CenterCall::TrashEntry { parent, name } = request {
+            return self.start_trash_center_call(call, parent, name);
         }
         let (task, outcome) = self.apply_center_call(request);
         if let Some(host) = self.shared.center.as_mut() {
@@ -452,12 +481,75 @@ impl App {
         Task::batch(tasks)
     }
 
+    fn subject(&self, request: &CenterCall) -> Result<Subject, CenterFailure> {
+        let home = &self.model.home;
+        let (path, label, after, quoted) = match request {
+            CenterCall::TrashEntry { parent, name } => (
+                self.open_folder_entry(parent, name)?,
+                SubjectLabel::MoveTo,
+                "Trash".to_owned(),
+                false,
+            ),
+            CenterCall::RenameEntry {
+                parent,
+                name,
+                new_name,
+            } => (
+                self.open_folder_entry(parent, name)?,
+                SubjectLabel::After,
+                new_name.clone(),
+                true,
+            ),
+            CenterCall::MoveFile(args) => {
+                let (path, to) = args.paths(home).ok_or_else(undescribed)?;
+                (path, SubjectLabel::MoveTo, display_folder(&to, home), true)
+            }
+            _ => return Err(undescribed()),
+        };
+        let meta = path.symlink_metadata().map_err(|_| undescribed())?;
+        let (Some(name), Some(folder)) = (path.file_name(), path.parent()) else {
+            return Err(undescribed());
+        };
+        let revision = (
+            &path,
+            meta.dev(),
+            meta.ino(),
+            meta.len(),
+            (meta.mtime(), meta.mtime_nsec()),
+        );
+        let mut subject = Subject::new(format!("{revision:?}"))
+            .quote(SubjectLabel::File, name.to_string_lossy())
+            .quote(SubjectLabel::Folder, display_folder(folder, home));
+        if meta.is_dir() {
+            subject = subject.row(SubjectLabel::Contents, "A folder with everything in it");
+        }
+        Ok(if quoted {
+            subject.quote(label, after)
+        } else {
+            subject.row(label, after)
+        })
+    }
+
+    fn open_folder_entry(&self, parent: &str, name: &str) -> Result<PathBuf, CenterFailure> {
+        self.model
+            .entries
+            .iter()
+            .find(|entry| entry.name == name)
+            .filter(|_| matches_parent(&self.model.cwd, &self.model.home, parent))
+            .map(|entry| entry.path.clone())
+            .ok_or_else(undescribed)
+    }
+
     fn center_location(&self) -> Value {
         json!({ "folder": display_folder(&self.model.cwd, &self.model.home) })
     }
 
     fn apply_center_call(&mut self, request: CenterCall) -> (Task<Msg>, CenterOutcome) {
         match request {
+            CenterCall::Describe(call) => (
+                Task::none(),
+                self.subject(&call).map(|subject| subject.answer()),
+            ),
             CenterCall::CurrentFolder { offset, limit } => {
                 if limit == 0 || limit > LIST_LIMIT || offset > u32::MAX as usize {
                     return (
@@ -914,4 +1006,31 @@ fn files_crud_specs_are_flat_and_destructive_trash_requires_once_consent() {
     let trash = reg.descriptor("trash_entry").expect("trash_entry");
     assert_eq!(trash.risk, FunctionRisk::Destructive);
     assert_eq!(trash.allowed_consent, vec![ConsentScope::Once]);
+}
+
+#[test]
+fn a_trashed_file_is_described_from_the_disk_and_goes_stale_when_it_is_replaced() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("Documents");
+    std::fs::create_dir(&folder).unwrap();
+    let file = folder.join("report.txt");
+    std::fs::write(&file, "old").unwrap();
+    let (mut app, _task) = App::new();
+    app.model.home = root.path().to_path_buf();
+    app.model.cwd = folder;
+    crate::file_clipboard_tests::dispatch(&mut app, Msg::Refresh);
+    let trash = |name: &str| CenterCall::TrashEntry {
+        parent: "~/Documents".into(),
+        name: name.into(),
+    };
+    let asked = app.subject(&trash("report.txt")).unwrap();
+    let rows = asked.answer()["rows"].to_string();
+    for part in ["report.txt", "Documents", "Trash"] {
+        assert!(rows.contains(part), "{rows}");
+    }
+    std::fs::write(&file, "another text").unwrap();
+    let now = app.subject(&trash("report.txt")).unwrap();
+    assert!(now.confirm(Some(&asked.version())).is_err());
+    // Asked before consent, so it must not say that the file does not exist.
+    assert_ne!(app.subject(&trash("gone")).unwrap_err().code, "not_found");
 }
