@@ -64,6 +64,21 @@ pub(crate) enum CenterCall {
     Describe(Box<CenterCall>),
 }
 
+impl CenterCall {
+    fn names_open_folder(&self) -> bool {
+        let is_open_folder = |value: &str| value.trim_end_matches('/') == OPEN_FOLDER;
+        match self {
+            Self::OpenFolder { parent, name } => {
+                is_open_folder(name) || parent.as_deref().is_some_and(is_open_folder)
+            }
+            Self::OpenFile { parent, .. }
+            | Self::RenameEntry { parent, .. }
+            | Self::TrashEntry { parent, .. } => is_open_folder(parent),
+            _ => false,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PageArgs {
@@ -306,7 +321,13 @@ fn localized_registry() -> AppFunctionRegistry<CenterCall> {
     .expect("the files registry is valid");
     registry
         .describe_subjects(
-            &["move_file", "rename_entry", "trash_entry"],
+            &[
+                "move_file",
+                "open_file",
+                "open_folder",
+                "rename_entry",
+                "trash_entry",
+            ],
             CenterCall::Describe,
         )
         .expect("approval subjects");
@@ -328,11 +349,15 @@ fn is_plain_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\0')
 }
 
+// The folder the window shows, which may be another one by the time the person answers.
+const OPEN_FOLDER: &str = ".";
+
 // `~/Work`, `Work` and the absolute path name the same folder.
 fn matches_parent(cwd: &Path, home: &Path, parent: &str) -> bool {
     let shown = display_folder(cwd, home);
     let parent = match parent.trim_end_matches('/') {
         "" => parent,
+        OPEN_FOLDER => return true,
         trimmed => trimmed,
     };
     cwd.to_str()
@@ -439,7 +464,12 @@ impl App {
             }
             return Task::none();
         }
-        if let Err(failure) = call.confirm(|| self.subject(&request)) {
+        let confirmed = if request.names_open_folder() && call.approved_subject().is_none() {
+            Err(other_folder(&self.model.cwd, &self.model.home))
+        } else {
+            call.confirm(|| self.subject(&request))
+        };
+        if let Err(failure) = confirmed {
             if let Some(host) = self.shared.center.as_mut() {
                 host.answer(call, Err(failure));
             }
@@ -483,7 +513,24 @@ impl App {
 
     fn subject(&self, request: &CenterCall) -> Result<Subject, CenterFailure> {
         let home = &self.model.home;
+        if let CenterCall::OpenFolder { parent, name } = request {
+            let path = self
+                .folder_to_open(parent.as_deref(), name)
+                .map_err(|_| undescribed())?;
+            return Ok(Subject::new(format!("{path:?}"))
+                .quote(SubjectLabel::Folder, display_folder(&path, home))
+                .row(
+                    SubjectLabel::Opens,
+                    crate::i18n::tr("Files will open this folder in the current window."),
+                ));
+        }
         let (path, label, after, quoted) = match request {
+            CenterCall::OpenFile { parent, name } => (
+                self.open_folder_entry(parent, name)?,
+                SubjectLabel::Opens,
+                crate::i18n::tr("Files will open this file in its default app.").to_owned(),
+                false,
+            ),
             CenterCall::TrashEntry { parent, name } => (
                 self.open_folder_entry(parent, name)?,
                 SubjectLabel::MoveTo,
@@ -538,6 +585,52 @@ impl App {
             .filter(|_| matches_parent(&self.model.cwd, &self.model.home, parent))
             .map(|entry| entry.path.clone())
             .ok_or_else(undescribed)
+    }
+
+    fn folder_to_open(&self, parent: Option<&str>, name: &str) -> Result<PathBuf, CenterFailure> {
+        let (cwd, home) = (&self.model.cwd, &self.model.home);
+        if name == ".." {
+            return cwd.parent().map(Path::to_path_buf).ok_or_else(|| {
+                CenterFailure::new("unavailable", crate::i18n::tr("the folder has no parent"))
+            });
+        }
+        if name == "~" {
+            return Ok(home.clone());
+        }
+        if name == OPEN_FOLDER && parent.is_none_or(|parent| matches_parent(cwd, home, parent)) {
+            return Ok(cwd.clone());
+        }
+        let named = name.strip_prefix("~/").unwrap_or(name);
+        let Some(parent) = parent.filter(|_| named == name) else {
+            let target = home.join(named);
+            if !is_plain_name(named) || !target.symlink_metadata().is_ok_and(|meta| meta.is_dir()) {
+                return Err(CenterFailure::new(
+                    "not_found",
+                    "Home has no such folder. For a sub-folder send its parent from current_folder.",
+                ));
+            }
+            return Ok(target);
+        };
+        if !matches_parent(cwd, home, parent) {
+            return Err(other_folder(cwd, home));
+        }
+        if !is_plain_name(name) {
+            return Err(CenterFailure::new(
+                "invalid_arguments",
+                crate::i18n::tr("a folder name, not a path"),
+            ));
+        }
+        self.model
+            .entries
+            .iter()
+            .find(|entry| entry.name == name && entry.kind == EntryKind::Dir)
+            .map(|entry| entry.path.clone())
+            .ok_or_else(|| {
+                CenterFailure::new(
+                    "not_found",
+                    crate::i18n::tr("the current folder has no sub-folder with that name"),
+                )
+            })
     }
 
     fn center_location(&self) -> Value {
@@ -621,74 +714,14 @@ impl App {
                 (Task::none(), Ok(page))
             }
             CenterCall::OpenFolder { parent, name } => {
-                if name == ".." {
-                    if self.model.cwd.parent().is_none() {
-                        return (
-                            Task::none(),
-                            Err(CenterFailure::new(
-                                "unavailable",
-                                crate::i18n::tr("the folder has no parent"),
-                            )),
-                        );
+                match self.folder_to_open(parent.as_deref(), &name) {
+                    Ok(_) if name == ".." => (self.update(Msg::GoUp), Ok(self.center_location())),
+                    Ok(target) => {
+                        let task = self.update(Msg::NavigateTo(target));
+                        (task, Ok(self.center_location()))
                     }
-                    let task = self.update(Msg::GoUp);
-                    return (task, Ok(self.center_location()));
+                    Err(failure) => (Task::none(), Err(failure)),
                 }
-                if name == "~" {
-                    let home = self.model.home.clone();
-                    let task = self.update(Msg::NavigateTo(home));
-                    return (task, Ok(self.center_location()));
-                }
-                let named = name.strip_prefix("~/").unwrap_or(&name);
-                if parent.is_none() || named != name {
-                    let target = self.model.home.join(named);
-                    if !is_plain_name(named)
-                        || !target.symlink_metadata().is_ok_and(|meta| meta.is_dir())
-                    {
-                        return (
-                            Task::none(),
-                            Err(CenterFailure::new(
-                                "not_found",
-                                "Home has no such folder. For a sub-folder send its parent from current_folder.",
-                            )),
-                        );
-                    }
-                    let task = self.update(Msg::NavigateTo(target));
-                    return (task, Ok(self.center_location()));
-                }
-                let parent = parent.unwrap_or_default();
-                if !matches_parent(&self.model.cwd, &self.model.home, &parent) {
-                    return (
-                        Task::none(),
-                        Err(other_folder(&self.model.cwd, &self.model.home)),
-                    );
-                }
-                if !is_plain_name(&name) {
-                    return (
-                        Task::none(),
-                        Err(CenterFailure::new(
-                            "invalid_arguments",
-                            crate::i18n::tr("a folder name, not a path"),
-                        )),
-                    );
-                }
-                let Some(target) = self
-                    .model
-                    .entries
-                    .iter()
-                    .find(|entry| entry.name == name && entry.kind == EntryKind::Dir)
-                    .map(|entry| entry.path.clone())
-                else {
-                    return (
-                        Task::none(),
-                        Err(CenterFailure::new(
-                            "not_found",
-                            crate::i18n::tr("the current folder has no sub-folder with that name"),
-                        )),
-                    );
-                };
-                let task = self.update(Msg::NavigateTo(target));
-                (task, Ok(self.center_location()))
             }
             CenterCall::SearchFiles { query, limit } => {
                 let needle = query.trim().to_lowercase();
@@ -1028,6 +1061,20 @@ fn a_trashed_file_is_described_from_the_disk_and_goes_stale_when_it_is_replaced(
     for part in ["report.txt", "Documents", "Trash"] {
         assert!(rows.contains(part), "{rows}");
     }
+    let dot = CenterCall::TrashEntry {
+        parent: OPEN_FOLDER.into(),
+        name: "report.txt".into(),
+    };
+    assert_eq!(app.subject(&dot).unwrap().version(), asked.version());
+    let there = CenterCall::OpenFolder {
+        parent: None,
+        name: OPEN_FOLDER.into(),
+    };
+    let rows = app.subject(&there).unwrap().answer()["rows"].to_string();
+    assert!(
+        rows.contains("Documents") && rows.contains("opens"),
+        "{rows}"
+    );
     std::fs::write(&file, "another text").unwrap();
     let now = app.subject(&trash("report.txt")).unwrap();
     assert!(now.confirm(Some(&asked.version())).is_err());

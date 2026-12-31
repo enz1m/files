@@ -2014,3 +2014,5 @@ files-backup-off = Automatische back-ups staan uit.
 files-backup-unknown = Back-upstatus niet beschikbaar.
 files-torrent-enzimos = Bestanden kan het met enzimOS meegeleverde aria2 niet vinden. Je kunt nog steeds bestanden van het web downloaden.
 files-create-link-action = Koppeling maken
+files-agent-opens-folder = Bestanden opent deze map in het huidige venster.
+files-agent-opens-file = Bestanden opent dit bestand in de standaardapp.

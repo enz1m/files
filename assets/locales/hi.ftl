@@ -2015,3 +2015,5 @@ files-backup-off = अपने आप बैकअप लेना बंद �
 files-backup-unknown = बैकअप की स्थिति उपलब्ध नहीं है।
 files-torrent-enzimos = फ़ाइलें ऐप को enzimOS के साथ आने वाला aria2 नहीं मिला। आप अब भी वेब से फ़ाइलें डाउनलोड कर सकते हैं।
 files-create-link-action = लिंक बनाएँ
+files-agent-opens-folder = फ़ाइलें ऐप इस फ़ोल्डर को मौजूदा विंडो में खोलेगा।
+files-agent-opens-file = फ़ाइलें ऐप इस फ़ाइल को उसके डिफ़ॉल्ट ऐप में खोलेगा।

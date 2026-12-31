@@ -2014,3 +2014,5 @@ files-backup-off = Az automatikus mentés ki van kapcsolva.
 files-backup-unknown = A mentés állapota nem érhető el.
 files-torrent-enzimos = A Fájlok nem találja az enzimOS részét képező aria2 programot. Az internetről továbbra is letölthet fájlokat.
 files-create-link-action = Hivatkozás létrehozása
+files-agent-opens-folder = A Fájlok az aktuális ablakban nyitja meg a mappát.
+files-agent-opens-file = A Fájlok az alapértelmezett alkalmazásában nyitja meg a fájlt.

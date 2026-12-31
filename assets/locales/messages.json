@@ -11281,5 +11281,17 @@
     "kind": "text",
     "id": "files-server-fast-mirror-survives-n",
     "pattern": "Fast mirror: survives { $count } disk failures"
+  },
+  {
+    "source": "Files will open this folder in the current window.",
+    "kind": "text",
+    "id": "files-agent-opens-folder",
+    "pattern": "Files will open this folder in the current window."
+  },
+  {
+    "source": "Files will open this file in its default app.",
+    "kind": "text",
+    "id": "files-agent-opens-file",
+    "pattern": "Files will open this file in its default app."
   }
 ]

@@ -2011,3 +2011,5 @@ files-backup-off = 自動バックアップはオフです。
 files-backup-unknown = バックアップ状況を取得できません。
 files-torrent-enzimos = enzimOS に付属する aria2 が見つかりません。ウェブからのダウンロードは引き続き利用できます。
 files-create-link-action = リンクを作成
+files-agent-opens-folder = 「ファイル」が現在のウィンドウでこのフォルダーを開きます。
+files-agent-opens-file = 「ファイル」がこのファイルをデフォルトのアプリで開きます。

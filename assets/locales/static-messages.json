@@ -5550,5 +5550,13 @@
   [
     "just now",
     "files-server-just-now"
+  ],
+  [
+    "Files will open this folder in the current window.",
+    "files-agent-opens-folder"
+  ],
+  [
+    "Files will open this file in its default app.",
+    "files-agent-opens-file"
   ]
 ]

@@ -2014,3 +2014,5 @@ files-backup-off = Backups automáticos desativados.
 files-backup-unknown = Status do backup indisponível.
 files-torrent-enzimos = O app Arquivos não encontrou o aria2, que vem com o enzimOS. Você ainda pode baixar arquivos da web.
 files-create-link-action = Criar link
+files-agent-opens-folder = O aplicativo Arquivos abrirá esta pasta na janela atual.
+files-agent-opens-file = O aplicativo Arquivos abrirá este arquivo no aplicativo padrão.

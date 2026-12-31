@@ -2019,3 +2019,5 @@ files-backup-off = Automatische Sicherungen sind aus.
 files-backup-unknown = Sicherungsstatus nicht verfügbar.
 files-torrent-enzimos = Dateien findet das mit enzimOS gelieferte aria2 nicht. Downloads aus dem Web sind weiterhin möglich.
 files-create-link-action = Verknüpfung erstellen
+files-agent-opens-folder = „Dateien“ öffnet diesen Ordner im aktuellen Fenster.
+files-agent-opens-file = „Dateien“ öffnet diese Datei mit ihrer Standard-App.

@@ -2015,3 +2015,5 @@ files-backup-off = স্বয়ংক্রিয় ব্যাকআপ �
 files-backup-unknown = ব্যাকআপের অবস্থা জানা যায়নি।
 files-torrent-enzimos = enzimOS-এর সঙ্গে থাকা aria2 খুঁজে পাচ্ছে না ফাইল অ্যাপ। আপনি এখনও ওয়েব থেকে ফাইল ডাউনলোড করতে পারবেন।
 files-create-link-action = লিঙ্ক তৈরি করুন
+files-agent-opens-folder = ফাইল অ্যাপ বর্তমান উইন্ডোতে এই ফোল্ডার খুলবে।
+files-agent-opens-file = ফাইল অ্যাপ এই ফাইলটি এর ডিফল্ট অ্যাপে খুলবে।

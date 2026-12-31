@@ -2014,3 +2014,5 @@ files-backup-off = Automatisk säkerhetskopiering är avstängd.
 files-backup-unknown = Status för säkerhetskopiering saknas.
 files-torrent-enzimos = Filer hittar inte aria2 som ingår i enzimOS. Du kan fortfarande hämta filer från webben.
 files-create-link-action = Skapa länk
+files-agent-opens-folder = Filer öppnar mappen i det aktuella fönstret.
+files-agent-opens-file = Filer öppnar filen i dess standardapp.

@@ -2022,3 +2022,5 @@ files-create-link-action = Create Link
 files-location-missing = This folder doesn’t exist
 files-location-refused = You can’t open this folder
 files-location-disconnected = This network location isn’t connected
+files-agent-opens-folder = Files will open this folder in the current window.
+files-agent-opens-file = Files will open this file in its default app.

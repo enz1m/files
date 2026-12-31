@@ -2074,3 +2074,5 @@ files-backup-off = النسخ الاحتياطي التلقائي متوقف.
 files-backup-unknown = حالة النسخ الاحتياطي غير متاحة.
 files-torrent-enzimos = يتعذّر على تطبيق الملفات العثور على aria2 المرفق مع enzimOS. لا يزال بإمكانك تنزيل الملفات من الويب.
 files-create-link-action = إنشاء رابط
+files-agent-opens-folder = سيفتح تطبيق «الملفات» هذا المجلد في النافذة الحالية.
+files-agent-opens-file = سيفتح تطبيق «الملفات» هذا الملف في تطبيقه الافتراضي.

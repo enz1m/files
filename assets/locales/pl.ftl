@@ -2080,3 +2080,5 @@ files-backup-off = Automatyczne kopie są wyłączone.
 files-backup-unknown = Stan kopii jest niedostępny.
 files-torrent-enzimos = Aplikacja Pliki nie może znaleźć programu aria2 dołączonego do enzimOS. Nadal można pobierać pliki ze stron internetowych.
 files-create-link-action = Utwórz dowiązanie
+files-agent-opens-folder = Aplikacja Pliki otworzy ten folder w bieżącym oknie.
+files-agent-opens-file = Aplikacja Pliki otworzy ten plik w jego domyślnej aplikacji.

@@ -2011,3 +2011,5 @@ files-backup-off = 自动备份已关闭。
 files-backup-unknown = 无法获取备份状态。
 files-torrent-enzimos = “文件”找不到 enzimOS 自带的 aria2。你仍可从网页下载文件。
 files-create-link-action = 创建链接
+files-agent-opens-folder = “文件”将在当前窗口中打开此文件夹。
+files-agent-opens-file = “文件”将使用默认应用打开此文件。

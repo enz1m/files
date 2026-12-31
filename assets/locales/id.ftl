@@ -2011,3 +2011,5 @@ files-backup-off = Pencadangan otomatis nonaktif.
 files-backup-unknown = Status cadangan tidak tersedia.
 files-torrent-enzimos = Files tidak menemukan aria2 yang disertakan dengan enzimOS. Anda masih bisa mengunduh berkas dari web.
 files-create-link-action = Buat Tautan
+files-agent-opens-folder = Berkas akan membuka folder ini di jendela saat ini.
+files-agent-opens-file = Berkas akan membuka file ini di aplikasi bawaannya.
