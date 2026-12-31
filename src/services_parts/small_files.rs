@@ -3,11 +3,37 @@ use super::*;
 
 pub(super) const SMALL_FILE: u64 = 256 * 1024;
 pub(super) const BATCH_SIZE: usize = 500;
+// Photos and the like can overlap on a share too.
+pub(super) const SHARED_FILE: u64 = 64 * 1024 * 1024;
+const BYTES_AT_ONCE: u64 = 64 * 1024 * 1024;
+const CANCEL_CHECK: std::time::Duration = std::time::Duration::from_millis(100);
 const NETWORK_WRITES: usize = 6;
 const NETWORK_READS: usize = 4;
 
+pub(super) fn is_smb(fs: &rustix::fs::StatFs) -> bool {
+    matches!(fs.f_type as u32, 0xff534d42 | 0xfe534d42)
+}
+
 pub(super) fn smb_share(path: &Path) -> bool {
-    rustix::fs::statfs(path).is_ok_and(|fs| matches!(fs.f_type as u32, 0xff534d42 | 0xfe534d42))
+    rustix::fs::statfs(path).is_ok_and(|fs| is_smb(&fs))
+}
+
+// The answer to a rename can get lost with the connection. It was made if the
+// staged name is gone and a file of this length has the final one.
+fn renamed(entry: &Path, dst: &Path, len: u64) -> bool {
+    use rustix::fs::{AtFlags, CWD, StatxFlags, statx};
+    let look = |path| {
+        let flags = AtFlags::SYMLINK_NOFOLLOW | AtFlags::STATX_FORCE_SYNC;
+        statx(CWD, path, flags, StatxFlags::TYPE | StatxFlags::SIZE)
+    };
+    if look(entry).err() != Some(rustix::io::Errno::NOENT) {
+        return false;
+    }
+    // The client remembers for a second that the final name was free.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    look(dst).is_ok_and(|stat| {
+        stat.stx_size == len && u32::from(stat.stx_mode) & libc::S_IFMT == libc::S_IFREG
+    })
 }
 
 // Each group shares one locked recovery receipt. Publication stays in queue
@@ -19,6 +45,8 @@ pub(crate) struct SmallCopies {
     stage: Option<CopyStage>,
     count: usize,
     moving: bool,
+    // The share is full. Failing takes it longer when photos overlap.
+    full: bool,
     copies: Vec<usize>,
     removals: Vec<Removal>,
     failures: Vec<(usize, String)>,
@@ -69,6 +97,7 @@ impl SmallCopies {
             count: 0,
             moving: mode == crate::conflict::ClipMode::Cut,
             network: NetworkWrites::new(dst),
+            full: false,
             copies: Vec::new(),
             removals: Vec::new(),
             failures: Vec::new(),
@@ -87,10 +116,16 @@ impl SmallCopies {
         use std::os::unix::fs::MetadataExt;
         let index = self.index;
         self.index += 1;
+        let uploading = self.network.smb && !self.moving;
+        let largest = if uploading && !self.full {
+            SHARED_FILE
+        } else {
+            SMALL_FILE
+        };
         if self.network.jobs.is_empty() {
             let metadata = src.symlink_metadata().ok()?;
             if !metadata.is_file()
-                || metadata.len() > SMALL_FILE
+                || metadata.len() > largest
                 || (self.network.smb && metadata.nlink() != 1)
             {
                 return None;
@@ -119,9 +154,12 @@ impl SmallCopies {
         let stage = self.stage.as_ref()?;
         let entry = stage.with_file_name(self.count.to_string());
         self.count += 1;
+        // The share has already confirmed this file's data.
+        let mut confirmed = false;
+        let mut received = false;
         let result = (|| {
             progress.check()?;
-            let read = if self.network.download.is_some() || self.network.smb && !self.moving {
+            let read = if self.network.download.is_some() || uploading {
                 let mut sources = std::iter::once((src, dst))
                     .chain(following.iter().map(|(a, b)| (a.as_path(), b.as_path())))
                     .skip(self.network.jobs.len());
@@ -130,12 +168,15 @@ impl SmallCopies {
                         break;
                     };
                     let pos = self.count - 1 + self.network.jobs.len();
+                    let found = path.symlink_metadata();
+                    let size = found.as_ref().map_or(0, std::fs::Metadata::len);
                     if !self.network.jobs.is_empty()
-                        && (pos.is_multiple_of(BATCH_SIZE)
+                        && (!uploading && pos.is_multiple_of(BATCH_SIZE)
                             || target.parent() != dst.parent()
-                            || !path.symlink_metadata().is_ok_and(|m| {
+                            || self.network.bytes() + size > BYTES_AT_ONCE
+                            || !found.is_ok_and(|m| {
                                 m.is_file()
-                                    && m.len() <= SMALL_FILE
+                                    && m.len() <= largest
                                     && m.nlink() == 1
                                     && self.network.accepts(&m)
                             }))
@@ -143,14 +184,21 @@ impl SmallCopies {
                         break;
                     }
                     let name = stage.with_file_name(pos.to_string());
-                    if let Err(error) = self.network.start(path, &name, true, None) {
+                    // A photo is confirmed by the share before it gets its name.
+                    let batch = size <= SMALL_FILE;
+                    if let Err(error) = self.network.start(path, &name, batch, None, size) {
                         if self.network.jobs.is_empty() {
                             return Err(error);
                         }
                         break;
                     }
                 }
-                let (path, metadata) = self.network.next().map_err(io::Error::other)?;
+                confirmed = self
+                    .network
+                    .jobs
+                    .front()
+                    .is_some_and(|job| job.size > SMALL_FILE);
+                let (path, metadata) = self.network.next(progress)?;
                 if path != src {
                     return Err(io::ErrorKind::InvalidInput.into());
                 }
@@ -182,20 +230,34 @@ impl SmallCopies {
             } else {
                 None
             };
+            received = true;
             progress.check()?;
             stage.verify_destination_parent(dst)?;
-            rename_paths_no_replace(&entry, dst)?;
+            if let Err(error) = rename_paths_no_replace(&entry, dst)
+                && !(uploading && renamed(&entry, dst, read.len()))
+            {
+                return Err(error);
+            }
             if let Some(removal) = removal {
                 self.removals.push(removal);
-            } else {
+            } else if !confirmed {
                 self.copies.push(index);
             }
             Ok::<_, io::Error>(())
         })();
-        if self.count.is_multiple_of(BATCH_SIZE) {
+        // A server saves more slowly after a folder was deleted, so an upload
+        // keeps its one stage, which each finished file leaves.
+        if !uploading && self.count.is_multiple_of(BATCH_SIZE) {
             self.network.jobs.drain(..).for_each(Writer::stop);
             self.stage = None;
             self.finish_moves();
+        }
+        self.full |= result
+            .as_ref()
+            .is_err_and(|error| error.kind() == io::ErrorKind::StorageFull);
+        if confirmed && !received && !progress.interrupted.get() && !self.full {
+            // The connection may be back by now, so copy it on its own.
+            return None;
         }
         Some(match result {
             Ok(()) if self.moving => ItemOutcome::Moved,
@@ -278,12 +340,18 @@ type Work = (PathBuf, PathBuf, Option<std::fs::File>, bool);
 
 struct Writer {
     send: std::sync::mpsc::Sender<Work>,
-    result: std::sync::mpsc::Receiver<Result<(PathBuf, std::fs::Metadata), String>>,
+    // Of the file being copied.
+    size: u64,
+    stopped: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    result: std::sync::mpsc::Receiver<io::Result<(PathBuf, std::fs::Metadata)>>,
     thread: std::thread::JoinHandle<()>,
 }
 
 impl Writer {
+    // A file still being copied is no longer wanted.
     fn stop(self) {
+        self.stopped
+            .store(true, std::sync::atomic::Ordering::Relaxed);
         drop(self.send);
         let _ = self.thread.join();
     }
@@ -291,7 +359,10 @@ impl Writer {
     fn start(download: bool) -> io::Result<Self> {
         let (send, work) = std::sync::mpsc::channel::<Work>();
         let (done, result) = std::sync::mpsc::channel();
+        let stopped = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
+        let ended = std::sync::Arc::clone(&stopped);
         let thread = std::thread::Builder::new().spawn(move || {
+            let ended = || ended.load(std::sync::atomic::Ordering::Relaxed);
             while let Ok((src, dst, output, batch)) = work.recv() {
                 let read = output
                     .map_or_else(|| new_copy_file(&dst), Ok)
@@ -299,7 +370,7 @@ impl Writer {
                         copy_file_with_links(
                             &src,
                             &dst,
-                            &CopyProgress::new(None, &mut || {}),
+                            &CopyProgress::new(Some(&ended), &mut || {}),
                             None,
                             batch,
                             Some(output),
@@ -311,7 +382,9 @@ impl Writer {
                         }
                         Ok(metadata)
                     })
-                    .map_err(|error| nested_transfer_error(&src, error));
+                    .map_err(|error| {
+                        io::Error::new(error.kind(), nested_transfer_error(&src, error))
+                    });
                 if done.send(read.map(|metadata| (src, metadata))).is_err() {
                     break;
                 }
@@ -319,6 +392,8 @@ impl Writer {
         })?;
         Ok(Self {
             send,
+            size: 0,
+            stopped,
             result,
             thread,
         })
@@ -356,11 +431,21 @@ impl NetworkWrites {
         self.smb || self.download == Some(metadata.dev())
     }
 
-    fn next(&mut self) -> Result<(PathBuf, std::fs::Metadata), String> {
-        let worker = self.jobs.pop_front().expect("pending write");
-        let result = worker.result.recv();
-        self.idle.push(worker);
-        result.map_err(|error| transfer_error(io::Error::other(error)))?
+    fn bytes(&self) -> u64 {
+        self.jobs.iter().map(|job| job.size).sum()
+    }
+
+    fn next(&mut self, progress: &CopyProgress<'_>) -> io::Result<(PathBuf, std::fs::Metadata)> {
+        use std::sync::mpsc::RecvTimeoutError;
+        let result = loop {
+            let worker = self.jobs.front().expect("pending write");
+            match worker.result.recv_timeout(CANCEL_CHECK) {
+                Err(RecvTimeoutError::Timeout) => progress.check()?,
+                result => break result,
+            }
+        };
+        self.idle.extend(self.jobs.pop_front());
+        result.map_err(io::Error::other)?
     }
 
     pub(super) fn start(
@@ -369,8 +454,9 @@ impl NetworkWrites {
         dst: &Path,
         batch: bool,
         output: Option<std::fs::File>,
+        size: u64,
     ) -> io::Result<()> {
-        let worker = match self.idle.pop() {
+        let mut worker = match self.idle.pop() {
             Some(worker) => worker,
             None => Writer::start(self.download.is_some())?,
         };
@@ -378,6 +464,7 @@ impl NetworkWrites {
             .send
             .send((src.to_owned(), dst.to_owned(), output, batch))
             .map_err(io::Error::other)?;
+        worker.size = size;
         self.jobs.push_back(worker);
         Ok(())
     }
@@ -389,7 +476,7 @@ impl NetworkWrites {
         copied: &mut CopiedSources,
     ) -> Result<(), String> {
         while self.jobs.len() > keep {
-            let (src, metadata) = self.next()?;
+            let (src, metadata) = self.next(progress).map_err(|error| error.to_string())?;
             copied.record(&src, &metadata);
             (progress.entry_copied)();
             progress.check().map_err(transfer_error)?;
@@ -414,7 +501,7 @@ fn failed_download_keeps_the_next_file_in_its_own_slot() {
     for (slot, path) in [&missing, &good].into_iter().enumerate() {
         batch
             .network
-            .start(path, &stage.with_file_name(slot.to_string()), true, None)
+            .start(path, &stage.with_file_name(slot.to_string()), true, None, 0)
             .unwrap();
     }
     batch.stage = Some(stage);
@@ -476,4 +563,40 @@ fn move_rechecks_both_names_after_publication() {
         batch.failures.iter().map(|f| f.0).collect::<Vec<_>>(),
         [1, 2]
     );
+}
+
+#[test]
+fn only_copies_to_a_share_overlap_photos() {
+    use crate::conflict::{ClipMode, ItemOutcome};
+    let root = tempfile::tempdir().unwrap();
+    let dst = root.path().join("target");
+    std::fs::create_dir(&dst).unwrap();
+    let photos = ["a", "b"].map(|name| (root.path().join(name), dst.join(name)));
+    for (photo, _) in &photos {
+        std::fs::write(photo, vec![7; 1024 * 1024]).unwrap();
+    }
+    let mut tick = || {};
+    let progress = CopyProgress::new(None, &mut tick);
+    for (mode, smb) in [
+        (ClipMode::Copy, false),
+        (ClipMode::Cut, true),
+        (ClipMode::Copy, true),
+    ] {
+        let mut batch = SmallCopies::new(&dst, mode).unwrap();
+        batch.network.smb = smb;
+        for (index, (photo, name)) in photos.iter().enumerate() {
+            let placed = batch.place(photo, name, &photos[index + 1..], &progress);
+            let grouped = smb && mode == ClipMode::Copy;
+            assert_eq!(
+                matches!(placed, Some(ItemOutcome::Copied)),
+                grouped,
+                "{placed:?}"
+            );
+            assert_eq!(placed.is_some(), grouped);
+            assert_eq!(
+                name.metadata().map_or(0, |m| m.len()) == 1024 * 1024,
+                grouped
+            );
+        }
+    }
 }

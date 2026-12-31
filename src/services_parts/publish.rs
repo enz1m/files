@@ -363,7 +363,7 @@ pub(crate) fn remove_copied_stage_report(path: &Path) -> String {
 #[path = "small_files.rs"]
 mod small_files;
 pub(crate) use small_files::SmallCopies;
-use small_files::{BATCH_SIZE, NetworkWrites, SMALL_FILE, smb_share};
+use small_files::{BATCH_SIZE, NetworkWrites, SHARED_FILE, SMALL_FILE, is_smb, smb_share};
 
 pub(crate) struct CopyProgress<'a> {
     cancelled: Option<&'a dyn Fn() -> bool>,
@@ -475,6 +475,7 @@ fn copy_tree_entries(
                     target,
                     !pending.smb || progress.ordinary_copy,
                     Some(output),
+                    md.len(),
                 )
             }) {
                 pending.finish(0, progress, copied)?;
@@ -627,7 +628,7 @@ fn copy_file_with_links(
     let _ = std::fs::symlink_metadata(src);
     let metadata = src_file.metadata()?;
     if !metadata.is_file()
-        || output.is_some() && (metadata.len() > SMALL_FILE || metadata.nlink() != 1)
+        || output.is_some() && (metadata.len() > SHARED_FILE || metadata.nlink() != 1)
     {
         return Err(io::Error::from(io::ErrorKind::InvalidInput));
     }
@@ -719,10 +720,14 @@ fn copy_file_data(
             }
         }
     }
-    if progress.cancelled.is_some() {
-        copy_bytes(src, dst, u64::MAX, progress)?;
+    let copied = if progress.cancelled.is_some() {
+        copy_bytes(src, dst, u64::MAX, progress)?
     } else {
-        io::copy(src, dst)?;
+        io::copy(src, dst)?
+    };
+    // Someone shortened the file during its upload.
+    if copied < len && rustix::fs::fstatfs(&*dst).is_ok_and(|fs| is_smb(&fs)) {
+        return Err(io::ErrorKind::UnexpectedEof.into());
     }
     progress.check()
 }
