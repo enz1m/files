@@ -215,9 +215,9 @@ impl SmallCopies {
                         break;
                     }
                     let name = stage.with_file_name(pos.to_string());
-                    // A photo is saved, or confirmed by the share, before it
-                    // gets its name.
-                    let batch = size <= SMALL_FILE;
+                    // A share confirms every file, and a drive every photo,
+                    // before it gets its name.
+                    let batch = size <= SMALL_FILE && !uploading;
                     if let Err(error) = self.network.start(path, &name, batch, None, size) {
                         if self.network.jobs.is_empty() {
                             return Err(error);
@@ -272,7 +272,7 @@ impl SmallCopies {
             }
             if let Some(removal) = removal {
                 self.removals.push(removal);
-            } else if !(confirmed && uploading) {
+            } else if !uploading {
                 self.copies.push(index);
             }
             Ok::<_, io::Error>(())
