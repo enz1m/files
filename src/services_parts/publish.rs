@@ -757,7 +757,8 @@ fn copy_file_data(
     use rustix::io::Errno;
 
     progress.check()?;
-    if len != 0 {
+    // Asking a share for the holes in a small file takes longer than reading them.
+    if len != 0 && !(from_share && len <= SMALL_FILE) {
         match data_extent(src, 0, len) {
             Ok(Some((0, end))) if end == len => {
                 seek(&*src, SeekFrom::Start(0))?;
@@ -1608,6 +1609,21 @@ mod paste_failure_tests {
         assert_eq!(std::fs::read(target.join("first")).unwrap(), b"new");
         assert_eq!(std::fs::read(target.join("second")).unwrap(), b"old");
         assert_eq!(std::fs::read_dir(target).unwrap().count(), 3);
+    }
+
+    #[test]
+    fn small_file_with_a_hole_is_copied_whole_from_a_share() {
+        use std::os::unix::fs::FileExt;
+        let root = tempfile::tempdir().unwrap();
+        let (src, dst) = (root.path().join("source"), root.path().join("copy"));
+        let file = std::fs::File::create(&src).unwrap();
+        file.write_all_at(b"end", 100_000).unwrap();
+        file.set_len(SMALL_FILE).unwrap();
+        let mut entry_copied = || {};
+        let mut progress = CopyProgress::new(None, &mut entry_copied);
+        progress.from_share = true;
+        copy_file_with_links(&src, &dst, &progress, None, true, None).unwrap();
+        assert!(std::fs::read(src).unwrap() == std::fs::read(dst).unwrap());
     }
 
     #[test]
