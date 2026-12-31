@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.57 — 2026-12-31
+
+- Copying many large photos from a server share is faster. Files refuses a file that the share sent only partly.
+
 ## 0.1.56 — 2026-12-31
 
 - The Assistant shows which file it wants to change. Copying several selected photos to a server share is faster, and an interrupted copy is cleared up when the share is back. In a preview, the arrow keys show the next file. Files says why a typed location cannot open.

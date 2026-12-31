@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.57" date="2026-12-31">
+      <description><p>Copying many large photos from a server share is faster. Files refuses a file that the share sent only partly.</p></description>
+    </release>
     <release version="0.1.56" date="2026-12-31">
       <description><p>The Assistant shows which file it wants to change. Copying several selected photos to a server share is faster, and an interrupted copy is cleared up when the share is back. In a preview, the arrow keys show the next file. Files says why a typed location cannot open.</p></description>
     </release>
