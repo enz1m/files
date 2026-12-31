@@ -179,6 +179,14 @@ impl Desktop {
                 {
                     return window::close(id);
                 }
+                let message = match message {
+                    Msg::MoveSelection { direction, .. }
+                        if self.windows[&slot].app.previews.contains_key(&id) =>
+                    {
+                        Msg::StepPreview(id, direction)
+                    }
+                    message => message,
+                };
                 (slot, Some(id), message)
             }
             Message::Focused(id) => {

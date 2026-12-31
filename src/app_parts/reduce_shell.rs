@@ -252,19 +252,66 @@ impl App {
         // File access, which may stall on a network mount, never runs in the
         // reducer; `PreviewPrepared` opens the window afterwards.
         Task::perform(
-            crate::shell_work::run(move || {
-                preview::Preview {
-                    path: entry.path.clone(),
-                    name: entry.name.clone(),
-                    // Shared with the list cells.
-                    type_label: entry.kind.label(&entry.mime),
-                    size_label: services::format_size(&entry),
-                    content: services::read_preview_content(&entry.path, &entry.mime),
-                    width: preview::DEFAULT_PREVIEW_SIZE.0,
-                }
-            }),
+            crate::shell_work::run(move || preview::Preview::read(&entry)),
             |item| Msg::PreviewPrepared(Box::new(item)),
         )
+    }
+
+    // Folders and files without a preview are passed over.
+    pub(crate) fn step_preview(
+        &mut self,
+        id: iced::window::Id,
+        direction: model::SelectionDirection,
+    ) -> Task<Msg> {
+        if self.model.screen != Screen::Directory || self.modal_owns_keyboard() {
+            return Task::none();
+        }
+        let Some(item) = self.previews.get_mut(&id) else {
+            return Task::none();
+        };
+        let from = item.next.as_ref().unwrap_or(&item.path);
+        let Some((index, entry)) = self.model.next_preview(from, direction) else {
+            return Task::none();
+        };
+        let path = entry.path.clone();
+        item.next = Some(path.clone());
+        self.model
+            .selection
+            .replace([path.clone()], Some(path.clone()), Some(path));
+        Task::batch([
+            self.reveal_active_row(index),
+            Task::perform(
+                crate::shell_work::run(move || preview::Preview::read(&entry)),
+                move |item| Msg::PreviewStepped(id, Box::new(item)),
+            ),
+        ])
+    }
+
+    pub(crate) fn preview_stepped(
+        &mut self,
+        id: iced::window::Id,
+        mut item: preview::Preview,
+    ) -> Task<Msg> {
+        let Some(shown) = self
+            .previews
+            .get(&id)
+            .filter(|shown| shown.next.as_ref() == Some(&item.path))
+        else {
+            return Task::none();
+        };
+        item.width = shown.width;
+        self.release_preview(id);
+        self.update(Msg::PreviewWindowOpened(id, Box::new(item)))
+    }
+
+    fn release_preview(&mut self, id: iced::window::Id) {
+        if let Some(handle) = self.archive_previews.remove(&id) {
+            handle.abort();
+        }
+        self.previews.remove(&id);
+        // Drops the shown frame's allocation; a completion still in flight
+        // finds no presenter and is ignored.
+        self.preview_frames.remove(&id);
     }
 
     pub(crate) fn reduce_preview_prepared(&mut self, message: Msg) -> Task<Msg> {
@@ -491,13 +538,7 @@ impl App {
         if self.main_window == Some(id) && !self.detaching_window {
             self.model.shared.downloads.cancel_all();
         }
-        if let Some(handle) = self.archive_previews.remove(&id) {
-            handle.abort();
-        }
-        self.previews.remove(&id);
-        // Drops the shown frame's allocation; a completion still in flight
-        // finds no presenter and is ignored.
-        self.preview_frames.remove(&id);
+        self.release_preview(id);
         if self.main_window == Some(id) {
             self.cancel_window_clipboard();
             self.main_window = None;

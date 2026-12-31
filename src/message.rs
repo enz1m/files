@@ -849,6 +849,9 @@ pub(crate) enum Msg {
     WindowClosed(iced::window::Id),
     // Open a detached preview window for one file.
     OpenPreview(std::path::PathBuf),
+    // An arrow key in a preview window: show the next previewable file there.
+    StepPreview(iced::window::Id, SelectionDirection),
+    PreviewStepped(iced::window::Id, Box<crate::preview::Preview>),
     // Space in a window: preview the selected file, or close the preview
     // window it was pressed in.
     PreviewSelection(iced::window::Id),

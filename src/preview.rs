@@ -85,9 +85,26 @@ pub(crate) struct Preview {
     pub(crate) content: PreviewContent,
     // The preview's own width, separate from the main window's.
     pub(crate) width: f32,
+    // The file being read to replace this one, after an arrow key.
+    pub(crate) next: Option<PathBuf>,
 }
 
 impl Preview {
+    // Reads the file; blocking.
+    #[must_use]
+    pub(crate) fn read(entry: &crate::model::FileEntry) -> Self {
+        Self {
+            path: entry.path.clone(),
+            name: entry.name.clone(),
+            // Shared with the list cells.
+            type_label: entry.kind.label(&entry.mime),
+            size_label: crate::services::format_size(entry),
+            content: crate::services::read_preview_content(&entry.path, &entry.mime),
+            width: DEFAULT_PREVIEW_SIZE.0,
+            next: None,
+        }
+    }
+
     // The window title, leading with the file name so previews are
     // distinguishable in a window switcher.
     #[must_use]

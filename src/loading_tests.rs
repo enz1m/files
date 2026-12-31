@@ -65,3 +65,35 @@ fn a_typed_location_that_cannot_open_keeps_the_field_and_says_why() {
         (None, None, folder, Some(file))
     );
 }
+
+#[test]
+fn arrows_in_a_preview_show_the_next_file_in_the_same_window() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["a.txt", "c.txt"] {
+        std::fs::write(dir.path().join(name), name).unwrap();
+    }
+    std::fs::write(dir.path().join("b.bin"), [0u8, 0xff, 0]).unwrap();
+    let (mut app, _task) = App::new();
+    app.model.cwd = dir.path().to_path_buf();
+    app.model.screen = Screen::Directory;
+    app.model.entries = services::read_directory(dir.path()).unwrap().into();
+    app.model.refresh_visible_provider();
+    let entry = |app: &App, name: &str| {
+        let entries = app.model.projected_entries();
+        (*entries.iter().find(|entry| entry.name == name).unwrap()).clone()
+    };
+    let (first, last) = (entry(&app, "a.txt"), entry(&app, "c.txt"));
+    let window = iced::window::Id::unique();
+    let open = Box::new(preview::Preview::read(&first));
+    let _ = app.update(Msg::PreviewWindowOpened(window, open));
+
+    let _ = app.update(Msg::StepPreview(window, model::SelectionDirection::Right));
+    let read = Box::new(preview::Preview::read(&last));
+    let _ = app.update(Msg::PreviewStepped(window, read));
+    assert_eq!(app.previews[&window].path, last.path);
+    assert!(app.model.selection.iter().eq([&last.path]));
+
+    let stale = Box::new(preview::Preview::read(&first));
+    let _ = app.update(Msg::PreviewStepped(window, stale));
+    assert_eq!(app.previews[&window].path, last.path);
+}

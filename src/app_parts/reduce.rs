@@ -723,6 +723,8 @@ impl App {
                 Task::none()
             }
             Msg::OpenPreview(..) => self.reduce_open_preview(message),
+            Msg::StepPreview(id, direction) => self.step_preview(id, direction),
+            Msg::PreviewStepped(id, item) => self.preview_stepped(id, *item),
             Msg::PreviewSelection(..) => self.reduce_preview_selection(message),
             Msg::WindowContextMenu(window) if self.main_window == Some(window) => {
                 self.keyboard_context_menu(None)

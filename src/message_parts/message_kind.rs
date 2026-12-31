@@ -322,6 +322,8 @@ impl enzui_core::crash_report::MessageKind for Msg {
             Self::PreviewWindowOpened(..) => "PreviewWindowOpened",
             Self::WindowClosed(..) => "WindowClosed",
             Self::OpenPreview(..) => "OpenPreview",
+            Self::StepPreview(..) => "StepPreview",
+            Self::PreviewStepped(..) => "PreviewStepped",
             Self::PreviewSelection(..) => "PreviewSelection",
             Self::KeyboardContextMenu(..) => "KeyboardContextMenu",
             Self::WindowContextMenu(..) => "WindowContextMenu",

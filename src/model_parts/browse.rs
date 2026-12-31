@@ -402,6 +402,32 @@ impl Model {
         Some(destination)
     }
 
+    // The nearest file with a preview before or after `path` in display order,
+    // with its row index.
+    pub(crate) fn next_preview(
+        &self,
+        path: &Path,
+        direction: SelectionDirection,
+    ) -> Option<(usize, FileEntry)> {
+        let entries = self.projected_entries();
+        let current = entries.iter().position(|entry| entry.path == path)?;
+        let previewable = |index: &usize| {
+            let entry = entries[*index];
+            !matches!(entry.kind, EntryKind::Dir)
+                && (crate::services::is_previewable_mime(&entry.mime)
+                    || crate::services::is_previewable_archive(&entry.path))
+        };
+        let index = match direction {
+            SelectionDirection::Left | SelectionDirection::Up => {
+                (0..current).rev().find(previewable)
+            }
+            SelectionDirection::Right | SelectionDirection::Down => {
+                (current + 1..entries.len()).find(previewable)
+            }
+        }?;
+        Some((index, entries[index].clone()))
+    }
+
     // The colour tag of the listed folder at `path`, once its identity is known.
     pub(crate) fn folder_color(&self, path: &Path) -> Option<enzui_theme::WorkspaceAccentKey> {
         let identity = self.folder_identities.get(path)?;
