@@ -101,8 +101,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/files/releases/download/v0.1.57/files-cargo-vendor-0.1.57.tar.xz",
-          "sha256": "d7f38c2a8f3c596b32cc978825c1bb11ba949c887902ca23485584832610f7aa",
+          "url": "https://github.com/enz1m/files/releases/download/v0.1.58/files-cargo-vendor-0.1.58.tar.xz",
+          "sha256": "b7d24f3e64d11e4b8794474406a9d12d79a0834121a423309c9ee96e91dddb5a",
           "strip-components": 1
         },
         {

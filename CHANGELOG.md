@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.58 — 2027-01-01
+
+- Photo previews appear sooner and look sharper on scaled displays. Local folders also show changes sooner.
+
 ## 0.1.57 — 2026-12-31
 
 - Copying many large photos from a server share is faster. Files refuses a file that the share sent only partly.
