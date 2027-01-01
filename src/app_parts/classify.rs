@@ -605,7 +605,8 @@ pub(crate) fn describe_conflict(conflict: &journal::InverseConflict) -> String {
         journal::InverseConflict::TrashMetadataPublishOccupied { .. } => {
             crate::i18n::format("files-conflict-trash-record-taken", &[])
         }
-        journal::InverseConflict::TrashMetadataPublishFailed { .. } => {
+        journal::InverseConflict::TrashMetadataPublishFailed { .. }
+        | journal::InverseConflict::TrashRefused { .. } => {
             crate::i18n::format("files-conflict-trash-not-writable", &[])
         }
         journal::InverseConflict::TrashPublishSettlementUncertain { .. } => {

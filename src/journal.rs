@@ -292,6 +292,10 @@ pub(crate) enum InverseConflict {
         at: PathBuf,
         detail: String,
     },
+    // The Trash did not take an undone copy, which has its name back.
+    TrashRefused {
+        detail: String,
+    },
     // Payload rolled back to `trashed_path` under bind-and-verify;
     // twin bytes at `info_path` intact.
     TrashMetadataRetireFailed {

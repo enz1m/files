@@ -173,6 +173,34 @@ fn without_a_trash_the_replaced_entry_is_kept_beside_the_destination() {
 }
 
 #[test]
+fn an_undone_copy_that_the_trash_refuses_keeps_work_saved_in_it() {
+    let scratch = ScratchDir::new("copy-undo-no-trash");
+    let data = scratch.path().join("data");
+    write_file(&data.join("Trash"), b"not a folder");
+    let _home = TrashHome::set(&data);
+    let dst = scratch.path().join("out/project");
+    write_file(&dst.join("plan.txt"), b"copied");
+    let mut journal = OpJournal::new();
+    let op = OpRecord::Copy {
+        dst: dst.clone(),
+        dst_inode: InodeIdent::of(&dst).unwrap(),
+    };
+    journal.record(op, now_ms()).expect("copy admission");
+    write_file(&dst.join("later.txt"), b"written since");
+
+    let (_, result) = take_and_apply_undo(&mut journal);
+    assert!(
+        matches!(
+            result,
+            InverseResult::Conflict(InverseConflict::TrashRefused { .. })
+        ),
+        "{result:?}"
+    );
+    assert_eq!(fs::read(dst.join("later.txt")).unwrap(), b"written since");
+    assert_eq!(entries(&scratch.path().join("out")), ["project"]);
+}
+
+#[test]
 fn a_failed_return_puts_the_incoming_entry_back() {
     let scratch = ScratchDir::new("replace-undo-rollback");
     let _home = TrashHome::set(&scratch.path().join("data"));
