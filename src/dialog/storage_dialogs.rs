@@ -540,7 +540,7 @@ pub(crate) fn connect_to_server<'a>(
     state: &'a crate::network::AttachState,
     window: Size,
 ) -> Element<'a, Msg> {
-    let address = enz_text_field(
+    let mut address = enz_text_field(
         crate::i18n::tr("Server address"),
         "smb://nas.local/share",
         &state.server,
@@ -551,8 +551,14 @@ pub(crate) fn connect_to_server<'a>(
     ))
     .size(TextFieldSize::Md)
     .on_submit(Msg::ConfirmAttach)
-    .id_prefix("files-app-connect-address")
-    .into_element();
+    .id_prefix("files-app-connect-address");
+    if state.invalid_address {
+        address = address.error(format!(
+            "{} (smb://nas.local/share)",
+            crate::i18n::tr("Enter a server or an address")
+        ));
+    }
+    let address = address.into_element();
     present(
         theme,
         crate::i18n::tr(CONNECT_TITLE),

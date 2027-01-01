@@ -337,6 +337,7 @@ impl App {
             unreachable!("misrouted message in remote_attach_server_changed");
         };
         if let Some(a) = &mut self.model.attach {
+            a.invalid_address = false;
             a.server = text;
         }
         Task::none()

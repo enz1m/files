@@ -56,6 +56,7 @@ pub(crate) struct AttachState {
     pub(crate) protocol: NetworkProtocol,
     // The server host / address.
     pub(crate) server: String,
+    pub(crate) invalid_address: bool,
     // The share / path on the server.
     pub(crate) share: String,
     // The optional domain / workgroup (SMB only).
@@ -226,6 +227,7 @@ impl Default for AttachState {
         Self {
             protocol: NetworkProtocol::Smb,
             server: String::new(),
+            invalid_address: false,
             share: String::new(),
             domain: String::new(),
             username: String::new(),
@@ -264,6 +266,48 @@ impl AttachState {
     // The address the mount service connects to: a full address typed into
     // the server field as is, otherwise one composed from the form.
     pub(crate) fn service_address(&self) -> Option<String> {
+        let address = self.server_input()?;
+        // Parse the mount service's UNC and SSH shorthand without rewriting
+        // the address the person entered or the location sent to the service.
+        let normalized;
+        let text = if let Some(unc) = address.strip_prefix(r"\\") {
+            normalized = format!("smb://{}", unc.replace('\\', "/"));
+            &normalized
+        } else if !address.contains("://") && address.contains(":/") {
+            normalized = format!("sftp://{}", address.replacen(":/", "/", 1));
+            &normalized
+        } else {
+            &address
+        };
+        let uri = glib::Uri::parse(text, glib::UriFlags::HAS_PASSWORD).ok()?;
+        let host = uri.host()?;
+        (matches!(
+            uri.scheme().as_str(),
+            "smb"
+                | "cifs"
+                | "sftp"
+                | "ssh"
+                | "nfs"
+                | "dav"
+                | "davs"
+                | "webdav"
+                | "webdavs"
+                | "http"
+                | "https"
+                | "ftp"
+                | "ftps"
+        ) && !host.is_empty()
+            && !host.starts_with(['-', '.'])
+            && host
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':'))
+            && uri.password().is_none()
+            && uri.query().is_none()
+            && uri.fragment().is_none())
+        .then_some(address)
+    }
+
+    fn server_input(&self) -> Option<String> {
         let server = self.server.trim();
         if server.is_empty() {
             return None;

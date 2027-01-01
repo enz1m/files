@@ -56,10 +56,9 @@ impl App {
             return Task::none();
         }
         if attach.service_target.is_none() && address.is_none() {
-            self.post_status(
-                crate::i18n::tr("Enter a server or an address"),
-                ToastTone::Warning,
-            );
+            if let Some(attach) = &mut self.model.attach {
+                attach.invalid_address = true;
+            }
             return Task::none();
         }
         let Some(attach) = self.model.attach.take() else {
