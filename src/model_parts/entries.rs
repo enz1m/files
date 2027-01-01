@@ -372,22 +372,26 @@ impl KeyedProvider<ProjectedEntry> for FileEntryProvider {
 
 impl TileProvider<ProjectedEntry> for FileEntryProvider {}
 
-// One source stamp's thumbnail lifecycle. `Failed` is kept so a broken image
+// One file version's thumbnail lifecycle. `Failed` is kept so a broken image
 // falls back to its MIME icon instead of retrying every frame.
 #[derive(Clone, Debug)]
 pub(crate) enum ThumbnailState {
-    Loading(u64),
+    Loading(crate::thumbnail::Version),
     Ready {
-        mtime: u64,
+        version: crate::thumbnail::Version,
+        // See [`crate::thumbnail::Outcome::size`].
+        size: u32,
         handle: iced::widget::image::Handle,
     },
-    Failed(u64),
+    Failed(crate::thumbnail::Version),
 }
 
 impl ThumbnailState {
-    pub(crate) fn mtime(&self) -> u64 {
+    pub(crate) fn version(&self) -> crate::thumbnail::Version {
         match self {
-            Self::Loading(mtime) | Self::Failed(mtime) | Self::Ready { mtime, .. } => *mtime,
+            Self::Loading(version) | Self::Failed(version) | Self::Ready { version, .. } => {
+                *version
+            }
         }
     }
 }

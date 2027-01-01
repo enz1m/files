@@ -65,6 +65,7 @@ mod tabs;
 mod templates;
 mod terminal;
 
+mod jpeg_head;
 mod thumbnail;
 
 mod trash;
@@ -364,6 +365,8 @@ struct App {
     // The live window height from `Resized`, for the settings dialog geometry.
     // Starts at 0.0.
     window_height: f32,
+    // Physical pixels per logical one.
+    window_scale: f32,
     // Settings retains its invoker through the keyed exit animation.
     settings_invoker: Option<iced::advanced::widget::Id>,
     dialogs: enzui_widgets::modal_host::DialogStack<ActiveGenericDialog>,
@@ -459,9 +462,12 @@ struct App {
     // Realised requests waiting for a decode slot; a scroll can discard them
     // before they retain pixels.
     thumbnail_queue: std::collections::BTreeMap<std::path::PathBuf, thumbnail::Request>,
-    // Decoded previews by path and mtime, bounded to
+    // When to try failed sharper previews again, with the number of failures.
+    thumbnail_retries: std::collections::HashMap<std::path::PathBuf, (std::time::Instant, u32)>,
+    thumbnail_retry_armed: bool,
+    // Decoded previews by path, version and size, bounded to
     // [`thumbnail::PREVIEW_CACHE_BYTES`].
-    preview_cache: enzui_resources::HandleCache<(std::path::PathBuf, u64)>,
+    preview_cache: enzui_resources::HandleCache<(std::path::PathBuf, thumbnail::Version, u32)>,
     // Running folder-size measurements: their generations and cancel flags.
     folder_measurements: folder_size::Measurements,
     startup_directory_requested: bool,

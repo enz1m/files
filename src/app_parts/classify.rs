@@ -19,6 +19,9 @@ pub(crate) fn classify_event_with_status(
         iced::Event::Window(iced::window::Event::Resized(size)) => {
             Some(Msg::WindowResized(window, *size))
         }
+        iced::Event::Window(iced::window::Event::Rescaled(scale)) => {
+            Some(Msg::WindowRescaled(window, *scale))
+        }
         // Drag-to-pin: hover arms the sidebar drop state, a drop pins, and
         // leaving clears it. These are the only drop events iced exposes.
         iced::Event::Window(iced::window::Event::FileHovered(path)) => {
@@ -194,10 +197,12 @@ pub(crate) fn prepare_capture(
             .iter()
             .filter(|entry| thumbnail::eligible(&entry.path, &entry.mime, entry.size))
             .filter_map(|entry| {
-                thumbnail::stamp(entry.path.clone(), entry.modified).map(|stamp| {
+                thumbnail::stamp(entry.path.clone(), entry.modified, entry.size).map(|stamp| {
                     thumbnail::Request {
                         stamp,
                         mime: entry.mime.clone(),
+                        size: thumbnail::NORMAL_SIZE,
+                        quick: false,
                     }
                 })
             })

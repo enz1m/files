@@ -530,6 +530,7 @@ pub(crate) fn details_pane_width(content_width: f32) -> f32 {
 
 #[path = "shell_parts/details.rs"]
 mod details;
+pub(crate) use details::DETAILS_PREVIEW_HEIGHT;
 
 fn directory_body<'a>(
     model: &'a Model,

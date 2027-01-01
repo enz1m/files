@@ -365,6 +365,10 @@ impl App {
             Msg::DrivesLoaded(..) => self.nav_drives_loaded(message),
             Msg::ListScrolled(..) => self.nav_list_scrolled(message),
             Msg::GridScrollSettled => self.settle_grid_scroll(),
+            Msg::ThumbnailRetryDue => {
+                self.thumbnail_retry_armed = false;
+                Task::none()
+            }
             Msg::GridScrolled(..) => self.nav_grid_scrolled(message),
             Msg::DownloadsScrolled(..) => self.nav_downloads_scrolled(message),
             Msg::ThumbnailLoaded(..) => self.nav_thumbnail_loaded(message),
@@ -725,6 +729,12 @@ impl App {
             }
             Msg::ClearFocus(..) => self.reduce_clear_focus_2(message),
             Msg::WindowResized(..) => self.reduce_window_resized(message),
+            Msg::WindowRescaled(window, scale) => {
+                if self.main_window == Some(window) {
+                    self.window_scale = scale;
+                }
+                Task::none()
+            }
             Msg::GridLayoutSettled => self.reduce_grid_layout_settled(message),
             Msg::Window(..) => self.reduce_window(message),
             Msg::MainWindowOpened(..) => self.reduce_main_window_opened(message),

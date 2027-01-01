@@ -5,6 +5,7 @@ use iced::widget::column;
 
 // The details inspector's title and its `Role::Group` accessible label.
 pub(crate) const DETAILS_INSPECTOR_TITLE: &str = "Details";
+pub(crate) const DETAILS_PREVIEW_HEIGHT: f32 = 128.0;
 
 // The details pane: metadata for one selection, count and total size for
 // several, and an empty state for none.
@@ -93,7 +94,7 @@ pub(crate) fn details_pane<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element
 
     // Falls back to the MIME icon while loading or after a recorded failure.
     let preview_height = if model.thumbnails.contains_key(&entry.path) {
-        128.0
+        DETAILS_PREVIEW_HEIGHT
     } else {
         theme.sizing.icon_xxl + sp.md()
     };

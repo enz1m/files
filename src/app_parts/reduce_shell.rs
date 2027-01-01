@@ -121,6 +121,7 @@ impl App {
         let size = Task::batch([
             self.pending_desktop_launches(),
             iced::window::size(id).map(move |size| Msg::WindowResized(id, size)),
+            iced::window::scale_factor(id).map(move |scale| Msg::WindowRescaled(id, scale)),
             tag_task,
         ]);
         // Startup dialog fixtures bypass the open message, so focus once the native

@@ -316,20 +316,47 @@ impl App {
         let current = self
             .model
             .entry_for_path(&outcome.stamp.path)
-            .and_then(|entry| thumbnail::stamp(entry.path.clone(), entry.modified));
+            .and_then(|entry| thumbnail::stamp(entry.path.clone(), entry.modified, entry.size));
         if current.as_ref() == Some(&outcome.stamp) {
+            let (path, version) = (&outcome.stamp.path, outcome.stamp.version);
+            if outcome.result.is_ok() {
+                self.thumbnail_retries.remove(path);
+            } else if let Some(model::ThumbnailState::Ready {
+                version: shown,
+                size,
+                ..
+            }) = self.model.thumbnails.get_mut(path)
+                && *shown == version
+            {
+                if !outcome.broken {
+                    let failures = self.thumbnail_retries.get(path).map_or(0, |retry| retry.1);
+                    let wait = std::time::Duration::from_secs(2 << failures.min(5));
+                    let due = std::time::Instant::now() + wait;
+                    self.thumbnail_retries
+                        .insert(path.clone(), (due, failures + 1));
+                    return Task::none();
+                }
+                if *size != thumbnail::SMALL_PICTURE {
+                    *size = outcome.size;
+                    return Task::none();
+                }
+                // The picture inside may show something else than the photo.
+                let small = (path.clone(), version, thumbnail::SMALL_PICTURE);
+                self.preview_cache.remove(&small);
+            }
             let state = match outcome.result {
                 Ok(handle) => {
                     self.preview_cache.insert(
-                        (outcome.stamp.path.clone(), outcome.stamp.mtime),
+                        (outcome.stamp.path.clone(), version, outcome.size),
                         handle.clone(),
                     );
                     model::ThumbnailState::Ready {
-                        mtime: outcome.stamp.mtime,
+                        version,
+                        size: outcome.size,
                         handle,
                     }
                 }
-                Err(_) => model::ThumbnailState::Failed(outcome.stamp.mtime),
+                Err(_) => model::ThumbnailState::Failed(version),
             };
             self.model.thumbnails.insert(outcome.stamp.path, state);
         }
@@ -357,7 +384,8 @@ impl App {
                 self.model.thumbnails.insert(
                     outcome.stamp.path,
                     model::ThumbnailState::Ready {
-                        mtime: outcome.stamp.mtime,
+                        version: outcome.stamp.version,
+                        size: outcome.size,
                         handle,
                     },
                 );

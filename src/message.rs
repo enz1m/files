@@ -97,6 +97,7 @@ pub(crate) enum Msg {
     // Grid viewport moved; used to request only the visible thumbnail window.
     GridScrolled(f32),
     GridScrollSettled,
+    ThumbnailRetryDue,
     // Downloads list viewport moved; only the visible retained-history rows
     // are projected.
     DownloadsScrolled(f32),
@@ -814,6 +815,8 @@ pub(crate) enum Msg {
     // responsive layout; every window's full size is kept so it reopens at
     // that size.
     WindowResized(iced::window::Id, iced::Size),
+    // A window has another number of physical pixels per logical one.
+    WindowRescaled(iced::window::Id, f32),
     // The main window opened. It becomes the window ledger's primary, so
     // closing it closes the previews too.
     MainWindowOpened(iced::window::Id),

@@ -238,12 +238,14 @@ pub(crate) enum ThumbnailCacheAuthority {
 }
 
 // Thumbnail-cache roots under `<cache>/thumbnails` as descriptor-bound
-// `SecureRoot`s: `normal/` and `fail/<FAILURE_CACHE_NAMESPACE>/`, opened via
+// `SecureRoot`s: one directory per preview size and
+// `fail/<FAILURE_CACHE_NAMESPACE>/`, opened via
 // [`SecureRoot::ensure_subroot`]. `thumbnail::load` still writes through
 // pathnames rather than these fds.
 #[derive(Clone, Debug)]
 pub(crate) struct ThumbnailNestedRoots {
-    pub(crate) normal: Arc<SecureRoot>,
+    // For [`crate::thumbnail::SIZES`], in that order.
+    pub(crate) sizes: [Arc<SecureRoot>; 3],
     pub(crate) failure: Arc<SecureRoot>,
 }
 
@@ -256,22 +258,25 @@ impl ThumbnailCacheAuthority {
         }
     }
 
-    // Open `normal/` and `fail/<namespace>/` under the thumbnails root via
+    // Open the size directories and `fail/<namespace>/` under the thumbnails root via
     // [`SecureRoot::ensure_subroot`]. `None` if the parent is unavailable or
     // any child is refused; the cache is never partially available.
     #[must_use]
     pub(crate) fn nested_roots(&self, failure_namespace: &str) -> Option<ThumbnailNestedRoots> {
         let parent = std::sync::Arc::clone(self.root()?);
-        let normal = parent
-            .ensure_subroot(std::ffi::OsStr::new("normal"))
-            .ok()
-            .map(Arc::new)?;
+        let open = |name: &str| {
+            parent
+                .ensure_subroot(std::ffi::OsStr::new(name))
+                .ok()
+                .map(Arc::new)
+        };
+        let sizes = [open("normal")?, open("large")?, open("x-large")?];
         let fail = parent.ensure_subroot(std::ffi::OsStr::new("fail")).ok()?;
         let failure = fail
             .ensure_subroot(std::ffi::OsStr::new(failure_namespace))
             .ok()
             .map(Arc::new)?;
-        Some(ThumbnailNestedRoots { normal, failure })
+        Some(ThumbnailNestedRoots { sizes, failure })
     }
 }
 

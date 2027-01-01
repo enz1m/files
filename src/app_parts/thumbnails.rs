@@ -100,6 +100,8 @@ impl App {
                 viewport,
                 self.model.grid_scroll_y,
             );
+            let tile = self.window_scale
+                * view::grid::zoomed_glyph_size(&self.model, self.shared.themes.theme());
             for index in realised {
                 let Some(projected) = self.model.visible_provider.item(index as u64) else {
                     continue;
@@ -107,7 +109,7 @@ impl App {
                 if let Some(entry) = self.model.projected_entry(&projected) {
                     desired.insert(
                         entry.path.clone(),
-                        (entry.mime.clone(), entry.size, entry.modified),
+                        (entry.mime.clone(), entry.size, entry.modified, tile),
                     );
                 }
             }
@@ -118,12 +120,24 @@ impl App {
             && let Some(path) = self.model.selection.iter().next()
             && let Some(entry) = self.model.entry_for_path(path)
         {
+            // Most photos are up to half as wide again as they are high.
+            let shown = self.window_scale * view::shell::DETAILS_PREVIEW_HEIGHT * 1.5;
+            let tile = desired.get(&entry.path).map_or(0.0, |wanted| wanted.3);
             desired.insert(
                 entry.path.clone(),
-                (entry.mime.clone(), entry.size, entry.modified),
+                (
+                    entry.mime.clone(),
+                    entry.size,
+                    entry.modified,
+                    shown.max(tile),
+                ),
             );
         }
 
+        desired.retain(|path, (mime, size, modified, _)| {
+            thumbnail::eligible(path, mime, *size)
+                && thumbnail::Version::new(*modified, *size).is_some()
+        });
         let leaving: BTreeSet<_> = self
             .thumbnail_operations
             .keys()
@@ -141,42 +155,71 @@ impl App {
             // stays in the byte-bounded preview cache, which decides how
             // many decoded pixels outlive their tiles.
             self.model.thumbnails.remove(&path);
+            self.thumbnail_retries.remove(&path);
         }
 
         let mut tasks = Vec::new();
-        for (path, (mime, size, modified)) in desired {
-            if !thumbnail::eligible(&path, &mime, size) {
-                continue;
-            }
-            let Some(stamp) = thumbnail::stamp(path.clone(), modified) else {
+        // Tiles that show a preview with too few pixels, or the small picture
+        // from inside the photo.
+        let mut unsharp = Vec::new();
+        for (path, (mime, size, modified, shown)) in desired {
+            let Some(stamp) = thumbnail::stamp(path.clone(), modified, size) else {
                 continue;
             };
-            if self
-                .model
-                .thumbnails
-                .get(&path)
-                .is_some_and(|state| state.mtime() == stamp.mtime)
-                || self.thumbnail_operations.contains_key(&path)
+            if self.thumbnail_operations.contains_key(&path)
                 || self.thumbnail_queue.contains_key(&path)
             {
                 continue;
             }
-            // Seen before at this mtime: shown at once, no decode.
-            if let Some(handle) = self.preview_cache.get(&(path.clone(), stamp.mtime)) {
+            let size = thumbnail::wanted_size(&mime, shown);
+            let request = thumbnail::Request {
+                stamp,
+                mime,
+                size,
+                quick: true,
+            };
+            let version = request.stamp.version;
+            match self.model.thumbnails.get(&path) {
+                Some(state) if state.version() != version => {
+                    self.thumbnail_retries.remove(&path);
+                }
+                Some(model::ThumbnailState::Ready { size: has, .. }) if *has < size => {
+                    if (self.thumbnail_retries.get(&path))
+                        .is_none_or(|(due, _)| *due <= std::time::Instant::now())
+                    {
+                        unsharp.push(request);
+                    }
+                    continue;
+                }
+                Some(_) => continue,
+                None => {}
+            }
+            // This version was seen before: shown at once, no decode.
+            let seen = std::iter::once(size)
+                .chain(thumbnail::SIZES.into_iter().rev())
+                .chain([thumbnail::SMALL_PICTURE])
+                .find_map(|size| {
+                    let handle = self.preview_cache.get(&(path.clone(), version, size))?;
+                    Some((size, handle))
+                });
+            if let Some((has, handle)) = seen {
                 self.model.thumbnails.insert(
                     path,
                     model::ThumbnailState::Ready {
-                        mtime: stamp.mtime,
+                        version,
+                        size: has,
                         handle,
                     },
                 );
+                if has < size {
+                    unsharp.push(request);
+                }
                 continue;
             }
             self.model
                 .thumbnails
-                .insert(path.clone(), model::ThumbnailState::Loading(stamp.mtime));
-            self.thumbnail_queue
-                .insert(path, thumbnail::Request { stamp, mime });
+                .insert(path.clone(), model::ThumbnailState::Loading(version));
+            self.thumbnail_queue.insert(path, request);
         }
 
         if self.grid_scroll_at.is_some() && self.model.view_mode == model::ViewMode::Grid {
@@ -186,6 +229,27 @@ impl App {
         // active GStreamer pipelines at three instead of one per tile.
         let busy = self.thumbnail_operations.len();
         let available = thumbnail::MAX_CONCURRENT_DECODES.saturating_sub(busy);
+        // Sharper previews only get the workers that first previews leave free.
+        let free = available.saturating_sub(self.thumbnail_queue.len());
+        self.thumbnail_queue
+            .extend(unsharp.into_iter().take(free).map(|mut request| {
+                request.quick = false;
+                (request.stamp.path.clone(), request)
+            }));
+        let now = std::time::Instant::now();
+        let waits = (self.thumbnail_retries.values())
+            .filter_map(|(due, _)| due.checked_duration_since(now))
+            .filter(|wait| !wait.is_zero());
+        if !self.thumbnail_retry_armed
+            && let Some(wait) = waits.min()
+        {
+            self.thumbnail_retry_armed = true;
+            // Bounded, as another file may fail and be due earlier.
+            let wait = wait.min(std::time::Duration::from_secs(4));
+            tasks.push(Task::perform(crate::shell_work::delay(wait), |()| {
+                Msg::ThumbnailRetryDue
+            }));
+        }
         let promote: Vec<_> = self
             .thumbnail_queue
             .keys()
@@ -196,7 +260,7 @@ impl App {
         // no cache I/O. Revalidation failure here is permanent, so no later pass
         // reacquires by pathname.
         if promote.is_empty() {
-            return Task::none();
+            return Task::batch(tasks);
         }
         let cache_root_opt = self.durable_cache_root_for_dispatch();
         for path in promote {
@@ -275,22 +339,27 @@ impl App {
             if !thumbnail::eligible(&path, &mime, size) {
                 continue;
             }
-            let Some(stamp) = thumbnail::stamp(path.clone(), modified) else {
+            let Some(stamp) = thumbnail::stamp(path.clone(), modified, size) else {
                 continue;
             };
             if self
                 .model
                 .dialog_previews
                 .get(&path)
-                .is_some_and(|state| state.mtime() == stamp.mtime)
+                .is_some_and(|state| state.version() == stamp.version)
             {
                 continue;
             }
             self.model
                 .dialog_previews
-                .insert(path, model::ThumbnailState::Loading(stamp.mtime));
+                .insert(path, model::ThumbnailState::Loading(stamp.version));
             tasks.push(Task::perform(
-                thumbnail::decode_large(thumbnail::Request { stamp, mime }),
+                thumbnail::decode_large(thumbnail::Request {
+                    stamp,
+                    mime,
+                    size: thumbnail::LARGE_SIZE,
+                    quick: false,
+                }),
                 Msg::DialogPreviewLoaded,
             ));
         }
@@ -300,12 +369,17 @@ impl App {
     pub(crate) fn dialog_preview_loaded(&mut self, outcome: thumbnail::Outcome) {
         // A reply for a closed dialog or an older version of the file is stale.
         if let Some(state) = self.model.dialog_previews.get_mut(&outcome.stamp.path)
-            && state.mtime() == outcome.stamp.mtime
+            && state.version() == outcome.stamp.version
         {
-            let mtime = outcome.stamp.mtime;
+            let version = outcome.stamp.version;
+            let size = outcome.size;
             *state = match outcome.result {
-                Ok(handle) => model::ThumbnailState::Ready { mtime, handle },
-                Err(_) => model::ThumbnailState::Failed(mtime),
+                Ok(handle) => model::ThumbnailState::Ready {
+                    version,
+                    size,
+                    handle,
+                },
+                Err(_) => model::ThumbnailState::Failed(version),
             };
         }
     }

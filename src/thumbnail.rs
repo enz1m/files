@@ -13,6 +13,7 @@ use enzui_security::secure_dir::SecureRoot;
 use enzui_security::tempstage::RootTempStage;
 use iced::widget::image::Handle;
 
+use crate::jpeg_head::JpegHead;
 use crate::private_data::ThumbnailNestedRoots;
 
 // Maximum encoded image bytes accepted before the static decoder runs.
@@ -24,8 +25,14 @@ pub(crate) const MAX_PDF_SOURCE_BYTES: u64 = crate::preview_pdf::MAX_BYTES;
 // Memory budget for decoded previews, about four hundred 128-pixel previews;
 // evicted ones reload from the disk cache.
 pub(crate) const PREVIEW_CACHE_BYTES: usize = 24 * 1024 * 1024;
-// Freedesktop `normal` thumbnails fit within 128×128.
+// Freedesktop `normal`, `large` and `x-large` thumbnails fit within these squares.
+pub(crate) const SIZES: [u32; 3] = [NORMAL_SIZE, 256, 512];
 pub(crate) const NORMAL_SIZE: u32 = 128;
+// Stands for the picture inside a photo in place of a size. It can be older
+// than the photo, so it is never saved and only shown until a real preview.
+pub(crate) const SMALL_PICTURE: u32 = 0;
+// The start of a JPEG that holds the longest Exif block and the size.
+const JPEG_HEAD_BYTES: u64 = 68 * 1024;
 // The bound for a dialog's one or two previews, sharp on scaled displays.
 pub(crate) const LARGE_SIZE: u32 = 448;
 // Maximum active blocking thumbnail workers, sized for video pipelines.
@@ -144,6 +151,7 @@ fn source_identity_matches(path: &Path, file: &File) -> Result<bool, std::io::Er
 
 enum LoadError {
     Refusal(Box<dyn std::error::Error>),
+    FailedBefore,
     DecodeFailed(Box<dyn std::error::Error>),
 }
 
@@ -157,15 +165,37 @@ impl std::fmt::Display for LoadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Refusal(e) | Self::DecodeFailed(e) => e.fmt(f),
+            Self::FailedBefore => crate::i18n::tr("a previous thumbnail attempt failed").fmt(f),
         }
     }
 }
 
-// Identity attached to a request/result, used to reject stale mtime replies.
+// Tells apart two states of one file, also within one second.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct Version {
+    modified: std::time::Duration,
+    size: u64,
+}
+
+impl Version {
+    pub(crate) fn new(modified: Option<SystemTime>, size: u64) -> Option<Self> {
+        let modified = modified?.duration_since(UNIX_EPOCH).ok()?;
+        Some(Self { modified, size })
+    }
+}
+
+// Identity attached to a request/result, used to reject stale replies.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Stamp {
     pub(crate) path: PathBuf,
-    pub(crate) mtime: u64,
+    pub(crate) version: Version,
+}
+
+impl Stamp {
+    // The saved previews know whole seconds only.
+    fn mtime(&self) -> u64 {
+        self.version.modified.as_secs()
+    }
 }
 
 // A completed thumbnail request. Failures are recorded so the same stamp is not
@@ -173,7 +203,11 @@ pub(crate) struct Stamp {
 #[derive(Clone, Debug)]
 pub(crate) struct Outcome {
     pub(crate) stamp: Stamp,
+    // The size in [`SIZES`] the preview was made for, or [`SMALL_PICTURE`].
+    pub(crate) size: u32,
     pub(crate) result: Result<Handle, String>,
+    // The file was read and is no picture, so trying again is no use.
+    pub(crate) broken: bool,
 }
 
 // A queued request retains exactly the data needed by the blocking worker.
@@ -181,6 +215,21 @@ pub(crate) struct Outcome {
 pub(crate) struct Request {
     pub(crate) stamp: Stamp,
     pub(crate) mime: String,
+    pub(crate) size: u32,
+    // Whether a smaller preview will do for now.
+    pub(crate) quick: bool,
+}
+
+// The size in [`SIZES`] for a preview shown on `pixels` physical pixels. Films
+// and documents take long to open, so they keep one size.
+pub(crate) fn wanted_size(mime: &str, pixels: f32) -> u32 {
+    let [normal, .., largest] = SIZES;
+    if !mime.starts_with("image/") {
+        return normal;
+    }
+    (SIZES.into_iter())
+        .find(|size| *size as f32 >= pixels)
+        .unwrap_or(largest)
 }
 
 // Whether this entry is eligible before any task is spawned.
@@ -206,9 +255,8 @@ pub(crate) fn opted_out(path: &Path) -> bool {
         .any(|name| parent.join(name).is_file())
 }
 
-pub(crate) fn stamp(path: PathBuf, modified: Option<SystemTime>) -> Option<Stamp> {
-    let mtime = modified?.duration_since(UNIX_EPOCH).ok()?.as_secs();
-    Some(Stamp { path, mtime })
+pub(crate) fn stamp(path: PathBuf, modified: Option<SystemTime>, size: u64) -> Option<Stamp> {
+    Version::new(modified, size).map(|version| Stamp { path, version })
 }
 
 // A cancelled ticket can leave a decoder running inside a codec. Hold the
@@ -236,10 +284,7 @@ pub(crate) async fn decode_large(request: Request) -> Outcome {
     let permit = DECODERS.acquire().await.expect("decoder pool stays open");
     crate::shell_work::run_cancellable(crate::shell_work::Pool::Background, move |cancelled| {
         let _permit = permit;
-        let Request { stamp, mime } = request;
-        let result = load_inner(&stamp, &mime, None, LARGE_SIZE, cancelled)
-            .map_err(|error| error.to_string());
-        Outcome { stamp, result }
+        load(request, None, cancelled)
     })
     .await
 }
@@ -254,19 +299,23 @@ pub(crate) fn load(
     if cancelled() {
         return Outcome {
             stamp: request.stamp,
+            size: request.size,
             result: Err(crate::i18n::tr("Cancelled").to_owned()),
+            broken: false,
         };
     }
 
-    let stamp = request.stamp;
-    let result = load_inner(
-        &stamp,
-        &request.mime,
-        cache_roots.as_deref(),
-        NORMAL_SIZE,
-        cancelled,
-    )
-    .map_err(|error| {
+    let loaded = load_inner(&request, cache_roots.as_deref(), cancelled);
+    let Request { stamp, size, .. } = request;
+    let (size, result) = match loaded {
+        Ok((size, handle)) => (size, Ok(handle)),
+        Err(error) => (size, Err(error)),
+    };
+    let broken = matches!(
+        result,
+        Err(LoadError::DecodeFailed(_) | LoadError::FailedBefore)
+    );
+    let result = result.map_err(|error| {
         if error.is_decode_failure()
             && !cancelled()
             && let Some(roots) = cache_roots.as_deref()
@@ -275,7 +324,12 @@ pub(crate) fn load(
         }
         error.to_string()
     });
-    Outcome { stamp, result }
+    Outcome {
+        stamp,
+        size,
+        result,
+        broken,
+    }
 }
 
 fn check_cancelled(cancelled: &dyn Fn() -> bool) -> Result<(), LoadError> {
@@ -286,12 +340,11 @@ fn check_cancelled(cancelled: &dyn Fn() -> bool) -> Result<(), LoadError> {
 }
 
 fn load_inner(
-    stamp: &Stamp,
-    mime: &str,
+    request: &Request,
     cache_roots: Option<&ThumbnailNestedRoots>,
-    bound: u32,
     cancelled: &dyn Fn() -> bool,
-) -> Result<Handle, LoadError> {
+) -> Result<(u32, Handle), LoadError> {
+    let (stamp, mime, bound) = (&request.stamp, request.mime.as_str(), request.size);
     if opted_out(&stamp.path) {
         return Err(LoadError::Refusal(
             crate::i18n::tr("thumbnailing disabled for this directory").into(),
@@ -308,12 +361,12 @@ fn load_inner(
         .metadata()
         .map_err(|e| LoadError::Refusal(e.into()))?;
     let source_mtime = source_meta.mtime() as u64;
-    if source_mtime != stamp.mtime {
+    if source_mtime != stamp.mtime() {
         return Err(LoadError::Refusal(
             crate::i18n::format(
                 "files-source-mtime-changed-scheduled-now-source-58742c83",
                 &[
-                    ("arg0", (stamp.mtime).to_string()),
+                    ("arg0", stamp.mtime().to_string()),
                     ("source_mtime", (source_mtime).to_string()),
                 ],
             )
@@ -335,14 +388,15 @@ fn load_inner(
     }
     if let Some(roots) = cache_roots {
         let name = cache_entry_name(&uri);
-        if let Some(handle) = read_valid_cache_admitted(
-            &roots.normal,
-            &name,
-            &uri,
-            stamp.mtime,
-            mime.starts_with("image/"),
-            cancelled,
-        ) {
+        let (smaller, enough): (Vec<_>, Vec<_>) =
+            (SIZES.into_iter().zip(&roots.sizes)).partition(|(size, _)| *size < bound);
+        let smaller = smaller.into_iter().rev().filter(|_| request.quick);
+        let saved = (enough.into_iter().chain(smaller)).find_map(|(size, root)| {
+            let image = mime.starts_with("image/");
+            read_valid_cache_admitted(root, &name, &uri, stamp.mtime(), image, cancelled)
+                .map(|handle| (size.min(bound), handle))
+        });
+        if let Some((size, handle)) = saved {
             check_cancelled(cancelled)?;
             if !source_identity_matches(&stamp.path, &source_file)
                 .map_err(|e| LoadError::Refusal(e.into()))?
@@ -351,19 +405,34 @@ fn load_inner(
                     crate::i18n::tr("source replaced during cache read").into(),
                 ));
             }
-            return thumbnail_handle(handle, bound).map_err(LoadError::Refusal);
+            return thumbnail_handle(handle, size)
+                .map(|handle| (size, handle))
+                .map_err(LoadError::Refusal);
         }
         check_cancelled(cancelled)?;
-        if cache_metadata_matches_admitted(&roots.failure, &name, &uri, stamp.mtime) {
-            return Err(LoadError::Refusal(
-                crate::i18n::tr("a previous thumbnail attempt failed").into(),
-            ));
+        if cache_metadata_matches_admitted(&roots.failure, &name, &uri, stamp.mtime()) {
+            return Err(LoadError::FailedBefore);
         }
     }
     check_cancelled(cancelled)?;
+    if request.quick
+        && mime == "image/jpeg"
+        && let Some(handle) = small_picture(&source_file, cancelled)
+        && source_identity_matches(&stamp.path, &source_file).unwrap_or(false)
+    {
+        return Ok((SMALL_PICTURE, handle));
+    }
+    check_cancelled(cancelled)?;
+    let mut photo_size = None;
     let decoded = if mime.starts_with("image/") {
         let bytes = bounded_read(&mut source_file, MAX_SOURCE_BYTES).map_err(LoadError::Refusal)?;
-        decode_image_bytes(&bytes, cancelled).map_err(|e| LoadError::DecodeFailed(e.into()))?
+        photo_size = JpegHead::read(&bytes).map(|head| head.size);
+        let limits = DecodeLimits {
+            max_encoded_bytes: MAX_SOURCE_BYTES,
+            ..DecodeLimits::DEFAULT
+        };
+        decode_image_bytes(&bytes, &limits, photo_size.map(|_| bound), cancelled)
+            .map_err(|e| LoadError::DecodeFailed(e.into()))?
     } else {
         decode_source(&stamp.path, mime, bound).map_err(|e| LoadError::DecodeFailed(e.into()))?
     };
@@ -375,10 +444,10 @@ fn load_inner(
         ));
     }
     check_cancelled(cancelled)?;
-    let source_size = match &decoded {
+    let source_size = photo_size.or(match &decoded {
         Handle::Rgba { width, height, .. } => Some((*width, *height)),
         _ => None,
-    };
+    });
     let handle = thumbnail_handle(decoded, bound).map_err(LoadError::DecodeFailed)?;
     check_cancelled(cancelled)?;
     let Handle::Rgba {
@@ -392,28 +461,94 @@ fn load_inner(
             crate::i18n::tr("thumbnail conversion did not return RGBA").into(),
         ));
     };
-    if let Some(roots) = cache_roots {
+    if let Some(roots) = cache_roots
+        && let Some(index) = SIZES.iter().position(|size| *size == bound)
+    {
         let name = cache_entry_name(&uri);
         let _ = write_cache_admitted(
-            &roots.normal,
+            &roots.sizes[index],
             &name,
             &uri,
-            stamp.mtime,
+            stamp.mtime(),
             source_size,
             *width,
             *height,
             pixels,
         );
     }
-    Ok(handle)
+    Ok((bound, handle))
 }
 
-fn decode_image_bytes(bytes: &[u8], cancelled: &dyn Fn() -> bool) -> Result<Handle, String> {
-    let mut limits = DecodeLimits::DEFAULT;
-    limits.max_encoded_bytes = MAX_SOURCE_BYTES;
-    enzui_resources::decode_static(bytes, &limits, cancelled)
-        .map(|d| d.handle)
-        .map_err(|e| e.to_string())
+// A photo shrinks to `bound` while it is decoded, which skips most of the work.
+fn decode_image_bytes(
+    bytes: &[u8],
+    limits: &DecodeLimits,
+    bound: Option<u32>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Handle, String> {
+    match bound {
+        Some(side) => enzui_resources::decode_static_resized(bytes, limits, side, side, cancelled),
+        None => enzui_resources::decode_static(bytes, limits, cancelled),
+    }
+    .map(|d| d.handle)
+    .map_err(|e| e.to_string())
+}
+
+// The small picture at the start of a photo, turned like the photo. `None` if
+// it has another shape.
+fn small_picture(photo: &File, cancelled: &dyn Fn() -> bool) -> Option<Handle> {
+    use rustix::fs::{Advice, fadvise};
+    use std::os::unix::fs::FileExt;
+    // Keeps the kernel from fetching more of the photo than this.
+    let _ = fadvise(photo, 0, None, Advice::Random);
+    let length = photo.metadata().ok()?.len().min(JPEG_HEAD_BYTES);
+    let mut start = vec![0; usize::try_from(length).ok()?];
+    let read = photo.read_exact_at(&mut start, 0);
+    let _ = fadvise(photo, 0, None, Advice::Normal);
+    read.ok()?;
+    let head = JpegHead::read(&start)?;
+    let limits = DecodeLimits {
+        max_width: 640,
+        max_height: 640,
+        ..DecodeLimits::DEFAULT
+    };
+    let small = decode_image_bytes(head.small?, &limits, None, cancelled).ok()?;
+    let Handle::Rgba {
+        width,
+        height,
+        pixels,
+        ..
+    } = small
+    else {
+        return None;
+    };
+    let mut small =
+        image::DynamicImage::from(image::RgbaImage::from_raw(width, height, pixels.to_vec())?);
+    small.apply_orientation(head.orientation);
+    let small = without_bars(small.into_rgba8(), head.size);
+    let (width, height) = small.dimensions();
+    (width.max(height) >= 96 && keeps_aspect((width, height), head.size))
+        .then(|| Handle::from_rgba(width, height, small.into_raw()))
+}
+
+// Cameras fill a small picture of another shape than the photo with black.
+fn without_bars(small: image::RgbaImage, photo: (u32, u32)) -> image::RgbaImage {
+    let (width, height) = small.dimensions();
+    let scale = (f64::from(width) / f64::from(photo.0)).min(f64::from(height) / f64::from(photo.1));
+    let side = |photo: u32| (f64::from(photo) * scale) as u32;
+    let (x, y) = ((width - side(photo.0)) / 2, (height - side(photo.1)) / 2);
+    let in_bar = |(column, row, _): &(u32, u32, &image::Rgba<u8>)| {
+        *column < x || *column >= width - x || *row < y || *row >= height - y
+    };
+    let (sum, count) = (small.enumerate_pixels().filter(in_bar))
+        .flat_map(|(_, _, pixel)| &pixel.0[..3])
+        .fold((0, 0), |(sum, count), value| {
+            (sum + u32::from(*value), count + 1)
+        });
+    if count == 0 || sum / count > 16 {
+        return small;
+    }
+    image::imageops::crop_imm(&small, x, y, width - 2 * x, height - 2 * y).to_image()
 }
 
 struct PosterPixels(enzui_services::document_preview::RenderedPreview);
@@ -683,7 +818,7 @@ fn write_failure_cache(
         &roots.failure,
         &name,
         &uri,
-        stamp.mtime,
+        stamp.mtime(),
         None,
         1,
         1,
@@ -697,7 +832,7 @@ pub(crate) fn spawn_prune(roots: Arc<ThumbnailNestedRoots>) {
         .name("files-thumbnail-prune".into())
         .spawn(move || {
             let now = SystemTime::now();
-            for root in [&roots.normal, &roots.failure] {
+            for root in roots.sizes.iter().chain([&roots.failure]) {
                 let _ = prune_stale(root, now);
             }
         });
@@ -724,4 +859,106 @@ pub(crate) fn prune_stale(root: &SecureRoot, now: SystemTime) -> std::io::Result
         }
     }
     Ok(removed)
+}
+
+#[test]
+fn the_picture_inside_a_photo_is_turned_and_never_saved() {
+    // Dark on the left, bright on the right, with black bars of this height.
+    let jpeg = |width, height, bar| {
+        let picture = image::RgbImage::from_fn(width, height, |x, y| {
+            let inside = (bar..height - bar).contains(&y);
+            image::Rgb([if x < width / 2 { 40 } else { 230 } * u8::from(inside); 3])
+        });
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        picture
+            .write_to(&mut bytes, image::ImageFormat::Jpeg)
+            .unwrap();
+        bytes.into_inner()
+    };
+    let small = jpeg(160, 120, 7);
+    // To be shown turned a quarter to the right. The second directory holds
+    // the place and length of the small picture.
+    let mut exif = b"Exif\0\0II*\0\x08\0\0\0\x01\0".to_vec();
+    exif.extend(b"\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\x1a\0\0\0\x02\0");
+    exif.extend(b"\x01\x02\x04\0\x01\0\0\0\x38\0\0\0\x02\x02\x04\0\x01\0\0\0");
+    exif.extend(u32::try_from(small.len()).unwrap().to_le_bytes());
+    exif.extend([0; 4]);
+    exif.extend(small);
+    let photo = jpeg(1600, 1067, 0);
+    let mut bytes = photo[..2].to_vec();
+    bytes.extend([0xff, 0xe1]);
+    bytes.extend(u16::try_from(exif.len() + 2).unwrap().to_be_bytes());
+    bytes.extend(exif);
+    bytes.extend(&photo[2..]);
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("photo.jpg");
+    std::fs::write(&path, bytes).unwrap();
+    let cache = dir.path().join("cache");
+    std::fs::create_dir(&cache).unwrap();
+    let roots = crate::private_data::AppPrivateRoots::new(None, Some(cache))
+        .resolve_thumbnail_cache()
+        .nested_roots("test")
+        .map(Arc::new);
+    let look = |quick| {
+        let request = Request {
+            stamp: stamp(path.clone(), path.metadata().unwrap().modified().ok(), 0).unwrap(),
+            mime: "image/jpeg".into(),
+            size: 256,
+            quick,
+        };
+        let outcome = load(request, roots.clone(), &|| false);
+        let Ok(Handle::Rgba {
+            width,
+            height,
+            pixels,
+            ..
+        }) = outcome.result
+        else {
+            panic!("{outcome:?}");
+        };
+        let last = pixels.len() - 4;
+        assert!(
+            (25..60).contains(&pixels[0]) && pixels[last] > 190,
+            "dark is at the top"
+        );
+        (outcome.size, width, height)
+    };
+    assert_eq!(look(true), (SMALL_PICTURE, 106, 160));
+    assert_eq!(look(true), (SMALL_PICTURE, 106, 160));
+    assert_eq!(look(false), (256, 171, 256));
+    assert_eq!(look(true), (256, 171, 256));
+}
+
+#[test]
+fn a_picture_inside_a_photo_gives_way_when_the_photo_cannot_be_shown() {
+    use crate::{App, Msg, model, services};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("photo.jpg");
+    std::fs::write(&path, "photo").unwrap();
+    let (mut app, _task) = App::new();
+    app.model.cwd = dir.path().into();
+    app.model.entries = services::read_directory(dir.path()).unwrap().into();
+    app.model.refresh_visible_provider();
+    let modified = path.metadata().unwrap().modified().ok();
+    let mut answer = |size, result, broken| {
+        let stamp = stamp(path.clone(), modified, 5).unwrap();
+        let _ = app.nav_thumbnail_loaded(Msg::ThumbnailLoaded(Outcome {
+            stamp,
+            size,
+            result,
+            broken,
+        }));
+        app.model.thumbnails.get(&path).cloned()
+    };
+    let small = || Ok(Handle::from_rgba(1, 1, vec![0; 4]));
+    let shown = |state| match state {
+        Some(model::ThumbnailState::Ready { size, .. }) => Some(size),
+        _ => None,
+    };
+    answer(SMALL_PICTURE, small(), false);
+    let unread = answer(256, Err("unreadable for now".into()), false);
+    assert_eq!(shown(unread), Some(SMALL_PICTURE));
+    let broken = answer(256, Err("no picture".into()), true);
+    assert!(matches!(broken, Some(model::ThumbnailState::Failed(_))));
 }
