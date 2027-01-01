@@ -12,6 +12,8 @@ const SILENCE: std::time::Duration = std::time::Duration::from_secs(3);
 const NETWORK_WRITES: usize = 6;
 const NETWORK_READS: usize = 6;
 const LARGE_READS: usize = 4;
+// A share takes a while to describe a file, so several are asked about at once.
+const DESCRIBED_AHEAD: usize = 6;
 
 pub(super) fn is_smb(fs: &rustix::fs::StatFs) -> bool {
     matches!(fs.f_type as u32, 0xff534d42 | 0xfe534d42)
@@ -206,14 +208,19 @@ impl SmallCopies {
                         break;
                     };
                     let pos = self.count - 1 + self.network.jobs.len();
-                    let found = path.symlink_metadata();
+                    let found = if uploading {
+                        path.symlink_metadata().ok()
+                    } else {
+                        let next = sources.clone().map(|(path, _)| path);
+                        self.network.describe(path, next, progress)
+                    };
                     let size = found.as_ref().map_or(0, std::fs::Metadata::len);
                     if !self.network.jobs.is_empty()
                         && (!uploading && pos.is_multiple_of(BATCH_SIZE)
                             || target.parent() != dst.parent()
                             || self.network.jobs.len() >= self.network.limit(size)
                             || !self.network.has_room(size)
-                            || !found.is_ok_and(|m| {
+                            || !found.is_some_and(|m| {
                                 m.is_file()
                                     && m.len() <= largest
                                     && m.nlink() == 1
@@ -232,6 +239,7 @@ impl SmallCopies {
                         }
                         break;
                     }
+                    self.network.described.pop_front();
                 }
                 confirmed = self
                     .network
@@ -406,6 +414,13 @@ pub(super) struct NetworkWrites {
     pub(super) gave_up: std::sync::Arc<std::sync::atomic::AtomicBool>,
     jobs: std::collections::VecDeque<Writer>,
     idle: Vec<Writer>,
+    described: std::collections::VecDeque<Description>,
+}
+
+struct Description {
+    path: PathBuf,
+    answer: std::sync::mpsc::Receiver<std::fs::Metadata>,
+    found: Option<std::fs::Metadata>,
 }
 
 type Work = (PathBuf, PathBuf, Option<std::fs::File>, bool);
@@ -494,7 +509,55 @@ impl NetworkWrites {
             gave_up: Default::default(),
             jobs: Default::default(),
             idle: Vec::new(),
+            described: Default::default(),
         }
+    }
+
+    // Only for choosing what to copy beside others. The copy looks again.
+    fn describe<'a>(
+        &mut self,
+        path: &'a Path,
+        next: impl Iterator<Item = &'a Path>,
+        progress: &CopyProgress<'_>,
+    ) -> Option<std::fs::Metadata> {
+        use std::sync::mpsc::RecvTimeoutError;
+        while self.described.front().is_some_and(|d| d.path != path) {
+            self.described.pop_front();
+        }
+        for path in std::iter::once(path)
+            .chain(next)
+            .take(DESCRIBED_AHEAD)
+            .skip(self.described.len())
+        {
+            let (done, answer) = std::sync::mpsc::channel();
+            let asked = path.to_owned();
+            let ask = move || {
+                if let Ok(found) = asked.symlink_metadata() {
+                    let _ = done.send(found);
+                }
+            };
+            std::thread::Builder::new().spawn(ask).ok()?;
+            self.described.push_back(Description {
+                path: path.to_owned(),
+                answer,
+                found: None,
+            });
+        }
+        let asked = std::time::Instant::now();
+        let first = self.described.front_mut()?;
+        while first.found.is_none() {
+            match first.answer.recv_timeout(CANCEL_CHECK) {
+                Ok(found) => first.found = Some(found),
+                Err(RecvTimeoutError::Disconnected) => break,
+                Err(RecvTimeoutError::Timeout) => {
+                    progress.check().ok()?;
+                    if asked.elapsed() > SILENCE {
+                        progress.wait(true);
+                    }
+                }
+            }
+        }
+        first.found.clone()
     }
 
     // How many files are copied at once if the next one has this size.
