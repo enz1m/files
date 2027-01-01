@@ -622,10 +622,22 @@ impl App {
             Msg::BeginPaste { .. } => self.reduce_begin_paste(message),
             Msg::PastePlanned { .. } => self.reduce_paste_planned(message),
             Msg::PasteProgress(activity, fraction) => {
-                let _ = self.shared.activity_center.progress(
+                use enzui_core::operation_activity::{ActivityProgress, LivePhase};
+                let phase = match fraction {
+                    Some(fraction) => {
+                        let _ = self.shared.activity_center.progress(
+                            activity.key,
+                            activity.generation,
+                            ActivityProgress::Fraction(fraction),
+                        );
+                        LivePhase::Running
+                    }
+                    None => LivePhase::Waiting,
+                };
+                let _ = self.shared.activity_center.set_live_phase(
                     activity.key,
                     activity.generation,
-                    enzui_core::operation_activity::ActivityProgress::Fraction(fraction),
+                    phase,
                 );
                 Task::none()
             }

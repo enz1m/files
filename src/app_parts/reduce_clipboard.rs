@@ -382,7 +382,8 @@ impl App {
             self.post_status(crate::i18n::tr("Nothing to paste"), ToastTone::Warning);
             return Task::none();
         }
-        if plan.copy_folders.is_empty() && plan.clear.len() <= 1 {
+        let single = plan.copy_folders.is_empty() && plan.clear.len() <= 1;
+        if single {
             let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as u64;
             let _ = self.shared.activity_center.progress(
                 activity.key,
@@ -391,17 +392,6 @@ impl App {
                     done: 0,
                     total: Some(total),
                 },
-            );
-            return Task::perform(
-                open_paste_queue(
-                    dest_dir,
-                    mode,
-                    *plan,
-                    self.shared.shell_activity.transfer(activity),
-                    |_| {},
-                    cancel,
-                ),
-                move |queue| Msg::PasteExecuted { activity, queue },
             );
         }
 
@@ -427,7 +417,10 @@ impl App {
                     *plan,
                     transfer,
                     move |fraction| {
-                        let _ = progress.try_send(fraction);
+                        // One item has no steps in between to show.
+                        if !single || fraction.is_none() {
+                            let _ = progress.try_send(fraction);
+                        }
                     },
                     cancel,
                 );

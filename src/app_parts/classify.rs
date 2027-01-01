@@ -815,7 +815,7 @@ pub(crate) fn open_paste_queue(
     mode: conflict::ClipMode,
     mut plan: conflict::PastePlan,
     mut status: Option<shell_activity::Transfer>,
-    mut report: impl FnMut(f32) + Send + 'static,
+    report: impl FnMut(Option<f32>) + Send + 'static,
     cancel: Option<CancelToken>,
 ) -> impl std::future::Future<Output = Box<conflict::ConflictQueue>> + Send + 'static {
     crate::shell_work::run(move || {
@@ -827,9 +827,20 @@ pub(crate) fn open_paste_queue(
                 let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as f32;
                 let mut completed = 0.0;
                 let mut last_report = None::<std::time::Instant>;
+                let report = std::cell::RefCell::new(report);
+                let waited = std::cell::Cell::new(false);
+                let waiting = |now| {
+                    if now && !waited.replace(true) {
+                        (report.borrow_mut())(None);
+                    }
+                };
                 let mut copies = (plan.clear.len() > 1)
                     .then(|| services::SmallCopies::new(&dest_dir, mode).ok())
                     .flatten();
+                let gave_up = copies
+                    .as_ref()
+                    .map(services::SmallCopies::gave_up)
+                    .unwrap_or_default();
                 let mut queue = conflict::ConflictQueue::from_plan_with_following(
                     dest_dir,
                     mode,
@@ -855,7 +866,8 @@ pub(crate) fn open_paste_queue(
                                     // Keep progress below completion until the staged folder is published.
                                     let item = (staged as f32 / count as f32).min(0.99);
                                     let progress = (completed + item) / total;
-                                    report(progress);
+                                    (report.borrow_mut())(Some(progress));
+                                    waited.set(false);
                                     if let Some(status) = &status {
                                         status.copy_progress(progress);
                                     }
@@ -864,6 +876,8 @@ pub(crate) fn open_paste_queue(
                             }
                         };
                         let mut progress = services::CopyProgress::new(cancelled, &mut on_entry);
+                        progress.waiting = Some(&waiting);
+                        progress.gave_up = std::sync::Arc::clone(&gave_up);
                         let prepared = copies
                             .as_mut()
                             .and_then(|batch| batch.place(src, dst, following, &progress));
@@ -872,14 +886,17 @@ pub(crate) fn open_paste_queue(
                         });
                         if outcome.changed_destination() {
                             completed += 1.0;
-                            if completed < total
+                        }
+                        let resumed = waited.take();
+                        if resumed
+                            || outcome.changed_destination()
+                                && completed < total
                                 && last_report.is_none_or(|at| {
                                     at.elapsed() >= std::time::Duration::from_millis(125)
                                 })
-                            {
-                                report(completed / total);
-                                last_report = Some(std::time::Instant::now());
-                            }
+                        {
+                            (report.borrow_mut())(Some(completed / total));
+                            last_report = Some(std::time::Instant::now());
                         }
                         if let Some(status) = &mut status {
                             status.performed(&outcome);
@@ -915,14 +932,12 @@ pub(crate) fn resolve_conflict(
         let is_cancelled = || cancel.as_ref().is_some_and(CancelToken::is_terminal);
         enzui_services::process_transport::run_on_lowered_thread(&transfer_scope(), || {
             let cancelled = cancel.as_ref().map(|_| &is_cancelled as &dyn Fn() -> bool);
+            let gave_up = std::sync::Arc::default();
             queue.resolve(choice, &mut |src, dst, choice, mode| {
-                let outcome = perform_transfer(
-                    src,
-                    dst,
-                    choice,
-                    mode,
-                    &mut services::CopyProgress::new(cancelled, &mut || {}),
-                );
+                let mut on_entry = || {};
+                let mut progress = services::CopyProgress::new(cancelled, &mut on_entry);
+                progress.gave_up = std::sync::Arc::clone(&gave_up);
+                let outcome = perform_transfer(src, dst, choice, mode, &mut progress);
                 if let Some(status) = &mut status {
                     status.performed(&outcome);
                 }

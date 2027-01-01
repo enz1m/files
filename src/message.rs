@@ -542,7 +542,8 @@ pub(crate) enum Msg {
         copy: bool,
         plan: Box<crate::conflict::PastePlan>,
     },
-    PasteProgress(crate::activity::FileActivity, f32),
+    // Nothing while the copy waits for a server.
+    PasteProgress(crate::activity::FileActivity, Option<f32>),
     // The paste's non-conflicting moves or copies finished on the worker and
     // the conflict queue is built; what remains is the conflict prompt or
     // the summary.

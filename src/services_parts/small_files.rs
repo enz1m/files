@@ -7,6 +7,8 @@ pub(super) const BATCH_SIZE: usize = 500;
 pub(super) const SHARED_FILE: u64 = 64 * 1024 * 1024;
 const BYTES_AT_ONCE: u64 = 64 * 1024 * 1024;
 const CANCEL_CHECK: std::time::Duration = std::time::Duration::from_millis(100);
+// A small file that takes longer than this waits for its server.
+const SILENCE: std::time::Duration = std::time::Duration::from_secs(3);
 const NETWORK_WRITES: usize = 6;
 const NETWORK_READS: usize = 6;
 const LARGE_READS: usize = 4;
@@ -138,6 +140,10 @@ impl SmallCopies {
             failures: Vec::new(),
             index: 0,
         })
+    }
+
+    pub(crate) fn gave_up(&self) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
+        std::sync::Arc::clone(&self.network.gave_up)
     }
 
     pub(crate) fn place(
@@ -397,6 +403,7 @@ pub(super) struct NetworkWrites {
     usb: bool,
     // The connection broke, so the rest is downloaded one by one.
     lost: bool,
+    pub(super) gave_up: std::sync::Arc<std::sync::atomic::AtomicBool>,
     jobs: std::collections::VecDeque<Writer>,
     idle: Vec<Writer>,
 }
@@ -408,6 +415,7 @@ struct Writer {
     // Of the file being copied.
     size: u64,
     stopped: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    waiting: std::sync::Arc<std::sync::atomic::AtomicBool>,
     result: std::sync::mpsc::Receiver<io::Result<(PathBuf, std::fs::Metadata)>>,
     thread: std::thread::JoinHandle<()>,
 }
@@ -418,17 +426,26 @@ impl Writer {
         let _ = self.thread.join();
     }
 
-    fn start(download: bool, smb: bool) -> io::Result<Self> {
+    fn start(
+        download: bool,
+        smb: bool,
+        gave_up: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) -> io::Result<Self> {
         let (send, work) = std::sync::mpsc::channel::<Work>();
         let (done, result) = std::sync::mpsc::channel();
         let stopped = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
         let ended = std::sync::Arc::clone(&stopped);
+        let waiting = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
+        let waits = std::sync::Arc::clone(&waiting);
         let thread = std::thread::Builder::new().spawn(move || {
             let ended = || ended.load(std::sync::atomic::Ordering::Relaxed);
+            let waits = |now| waits.store(now, std::sync::atomic::Ordering::Relaxed);
             while let Ok((src, dst, output, batch)) = work.recv() {
                 let mut tick = || {};
                 let mut progress = CopyProgress::new(Some(&ended), &mut tick);
                 progress.from_share = download;
+                progress.waiting = Some(&waits);
+                progress.gave_up = std::sync::Arc::clone(&gave_up);
                 let renamed_next = smb && output.is_none();
                 let read = output
                     .map_or_else(|| new_copy_file(&dst), Ok)
@@ -453,6 +470,7 @@ impl Writer {
             send,
             size: 0,
             stopped,
+            waiting,
             result,
             thread,
         })
@@ -473,6 +491,7 @@ impl NetworkWrites {
             download: None,
             usb: on_usb(dst),
             lost: false,
+            gave_up: Default::default(),
             jobs: Default::default(),
             idle: Vec::new(),
         }
@@ -525,10 +544,17 @@ impl NetworkWrites {
 
     fn next(&mut self, progress: &CopyProgress<'_>) -> io::Result<(PathBuf, std::fs::Metadata)> {
         use std::sync::mpsc::RecvTimeoutError;
+        let asked = std::time::Instant::now();
         let result = loop {
             let worker = self.jobs.front().expect("pending write");
             match worker.result.recv_timeout(CANCEL_CHECK) {
-                Err(RecvTimeoutError::Timeout) => progress.check()?,
+                Err(RecvTimeoutError::Timeout) => {
+                    progress.check()?;
+                    let silent = worker.size <= SMALL_FILE && asked.elapsed() > SILENCE;
+                    if silent || worker.waiting.load(std::sync::atomic::Ordering::Relaxed) {
+                        progress.wait(true);
+                    }
+                }
                 result => break result,
             }
         };
@@ -546,7 +572,11 @@ impl NetworkWrites {
     ) -> io::Result<()> {
         let mut worker = match self.idle.pop() {
             Some(worker) => worker,
-            None => Writer::start(self.download.is_some(), self.smb)?,
+            None => Writer::start(
+                self.download.is_some(),
+                self.smb,
+                std::sync::Arc::clone(&self.gave_up),
+            )?,
         };
         worker
             .send

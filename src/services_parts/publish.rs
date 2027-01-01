@@ -369,6 +369,11 @@ pub(crate) struct CopyProgress<'a> {
     cancelled: Option<&'a dyn Fn() -> bool>,
     entry_copied: &'a mut dyn FnMut(),
     interrupted: std::cell::Cell<bool>,
+    // Hears when the copy starts or stops waiting for a server.
+    pub(crate) waiting: Option<&'a dyn Fn(bool)>,
+    // A file of this paste waited for its server in vain and none was copied
+    // since, so the next ones don't wait as long.
+    pub(crate) gave_up: std::sync::Arc<std::sync::atomic::AtomicBool>,
     ordinary_copy: bool,
     // The source is known to be on a share, which is slow to ask.
     from_share: bool,
@@ -386,6 +391,8 @@ impl<'a> CopyProgress<'a> {
             cancelled,
             entry_copied,
             interrupted: std::cell::Cell::new(false),
+            waiting: None,
+            gave_up: Default::default(),
             ordinary_copy: false,
             from_share: false,
             skipped_devices: None,
@@ -401,6 +408,12 @@ impl<'a> CopyProgress<'a> {
 
     pub(crate) fn take_skipped_devices(&mut self) -> Vec<PathBuf> {
         self.skipped_devices.take().unwrap_or_default()
+    }
+
+    fn wait(&self, waiting: bool) {
+        if let Some(report) = self.waiting {
+            report(waiting);
+        }
     }
 
     pub(crate) fn check(&self) -> io::Result<()> {
@@ -424,6 +437,7 @@ pub(crate) fn copy_tree_into(
 ) -> Result<(), String> {
     use std::os::unix::fs::MetadataExt;
     let mut pending = NetworkWrites::new(dst);
+    pending.gave_up = std::sync::Arc::clone(&progress.gave_up);
     if !pending.smb && !enzui_core::background_io::is_network_filesystem(dst) && smb_share(src) {
         pending.download = src.metadata().ok().map(|m| m.dev());
     }
@@ -620,7 +634,8 @@ fn new_copy_file(dst: &Path) -> io::Result<std::fs::File> {
         .open(dst)
 }
 
-// A share answers "try again" for a moment after its server restarted.
+// A share answers "try again" for a while after its server restarted. A small
+// file is then read from its start again.
 fn copy_file_with_links(
     src: &Path,
     dst: &Path,
@@ -629,26 +644,45 @@ fn copy_file_with_links(
     batch: bool,
     mut output: Option<std::fs::File>,
 ) -> io::Result<std::fs::Metadata> {
-    let mut wrote = false;
-    let copied = copy_file_once(
-        src,
-        dst,
-        progress,
-        links.as_deref_mut(),
-        batch,
-        &mut output,
-        &mut wrote,
-    );
+    use std::sync::atomic::Ordering::Relaxed;
+    const RETRIES: usize = 15;
     let local = || rustix::fs::statfs(src).is_ok_and(|fs| !is_smb(&fs));
-    match copied {
-        Err(error) if error.kind() == io::ErrorKind::WouldBlock && !wrote && !local() => {}
-        copied => return copied,
+    let mut tried = 0;
+    loop {
+        let mut read_much = false;
+        let copied = copy_file_once(
+            src,
+            dst,
+            progress,
+            links.as_deref_mut(),
+            batch,
+            &mut output,
+            &mut read_much,
+        );
+        let again = copied
+            .as_ref()
+            .is_err_and(|error| error.kind() == io::ErrorKind::WouldBlock);
+        let retries = if progress.gave_up.load(Relaxed) {
+            1
+        } else {
+            RETRIES
+        };
+        if !again || read_much || tried >= retries || local() {
+            if copied.is_ok() {
+                progress.gave_up.store(false, Relaxed);
+            } else if again && tried >= retries {
+                progress.gave_up.store(true, Relaxed);
+            }
+            progress.wait(false);
+            return copied;
+        }
+        tried += 1;
+        progress.wait(true);
+        for _ in 0..10 {
+            progress.check()?;
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
     }
-    for _ in 0..10 {
-        progress.check()?;
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-    copy_file_once(src, dst, progress, links, batch, &mut output, &mut wrote)
 }
 
 fn copy_file_once(
@@ -658,7 +692,7 @@ fn copy_file_once(
     links: Option<&mut HashMap<EntryIdentity, PathBuf>>,
     batch: bool,
     output: &mut Option<std::fs::File>,
-    wrote: &mut bool,
+    read_much: &mut bool,
 ) -> io::Result<std::fs::Metadata> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 
@@ -724,7 +758,9 @@ fn copy_file_once(
         Ok::<(), io::Error>(())
     })();
     if let Err(err) = result {
-        *wrote = dst_file.metadata().map_or(true, |copy| copy.len() != 0);
+        *read_much = dst_file
+            .metadata()
+            .map_or(true, |copy| copy.len() > SMALL_FILE);
         if let Err(cleanup) = enzui_security::tempstage::remove_if_path_names_file(dst, &dst_file) {
             return Err(io::Error::other(format!(
                 "{}{}",
