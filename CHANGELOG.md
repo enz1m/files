@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.59 — 2027-01-01
+
+- If a server address is invalid, Files keeps what you typed and shows an example so you can correct it.
+
 ## 0.1.58 — 2027-01-01
 
 - Photo previews appear sooner and look sharper on scaled displays. Local folders also show changes sooner.

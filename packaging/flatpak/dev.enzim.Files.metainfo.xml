@@ -23,6 +23,9 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.59" date="2027-01-01">
+      <description><p>If a server address is invalid, Files keeps what you typed and shows an example so you can correct it.</p></description>
+    </release>
     <release version="0.1.58" date="2027-01-01">
       <description><p>Photo previews appear sooner and look sharper on scaled displays. Local folders also show changes sooner.</p></description>
     </release>
