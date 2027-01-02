@@ -64,9 +64,9 @@ impl LaunchSpec {
     }
 
     // This launch and its target, with files a sandboxed app can keep.
-    fn lasting(&self, path: &Path) -> std::io::Result<(Vec<OsString>, PathBuf)> {
+    fn lasting(&self, path: &Path) -> std::io::Result<Option<(Vec<OsString>, PathBuf)>> {
         use crate::app_access::{self, Target};
-        let kept = || Ok((self.args.clone(), path.to_path_buf()));
+        let kept = || Ok(Some((self.args.clone(), path.to_path_buf())));
         // URI launches and custom commands do not export local files.
         if self.program != "gio" || !path.is_absolute() {
             return kept();
@@ -79,16 +79,29 @@ impl LaunchSpec {
             _ => return kept(),
         };
         let target = Target::select(path)?;
+        let is_default = desktop.is_none();
         let Some(desktop) = desktop.or_else(|| app_access::default_desktop_file(&target.path))
         else {
             target.verify()?;
-            return Ok((self.args.clone(), target.path));
+            return Ok(None);
         };
+        // GIO inherits the ZIP handler for documents such as DOCX and XLSX.
+        if is_default
+            && desktop.file_stem() == Some(crate::APP_ID.as_ref())
+            && crate::archive::ArchiveFormat::detect(&target.path).is_none()
+            && target
+                .path
+                .extension()
+                .is_none_or(|ext| !ext.eq_ignore_ascii_case("enzfiles"))
+        {
+            target.verify()?;
+            return Ok(None);
+        }
         let mut launch = Self::installed_handler(&desktop);
         let Some(app) = app_access::sandboxed_app(&desktop) else {
             target.verify()?;
             launch.args.extend_from_slice(extra);
-            return Ok((launch.args, target.path));
+            return Ok(Some((launch.args, target.path)));
         };
         let mut files = extra
             .iter()
@@ -97,7 +110,7 @@ impl LaunchSpec {
         files.push(target);
         let mut paths = app_access::lasting(&app, &files)?;
         let target = paths.pop().expect("the launch has a target");
-        Ok((launch.with_files(paths).args, target))
+        Ok(Some((launch.with_files(paths).args, target)))
     }
 
     pub(crate) fn program(&self) -> &str {
@@ -110,9 +123,13 @@ impl LaunchSpec {
     }
 }
 
-// The outcome of one launch: `Ok` names the file handed off, `Err` carries the
-// failure toast line.
-pub(crate) type LaunchResult = Result<PathBuf, String>;
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum LaunchOutcome {
+    Opened,
+    ChooseApp(PathBuf),
+}
+
+pub(crate) type LaunchResult = Result<LaunchOutcome, String>;
 
 // The seam the reducer launches an explicit Open With choice through.
 //
@@ -188,7 +205,7 @@ impl ProcessLauncher {
         );
         let program = program.to_owned();
         match result {
-            Some(Ok(_)) => Ok(path.to_path_buf()),
+            Some(Ok(_)) => Ok(LaunchOutcome::Opened),
             None => Err(crate::i18n::format(
                 "files-could-not-open-program-not-found-466148a9",
                 &[("arg0", name), ("program", program)],
@@ -275,7 +292,7 @@ impl OpenLauncher for ProcessLauncher {
                 .parent()
                 .filter(|parent| parent.is_dir())
                 .map_or_else(|| PathBuf::from("/"), Path::to_path_buf);
-            let (args, target) = spec.lasting(path).map_err(|error| {
+            let Some((args, target)) = spec.lasting(path).map_err(|error| {
                 crate::i18n::format(
                     "files-could-not-open-detail-fee436ad",
                     &[
@@ -283,7 +300,10 @@ impl OpenLauncher for ProcessLauncher {
                         ("detail", error.to_string()),
                     ],
                 )
-            })?;
+            })?
+            else {
+                return Ok(LaunchOutcome::ChooseApp(path.to_owned()));
+            };
             let request = DetachedLaunch::new(exe, folder)
                 .args(args)
                 .arg(target.into_os_string())
@@ -327,7 +347,6 @@ pub(crate) struct RecordingLauncher {
 #[derive(Debug, Default)]
 struct RecordingInner {
     calls: Vec<LaunchCall>,
-    // `None` -> return `Ok(path)`; `Some(err)` -> return that error verbatim.
     scripted_error: Option<String>,
 }
 
@@ -368,7 +387,7 @@ impl OpenLauncher for RecordingLauncher {
             command: Some(spec.clone()),
         });
         match &inner.scripted_error {
-            None => Ok(path.to_path_buf()),
+            None => Ok(LaunchOutcome::Opened),
             Some(msg) => Err(msg.clone()),
         }
     }

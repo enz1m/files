@@ -970,10 +970,15 @@ impl App {
         if !self.finish_launch(generation) {
             return Task::none();
         }
-        // Success is silent; only a failure raises a toast.
-        if let Err(message) = result {
-            self.post_status(message, ToastTone::Error);
+        match result {
+            Ok(launch::LaunchOutcome::ChooseApp(path)) => {
+                self.remote_show_open_with(Msg::ShowOpenWith(path))
+            }
+            Ok(launch::LaunchOutcome::Opened) => Task::none(),
+            Err(message) => {
+                self.post_status(message, ToastTone::Error);
+                Task::none()
+            }
         }
-        Task::none()
     }
 }

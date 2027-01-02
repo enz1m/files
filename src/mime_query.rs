@@ -217,6 +217,10 @@ impl NativeMimeQuery {
         .filter(|app| !known.contains(&app.id));
         let count = opens.len();
         Ok((opens.into_iter().chain(others).enumerate())
+            .filter(|(_, app)| {
+                app.id.strip_suffix(".desktop") != Some(crate::APP_ID)
+                    || app.mime_types.iter().any(|kind| kind == mime)
+            })
             .map(|(index, app)| {
                 let icon = app
                     .icon
