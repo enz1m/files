@@ -66,6 +66,7 @@ pub(crate) struct SmallCopies {
     stage: Option<CopyStage>,
     count: usize,
     moving: bool,
+    move_source: Option<u64>,
     // The share is full. Failing takes it longer when photos overlap.
     full: bool,
     copies: Vec<usize>,
@@ -117,6 +118,7 @@ impl SmallCopies {
             stage: None,
             count: 0,
             moving: mode == crate::conflict::ClipMode::Cut,
+            move_source: None,
             network: NetworkWrites::new(dst),
             full: false,
             copies: Vec::new(),
@@ -156,6 +158,14 @@ impl SmallCopies {
             if (current.dev(), current.ino()) != (original.dev(), original.ino()) {
                 return None;
             }
+            // A move within one device belongs to rename. Only stage ahead
+            // while every source stays on the same other share.
+            self.move_source = (self.moving
+                && self.network.smb
+                && !self.full
+                && !following.is_empty()
+                && smb_share(src))
+            .then_some(metadata.dev());
             self.network.download = (metadata.nlink() == 1
                 && metadata.dev() != original.dev()
                 && !following.is_empty()
@@ -181,7 +191,8 @@ impl SmallCopies {
         let mut received = false;
         let result = (|| {
             progress.check()?;
-            let read = if self.network.download.is_some() || uploading {
+            let read = if self.network.download.is_some() || uploading || self.move_source.is_some()
+            {
                 let mut sources = std::iter::once((src, dst))
                     .chain(following.iter().map(|(a, b)| (a.as_path(), b.as_path())))
                     .skip(self.network.jobs.len());
@@ -190,7 +201,7 @@ impl SmallCopies {
                         break;
                     };
                     let pos = self.count - 1 + self.network.jobs.len();
-                    let found = if uploading {
+                    let found = if self.network.smb {
                         path.symlink_metadata().ok()
                     } else {
                         let next = sources.clone().map(|(path, _)| path);
@@ -207,6 +218,7 @@ impl SmallCopies {
                                     && m.len() <= largest
                                     && m.nlink() == 1
                                     && self.network.accepts(&m)
+                                    && self.move_source.is_none_or(|dev| dev == m.dev())
                             }))
                     {
                         break;
@@ -214,7 +226,7 @@ impl SmallCopies {
                     let name = stage.with_file_name(pos.to_string());
                     // A share confirms every file, and a drive every photo,
                     // before it gets its name.
-                    let batch = size <= SMALL_FILE && !uploading;
+                    let batch = size <= SMALL_FILE && !self.network.smb;
                     if let Err(error) = self.network.start(path, &name, batch, None, size) {
                         if self.network.jobs.is_empty() {
                             return Err(error);
@@ -229,7 +241,13 @@ impl SmallCopies {
                     .front()
                     .is_some_and(|job| job.size > SMALL_FILE);
                 let (path, metadata) = self.network.next(progress)?;
-                if path != src {
+                if path != src
+                    || self.move_source.is_some_and(|dev| {
+                        metadata.dev() != dev
+                            || metadata.nlink() != 1
+                            || metadata.len() > SMALL_FILE
+                    })
+                {
                     return Err(io::ErrorKind::InvalidInput.into());
                 }
                 metadata
@@ -790,4 +808,52 @@ fn only_copies_to_a_share_overlap_photos() {
             );
         }
     }
+}
+
+#[test]
+fn staged_moves_stop_at_the_confirmation_boundary() {
+    use crate::conflict::{ClipMode, ItemOutcome};
+    use std::os::unix::fs::MetadataExt;
+    let root = tempfile::tempdir().unwrap();
+    let dst = root.path().join("share");
+    std::fs::create_dir(&dst).unwrap();
+    let pairs = ["a", "b", "c"].map(|n| (root.path().join(n), dst.join(n)));
+    for (src, _) in &pairs {
+        std::fs::write(src, b"old").unwrap();
+    }
+    // Seed a worker as if the first source had passed the cross-share check.
+    let mut batch = SmallCopies::new(&dst, ClipMode::Cut).unwrap();
+    batch.count = BATCH_SIZE - 2;
+    batch.move_source = Some(root.path().metadata().unwrap().dev());
+    batch.network.smb = true;
+    let stage = CopyStage::create(dst.join(".stage")).unwrap();
+    batch
+        .network
+        .start(
+            &pairs[0].0,
+            &stage.with_file_name(batch.count.to_string()),
+            false,
+            None,
+            3,
+        )
+        .unwrap();
+    batch.stage = Some(stage);
+    let mut tick = || {};
+    let progress = CopyProgress::new(None, &mut tick);
+    for (i, (src, name)) in pairs.iter().take(2).enumerate() {
+        assert!(matches!(
+            batch.place(src, name, &pairs[i + 1..], &progress),
+            Some(ItemOutcome::Moved)
+        ));
+        if i == 0 {
+            assert_eq!(batch.network.jobs.len(), 1);
+            assert!(src.exists());
+            std::fs::write(src, b"changed").unwrap();
+        }
+    }
+    assert_eq!(std::fs::read(&pairs[0].0).unwrap(), b"changed");
+    assert_eq!(std::fs::read(&pairs[0].1).unwrap(), b"old");
+    assert!(!pairs[1].0.exists());
+    assert_eq!(std::fs::read(&pairs[1].1).unwrap(), b"old");
+    assert!(pairs[2].0.exists() && !pairs[2].1.exists());
 }
