@@ -126,6 +126,16 @@ pub(in crate::services) fn recover(
         enzui_security::tempstage::remove_if_path_names_file(&path, &file)?;
         synced?;
     }
+    if smb_share(&stage) {
+        let parent = base.canonicalize()?;
+        for p in &items {
+            let dst = parent.join(OsStr::from_bytes(&p.name));
+            let old = parent.join(OsStr::from_bytes(&p.backup));
+            if !absent(&old)? && regular(&old)?.ino() == p.old && regular(&dst)?.ino() == p.new {
+                displace_replaced(&old, &dst).map_err(io::Error::other)?;
+            }
+        }
+    }
     if std::fs::read_dir(stage)?.next().is_some() {
         return Err(io::ErrorKind::DirectoryNotEmpty.into());
     }
@@ -310,13 +320,58 @@ fn replace_group<'a>(
         );
         return done;
     }
+    let reserve = crate::trash::replacement_slots(parent);
+    let mut slots = VecDeque::new();
+    for c in inputs.iter().take(backups.len()) {
+        slots.push_back(reserve.as_ref().and_then(|reserve| {
+            use std::io::Write;
+            let (path, mut file, bytes, files) = reserve(&c.dst)?;
+            file.write_all(&bytes).ok()?;
+            close_output(file).ok()?;
+            Some((path, bytes, files))
+        }));
+    }
+    let grouped = slots.iter().any(Option::is_some);
     for (c, (backup, old, incoming)) in inputs.iter().zip(backups) {
+        let slot = slots.pop_front().flatten();
         let record = || {
             let mismatch = || transfer_error(io::ErrorKind::InvalidData.into());
             if InodeIdent::of(&backup).map_err(transfer_error)? != old {
                 return Err(mismatch());
             }
-            let displaced = displace_replaced(&backup, &c.dst)?.ok_or_else(mismatch)?;
+            let displaced = if let Some((trashed_path, info_bytes, files)) = slot {
+                use rustix::fs::{CWD, RenameFlags, renameat_with};
+                let name = trashed_path.file_name().ok_or_else(mismatch)?;
+                let info_path = crate::trashinfo_path_of(&trashed_path);
+                // Empty Trash may have removed the reservation while other entries were prepared.
+                let ready = crate::trash::capture_admitted_metadata_twin(&info_path)
+                    .is_ok_and(|(_, bytes)| bytes == info_bytes)
+                    && files
+                        .entry_identity(name)
+                        .is_err_and(|e| e.kind() == io::ErrorKind::NotFound);
+                if !ready
+                    || renameat_with(CWD, &backup, &files, name, RenameFlags::NOREPLACE).is_err()
+                {
+                    if InodeIdent::of(&backup).map_err(transfer_error)? != old {
+                        return Err(mismatch());
+                    }
+                    let _ = crate::trash::retire_metadata_twin(&info_path, &info_bytes);
+                    Displaced::Kept {
+                        at: backup,
+                        inode: old,
+                    }
+                } else {
+                    let trashed_inode = InodeIdent::of(&trashed_path).map_err(transfer_error)?;
+                    Displaced::Trashed {
+                        trashed_path,
+                        info_path,
+                        trashed_inode,
+                        info_bytes,
+                    }
+                }
+            } else {
+                displace_replaced(&backup, &c.dst)?.ok_or_else(mismatch)?
+            };
             let actual = match &displaced {
                 Displaced::Kept { inode, .. } => inode,
                 Displaced::Trashed { trashed_inode, .. } => trashed_inode,
@@ -333,6 +388,13 @@ fn replace_group<'a>(
             Ok(r) => ItemOutcome::Replaced(Some(r)),
             Err(e) => ItemOutcome::Failed(e),
         });
+    }
+    if grouped && let Err(e) = confirm(&after) {
+        let error = transfer_error(e);
+        for item in &mut done {
+            *item = ItemOutcome::Failed(error.clone());
+        }
+        return done;
     }
     if let Some(e) = failed {
         done.push_back(ItemOutcome::Failed(transfer_error(e)));

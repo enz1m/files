@@ -696,6 +696,17 @@ fn copy_file_with_links(
     }
 }
 
+fn close_output(file: std::fs::File) -> io::Result<()> {
+    use std::os::fd::IntoRawFd;
+    // CIFS reports delayed write errors on close even without an SMB FLUSH.
+    #[allow(unsafe_code, reason = "File drops close errors")]
+    // SAFETY: into_raw_fd transfers the sole responsibility to close this fd.
+    if unsafe { libc::close(file.into_raw_fd()) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 // None means access returned and the partial copy was cleared.
 fn copy_file_once(
     src: &Path,
@@ -799,13 +810,7 @@ fn copy_file_once(
         return Err(err);
     }
     if batch {
-        // CIFS reports delayed write errors on close even without an SMB FLUSH.
-        use std::os::fd::IntoRawFd;
-        #[allow(unsafe_code, reason = "File drops close errors")]
-        // SAFETY: into_raw_fd transfers the sole responsibility to close this fd.
-        if unsafe { libc::close(dst_file.into_raw_fd()) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
+        close_output(dst_file)?;
     }
     if let Some((links, identity)) = links.zip(identity) {
         links.insert(identity, dst.to_path_buf());

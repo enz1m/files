@@ -396,6 +396,51 @@ pub(crate) fn replacement_home() -> Option<PathBuf> {
     }
 }
 
+type TrashSlot = (
+    PathBuf,
+    fs::File,
+    Vec<u8>,
+    enzui_security::secure_dir::RetainedDir,
+);
+
+// A batch on one share uses the same Trash and metadata reservations as
+// individual replacements. Write every twin before moving the old files.
+pub(crate) fn replacement_slots(parent: &Path) -> Option<impl Fn(&Path) -> Option<TrashSlot>> {
+    use std::os::unix::fs::MetadataExt;
+    let home = replacement_home()?;
+    let parent = parent.canonicalize().ok()?;
+    let dev = parent.metadata().ok()?.dev();
+    let mount = mount_root_of(&parent, dev).ok()?;
+    let relative = parent.strip_prefix(&mount).ok()?.to_owned();
+    if is_without_trash(&parent) || home.metadata().is_ok_and(|m| m.dev() == dev) {
+        return None;
+    }
+    let (trash, authority) = admit_shared_trash_uid(&mount, current_uid(), Some(dev), true)
+        .or_else(|| {
+            let path = mount.join(format!(".Trash-{}", current_uid()));
+            Some((path.clone(), try_admit_trash_root(&path, false).ok()?))
+        })?;
+    let files = authority.files_root();
+    let info = authority.info_root();
+    let dir = files.ordinary_directory().ok()?;
+    if dir.identity().0 != dev {
+        return None;
+    }
+    let date = format_deletion_date().ok()?;
+    Some(move |dst: &Path| {
+        let name = dst.file_name()?;
+        let encoded = percent_encode_path(&relative.join(name));
+        let body = format!("[Trash Info]\nPath={encoded}\nDeletionDate={date}\n").into_bytes();
+        let (unique, file) = reserve_payload_and_info_names_descriptor_relative(
+            &files,
+            &info,
+            &name.to_string_lossy(),
+        )
+        .ok()?;
+        Some((trash.join("files").join(unique), file, body, dir.clone()))
+    })
+}
+
 // Trashes `source` as if it were `recorded`: the `.trashinfo` names
 // `recorded` as the original location and the Trash entry takes its name.
 // Both must share a parent, so the Trash chosen for `source` is also the one
