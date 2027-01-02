@@ -2016,3 +2016,6 @@ files-torrent-enzimos = A Fájlok nem találja az enzimOS részét képező aria
 files-create-link-action = Hivatkozás létrehozása
 files-agent-opens-folder = A Fájlok az aktuális ablakban nyitja meg a mappát.
 files-agent-opens-file = A Fájlok az alapértelmezett alkalmazásában nyitja meg a fájlt.
+files-share-wait = Várakozás, amíg „{ $folder }” újra fogad fájlokat…
+files-share-check = { $error }
+    Nem lehet menteni ide: „{ $folder }”. Nézze meg a kiszolgáló oldalát, majd próbálja újra.

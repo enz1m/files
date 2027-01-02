@@ -200,6 +200,7 @@ impl App {
         outcome: TerminalOutcome,
         detail: impl Into<String>,
     ) {
+        self.copy_waits.remove(&token.key);
         self.copy_cancellations.remove(&token.key);
         self.native_drop.finish(
             token,
@@ -417,9 +418,17 @@ impl App {
             .map_or_else(Task::none, iced::window::invalidate_only)
     }
 
+    pub(crate) fn conflict_waiting_for_share(&self) -> bool {
+        self.model.conflicts_busy
+            && self
+                .conflict_activity
+                .and_then(|a| self.shared.activity_center.get(a.key))
+                .is_some_and(|row| row.detail.is_some())
+    }
+
     // The delete confirmation owns a separate focus lifecycle through ConfirmDialogEvent.
     pub(crate) fn active_generic_dialog(&self) -> Option<ActiveGenericDialog> {
-        if self.model.conflicts.is_some() {
+        if self.model.conflicts.is_some() && !self.conflict_waiting_for_share() {
             Some(ActiveGenericDialog::Conflict)
         } else if self.model.pending_permanent_delete.is_some() {
             None

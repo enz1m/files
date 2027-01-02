@@ -2013,3 +2013,6 @@ files-torrent-enzimos = Files tidak menemukan aria2 yang disertakan dengan enzim
 files-create-link-action = Buat Tautan
 files-agent-opens-folder = Berkas akan membuka folder ini di jendela saat ini.
 files-agent-opens-file = Berkas akan membuka file ini di aplikasi bawaannya.
+files-share-wait = Menunggu hingga “{ $folder }” menerima berkas lagi…
+files-share-check = { $error }
+    Tidak dapat menyimpan ke “{ $folder }”. Periksa halaman server, lalu coba lagi.

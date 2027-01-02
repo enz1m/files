@@ -627,6 +627,14 @@ impl App {
             Msg::PastePlanned { .. } => self.reduce_paste_planned(message),
             Msg::PasteProgress(activity, fraction) => {
                 use enzui_core::operation_activity::{ActivityProgress, LivePhase};
+                let now = self.activity_now_ms();
+                let was_waiting = self.conflict_waiting_for_share();
+                if let Some(wait) = self.copy_waits.get(&activity.key) {
+                    wait.show(&mut self.shared.activity_center, activity.key, now);
+                }
+                if !was_waiting && self.conflict_waiting_for_share() {
+                    self.model.all_activity_open = true;
+                }
                 let phase = match fraction {
                     Some(fraction) => {
                         let _ = self.shared.activity_center.progress(

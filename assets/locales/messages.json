@@ -11293,5 +11293,17 @@
     "kind": "text",
     "id": "files-agent-opens-file",
     "pattern": "Files will open this file in its default app."
+  },
+  {
+    "source": "Waiting until “{ $folder }” accepts files again…",
+    "kind": "text",
+    "id": "files-share-wait",
+    "pattern": "Waiting until “{ $folder }” accepts files again…"
+  },
+  {
+    "source": "{ $error }\nCan’t save to “{ $folder }”. Check the server’s page, then try again.",
+    "kind": "text",
+    "id": "files-share-check",
+    "pattern": "{ $error }\nCan’t save to “{ $folder }”. Check the server’s page, then try again."
   }
 ]

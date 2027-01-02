@@ -2016,3 +2016,6 @@ files-torrent-enzimos = Bestanden kan het met enzimOS meegeleverde aria2 niet vi
 files-create-link-action = Koppeling maken
 files-agent-opens-folder = Bestanden opent deze map in het huidige venster.
 files-agent-opens-file = Bestanden opent dit bestand in de standaardapp.
+files-share-wait = Wachten tot ‘{ $folder }’ weer bestanden accepteert…
+files-share-check = { $error }
+    Opslaan in ‘{ $folder }’ lukt niet. Controleer de serverpagina en probeer het opnieuw.

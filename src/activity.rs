@@ -69,3 +69,54 @@ pub(crate) fn offer_cancel(center: &mut ActivityCenter, activity: FileActivity, 
         let _ = center.publish(row.controls([ActivityControl::Cancel]), now_ms);
     }
 }
+
+pub(crate) type PasteUpdates = iced::futures::channel::mpsc::UnboundedSender<Option<f32>>;
+
+#[derive(Default)]
+pub(crate) struct ShareWait {
+    pub(crate) read_timeout: std::sync::atomic::AtomicBool,
+    pub(crate) network: std::sync::atomic::AtomicBool,
+    pub(crate) accepted: std::sync::atomic::AtomicBool,
+    pub(crate) probe: std::sync::Mutex<()>,
+    pub(crate) writing: std::sync::atomic::AtomicBool,
+    pub(crate) error: std::sync::Mutex<Option<String>>,
+    pub(crate) folder: String,
+}
+
+impl ShareWait {
+    pub(crate) fn error(&self) -> std::sync::MutexGuard<'_, Option<String>> {
+        self.error
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub(crate) fn paused(&self) -> bool {
+        self.error().is_some()
+    }
+
+    pub(crate) fn show(&self, center: &mut ActivityCenter, key: ActivityKey, now: u64) {
+        use ActivityControl::{Cancel, Retry};
+        let Some(mut row) = center.get(key).cloned() else {
+            return;
+        };
+        let error = self.error().clone();
+        let paused = error.is_some();
+        let folder = ("folder", self.folder.clone());
+        row.detail = if let Some(error) = error {
+            Some(crate::i18n::format(
+                "files-share-check",
+                &[folder, ("error", error)],
+            ))
+        } else if self.writing.load(std::sync::atomic::Ordering::Relaxed) {
+            Some(crate::i18n::format("files-share-wait", &[folder]))
+        } else {
+            None
+        };
+        row.controls = if paused {
+            vec![Retry, Cancel]
+        } else {
+            vec![Cancel]
+        };
+        let _ = center.publish(row, now);
+    }
+}

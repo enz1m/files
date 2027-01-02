@@ -720,7 +720,7 @@ pub(crate) fn all_activity<'a>(
                 phase,
                 announcement,
                 fraction,
-                controls,
+                mut controls,
             } = row;
             // A settled row reads as its outcome, as in the shared activity
             // surface, so a cancelled copy does not look paused or failed.
@@ -750,7 +750,24 @@ pub(crate) fn all_activity<'a>(
                     );
                 }
                 let sample: Sampled<f32> = fraction.into();
-                lines.push(enz_progress_bar_sampled(sample).tone(phase_tone(phase)))
+                lines = lines.push(enz_progress_bar_sampled(sample).tone(phase_tone(phase)));
+                if key.provider == crate::activity::FILES
+                    && controls.contains(&ActivityControl::Retry)
+                {
+                    let mut actions =
+                        enzui_widgets::flow::enz_flow().gap(enzui_theme::SpaceToken::Sm);
+                    for control in controls.drain(..) {
+                        let label = if control == ActivityControl::Retry {
+                            crate::i18n::tr("Try Again").to_owned()
+                        } else {
+                            control.label()
+                        };
+                        actions =
+                            actions.push(enz_button(label, Msg::ActivityControl(key, control)));
+                    }
+                    lines = lines.push(actions);
+                }
+                lines
             };
             // The row's own controls, as quiet icon buttons beside it: the
             // sidebar status is only a summary, so this is where an operation

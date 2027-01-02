@@ -477,6 +477,10 @@ struct App {
     conflict_activity: Option<activity::FileActivity>,
     // Operations whose questions wait for the one in the conflict dialog.
     waiting_conflicts: std::collections::VecDeque<conflict::WaitingConflict>,
+    copy_waits: std::collections::BTreeMap<
+        enzui_core::operation_activity::ActivityKey,
+        std::sync::Arc<activity::ShareWait>,
+    >,
     copy_cancellations:
         std::collections::BTreeMap<enzui_core::operation_activity::ActivityKey, CancelToken>,
     // The bounded owner for archive work and each operation's cancel handle.

@@ -2016,3 +2016,6 @@ files-torrent-enzimos = Archivos no encuentra aria2, que viene con enzimOS. Aún
 files-create-link-action = Crear enlace
 files-agent-opens-folder = Archivos abrirá esta carpeta en la ventana actual.
 files-agent-opens-file = Archivos abrirá este archivo en su aplicación predeterminada.
+files-share-wait = Esperando a que «{ $folder }» vuelva a aceptar archivos…
+files-share-check = { $error }
+    No se puede guardar en «{ $folder }». Consulta la página del servidor y vuelve a intentarlo.

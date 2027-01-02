@@ -145,7 +145,9 @@ impl App {
         )
     }
     fn generic_dialog_surface(&self, window: iced::Size) -> Element<'_, Msg> {
-        if let Some(queue) = &self.model.conflicts {
+        if let Some(queue) = &self.model.conflicts
+            && !self.conflict_waiting_for_share()
+        {
             // First: a paused paste hidden behind another dialog could not finish.
             dialog::conflicts(&self.model, queue, self.model.conflicts_busy)
         } else if let Some(asked) = &self.model.mount_question {

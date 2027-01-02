@@ -2017,3 +2017,6 @@ files-torrent-enzimos = फ़ाइलें ऐप को enzimOS के स�
 files-create-link-action = लिंक बनाएँ
 files-agent-opens-folder = फ़ाइलें ऐप इस फ़ोल्डर को मौजूदा विंडो में खोलेगा।
 files-agent-opens-file = फ़ाइलें ऐप इस फ़ाइल को उसके डिफ़ॉल्ट ऐप में खोलेगा।
+files-share-wait = “{ $folder }” के फिर से फ़ाइलें स्वीकार करने की प्रतीक्षा है…
+files-share-check = { $error }
+    “{ $folder }” में सहेजा नहीं जा सकता। सर्वर का पेज देखें और फिर कोशिश करें।

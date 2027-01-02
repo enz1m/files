@@ -2013,3 +2013,6 @@ files-torrent-enzimos = “文件”找不到 enzimOS 自带的 aria2。你仍�
 files-create-link-action = 创建链接
 files-agent-opens-folder = “文件”将在当前窗口中打开此文件夹。
 files-agent-opens-file = “文件”将使用默认应用打开此文件。
+files-share-wait = 正在等待“{ $folder }”重新接受文件…
+files-share-check = { $error }
+    无法保存到“{ $folder }”。请查看服务器页面，然后重试。

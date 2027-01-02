@@ -204,7 +204,10 @@ impl Desktop {
                 return window::invalidate(window::Invalidation::none());
             }
         };
-        if let Msg::ActivityControl(key, crate::ActivityControl::Cancel) = &message
+        if let Msg::ActivityControl(
+            key,
+            crate::ActivityControl::Cancel | crate::ActivityControl::Retry,
+        ) = &message
             && key.provider == crate::activity::FILES
             && let Some((&owner, lane)) = self.windows.iter().find(|(_, lane)| {
                 lane.app.archive_work.owns(*key)

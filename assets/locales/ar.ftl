@@ -2076,3 +2076,6 @@ files-torrent-enzimos = يتعذّر على تطبيق الملفات العثو
 files-create-link-action = إنشاء رابط
 files-agent-opens-folder = سيفتح تطبيق «الملفات» هذا المجلد في النافذة الحالية.
 files-agent-opens-file = سيفتح تطبيق «الملفات» هذا الملف في تطبيقه الافتراضي.
+files-share-wait = في انتظار أن يقبل «{ $folder }» الملفات مجددًا…
+files-share-check = { $error }
+    تعذّر الحفظ في «{ $folder }». راجع صفحة الخادم ثم أعد المحاولة.

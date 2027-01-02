@@ -50,3 +50,6 @@ files-torrent-install = Install aria2 to use magnet links and .torrent files. We
 files-torrent-enzimos = Files can’t find aria2, which comes with enzimOS. You can still download files from the web.
 files-create-links-in-folder = Choose where to create the link.
 files-create-link-action = Create Link
+files-share-wait = Waiting until “{ $folder }” accepts files again…
+files-share-check = { $error }
+    Can’t save to “{ $folder }”. Check the server’s page, then try again.

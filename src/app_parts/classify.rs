@@ -822,31 +822,31 @@ pub(crate) fn open_paste_queue(
     mut plan: conflict::PastePlan,
     mut status: Option<shell_activity::Transfer>,
     report: impl FnMut(Option<f32>) + Send + 'static,
-    cancel: Option<CancelToken>,
+    control: Option<(CancelToken, std::sync::Arc<crate::activity::ShareWait>)>,
 ) -> impl std::future::Future<Output = Box<conflict::ConflictQueue>> + Send + 'static {
     crate::shell_work::run(move || {
+        let (cancel, share) = control.map(|(c, s)| (Some(c), s)).unwrap_or_default();
         let is_cancelled = || cancel.as_ref().is_some_and(CancelToken::is_terminal);
         let mut queue =
             enzui_services::process_transport::run_on_lowered_thread(&transfer_scope(), || {
                 let cancelled = cancel.as_ref().map(|_| &is_cancelled as &dyn Fn() -> bool);
+                // Ask before the first write. Even statfs can fail during an outage.
+                share.network.store(
+                    cancel.is_some() && enzui_core::background_io::is_network_filesystem(&dest_dir),
+                    std::sync::atomic::Ordering::Relaxed,
+                );
                 let folders = std::mem::take(&mut plan.copy_folders);
                 let total = (plan.clear.len() + plan.conflicts.len() + plan.refused.len()) as f32;
                 let mut completed = 0.0;
                 let mut last_report = None::<std::time::Instant>;
                 let report = std::cell::RefCell::new(report);
                 let waited = std::cell::Cell::new(false);
-                let waiting = |now| {
-                    if now && !waited.replace(true) {
-                        (report.borrow_mut())(None);
-                    }
-                };
                 let mut copies = (plan.clear.len() > 1)
                     .then(|| services::SmallCopies::new(&dest_dir, mode).ok())
                     .flatten();
-                let gave_up = copies
-                    .as_ref()
-                    .map(services::SmallCopies::gave_up)
-                    .unwrap_or_default();
+                if let Some(batch) = &mut copies {
+                    batch.set_share(std::sync::Arc::clone(&share));
+                }
                 let mut queue = conflict::ConflictQueue::from_plan_with_following(
                     dest_dir,
                     mode,
@@ -862,6 +862,23 @@ pub(crate) fn open_paste_queue(
                                 .ok()
                             })
                             .flatten();
+                        let last = std::cell::Cell::new(None);
+                        let waiting = |now: bool| {
+                            if !now {
+                                if waited.take() {
+                                    (report.borrow_mut())(Some(completed / total));
+                                }
+                                return;
+                            }
+                            let state = Some((
+                                share.writing.load(std::sync::atomic::Ordering::Relaxed),
+                                share.paused(),
+                            ));
+                            if !waited.replace(true) || last.get() != state {
+                                last.set(state);
+                                (report.borrow_mut())(None);
+                            }
+                        };
                         let mut staged = 0u64;
                         let mut on_entry = || {
                             if let Some(count) = count {
@@ -883,7 +900,7 @@ pub(crate) fn open_paste_queue(
                         };
                         let mut progress = services::CopyProgress::new(cancelled, &mut on_entry);
                         progress.waiting = Some(&waiting);
-                        progress.gave_up = std::sync::Arc::clone(&gave_up);
+                        progress.share = std::sync::Arc::clone(&share);
                         let prepared = copies
                             .as_mut()
                             .and_then(|batch| batch.place(src, dst, following, &progress));
@@ -929,16 +946,32 @@ pub(crate) fn resolve_conflict(
     mut queue: conflict::ConflictQueue,
     choice: conflict::ConflictChoice,
     mut status: Option<shell_activity::Transfer>,
-    cancel: Option<CancelToken>,
+    control: Option<(
+        CancelToken,
+        std::sync::Arc<crate::activity::ShareWait>,
+        activity::PasteUpdates,
+    )>,
 ) -> impl std::future::Future<Output = Box<conflict::ConflictQueue>> + Send + 'static {
     crate::shell_work::run(move || {
         if let Some(status) = &mut status {
             status.resume_from(&queue);
         }
+        let (cancel, share, updates) = control
+            .map(|(c, s, u)| (Some(c), s, Some(u)))
+            .unwrap_or_default();
         let is_cancelled = || cancel.as_ref().is_some_and(CancelToken::is_terminal);
         enzui_services::process_transport::run_on_lowered_thread(&transfer_scope(), || {
             let cancelled = cancel.as_ref().map(|_| &is_cancelled as &dyn Fn() -> bool);
-            let gave_up = std::sync::Arc::default();
+            let previous = std::cell::Cell::new((false, false));
+            let fraction = queue.completed_items() as f32 / queue.planned.max(1) as f32;
+            let waiting = |now: bool| {
+                let state = (now, now && share.paused());
+                if previous.replace(state) != state
+                    && let Some(updates) = &updates
+                {
+                    let _ = updates.unbounded_send((!now).then_some(fraction));
+                }
+            };
             let mut steps = 0usize;
             let mut last = std::time::Instant::now();
             let completed = queue.completed_items();
@@ -954,11 +987,10 @@ pub(crate) fn resolve_conflict(
                     last = std::time::Instant::now();
                 }
             };
-            let mut batch = services::replace_batch(
-                &queue,
-                choice,
-                &mut services::CopyProgress::new(cancelled, &mut report),
-            );
+            let mut progress = services::CopyProgress::new(cancelled, &mut report);
+            progress.share = std::sync::Arc::clone(&share);
+            progress.waiting = Some(&waiting);
+            let mut batch = services::replace_batch(&queue, choice, &mut progress);
             if let Some(status) = &mut status {
                 status.performed_many(batch.iter());
             }
@@ -968,7 +1000,8 @@ pub(crate) fn resolve_conflict(
                 }
                 let mut on_entry = || {};
                 let mut progress = services::CopyProgress::new(cancelled, &mut on_entry);
-                progress.gave_up = std::sync::Arc::clone(&gave_up);
+                progress.share = std::sync::Arc::clone(&share);
+                progress.waiting = Some(&waiting);
                 let outcome = perform_transfer(src, dst, choice, mode, &mut progress);
                 if let Some(status) = &mut status {
                     status.performed(&outcome);

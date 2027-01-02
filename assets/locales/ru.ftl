@@ -2025,3 +2025,6 @@ files-torrent-enzimos = Приложение «Файлы» не нашло aria
 files-create-link-action = Создать ссылку
 files-agent-opens-folder = Приложение «Файлы» откроет эту папку в текущем окне.
 files-agent-opens-file = Приложение «Файлы» откроет этот файл в приложении по умолчанию.
+files-share-wait = Ожидание, пока папка «{ $folder }» снова сможет принимать файлы…
+files-share-check = { $error }
+    Не удаётся сохранить в «{ $folder }». Проверьте страницу сервера и повторите попытку.

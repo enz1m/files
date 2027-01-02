@@ -2017,3 +2017,6 @@ files-torrent-enzimos = enzimOS-এর সঙ্গে থাকা aria2 খু
 files-create-link-action = লিঙ্ক তৈরি করুন
 files-agent-opens-folder = ফাইল অ্যাপ বর্তমান উইন্ডোতে এই ফোল্ডার খুলবে।
 files-agent-opens-file = ফাইল অ্যাপ এই ফাইলটি এর ডিফল্ট অ্যাপে খুলবে।
+files-share-wait = “{ $folder }” আবার ফাইল গ্রহণ করা পর্যন্ত অপেক্ষা করা হচ্ছে…
+files-share-check = { $error }
+    “{ $folder }”-এ সংরক্ষণ করা যাচ্ছে না। সার্ভারের পৃষ্ঠা দেখে আবার চেষ্টা করুন।

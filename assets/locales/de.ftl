@@ -2021,3 +2021,6 @@ files-torrent-enzimos = Dateien findet das mit enzimOS gelieferte aria2 nicht. D
 files-create-link-action = Verknüpfung erstellen
 files-agent-opens-folder = „Dateien“ öffnet diesen Ordner im aktuellen Fenster.
 files-agent-opens-file = „Dateien“ öffnet diese Datei mit ihrer Standard-App.
+files-share-wait = Warten, bis „{ $folder }“ wieder Dateien annimmt…
+files-share-check = { $error }
+    Speichern in „{ $folder }“ nicht möglich. Prüfe die Serverseite und versuche es erneut.

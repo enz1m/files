@@ -2082,3 +2082,6 @@ files-torrent-enzimos = Aplikacja Pliki nie może znaleźć programu aria2 doł�
 files-create-link-action = Utwórz dowiązanie
 files-agent-opens-folder = Aplikacja Pliki otworzy ten folder w bieżącym oknie.
 files-agent-opens-file = Aplikacja Pliki otworzy ten plik w jego domyślnej aplikacji.
+files-share-wait = Oczekiwanie, aż „{ $folder }” znów przyjmie pliki…
+files-share-check = { $error }
+    Nie można zapisać w „{ $folder }”. Sprawdź stronę serwera i spróbuj ponownie.

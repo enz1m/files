@@ -408,22 +408,48 @@ impl App {
                 );
         }
         let transfer = self.shared.shell_activity.transfer(activity);
-        Task::run(
-            iced::stream::channel(2, async move |mut output| {
-                let (mut progress, mut snapshots) = iced::futures::channel::mpsc::channel(2);
-                let work = open_paste_queue(
+        let wait = std::sync::Arc::new(crate::activity::ShareWait {
+            folder: dest_dir
+                .file_name()
+                .unwrap_or(dest_dir.as_os_str())
+                .to_string_lossy()
+                .into_owned(),
+            ..Default::default()
+        });
+        self.copy_waits
+            .insert(activity.key, std::sync::Arc::clone(&wait));
+        Self::paste_task(
+            activity,
+            move |progress| {
+                open_paste_queue(
                     dest_dir,
                     mode,
                     *plan,
                     transfer,
                     move |fraction| {
                         // One item has no steps in between to show.
-                        if !single || fraction.is_none() {
-                            let _ = progress.try_send(fraction);
+                        if !single || fraction != Some(1.0) {
+                            let _ = progress.unbounded_send(fraction);
                         }
                     },
-                    cancel,
-                );
+                    cancel.map(|c| (c, wait)),
+                )
+            },
+            move |queue| Msg::PasteExecuted { activity, queue },
+        )
+    }
+
+    fn paste_task<
+        F: std::future::Future<Output = Box<conflict::ConflictQueue>> + Send + 'static,
+    >(
+        activity: activity::FileActivity,
+        start: impl FnOnce(activity::PasteUpdates) -> F + Send + 'static,
+        finish: impl FnOnce(Box<conflict::ConflictQueue>) -> Msg + Send + 'static,
+    ) -> Task<Msg> {
+        Task::run(
+            iced::stream::channel(2, async move |mut output| {
+                let (progress, mut snapshots) = iced::futures::channel::mpsc::unbounded();
+                let work = start(progress);
                 let publish = async {
                     while let Some(fraction) = snapshots.next().await {
                         if output
@@ -436,7 +462,7 @@ impl App {
                     }
                 };
                 let (queue, ()) = iced::futures::future::join(work, publish).await;
-                let _ = output.send(Msg::PasteExecuted { activity, queue }).await;
+                let _ = output.send(finish(queue)).await;
             }),
             |message| message,
         )
@@ -623,13 +649,18 @@ impl App {
         self.model.conflicts_busy = true;
         self.set_file_activity_phase(activity, LivePhase::Running);
         // A `Merge` walks a tree, so the decision is applied off-thread.
-        Task::perform(
-            resolve_conflict(
-                queue,
-                choice,
-                self.shared.shell_activity.transfer(activity),
-                self.copy_cancellations.get(&activity.key).cloned(),
-            ),
+        let status = self.shared.shell_activity.transfer(activity);
+        let cancel = self.copy_cancellations.get(&activity.key).cloned();
+        let share = self
+            .copy_waits
+            .get(&activity.key)
+            .cloned()
+            .unwrap_or_default();
+        Self::paste_task(
+            activity,
+            move |updates| {
+                resolve_conflict(queue, choice, status, cancel.map(|c| (c, share, updates)))
+            },
             move |queue| Msg::ConflictBatchFinished { activity, queue },
         )
     }

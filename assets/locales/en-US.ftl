@@ -2024,3 +2024,6 @@ files-location-refused = You can’t open this folder
 files-location-disconnected = This network location isn’t connected
 files-agent-opens-folder = Files will open this folder in the current window.
 files-agent-opens-file = Files will open this file in its default app.
+files-share-wait = Waiting until “{ $folder }” accepts files again…
+files-share-check = { $error }
+    Can’t save to “{ $folder }”. Check the server’s page, then try again.

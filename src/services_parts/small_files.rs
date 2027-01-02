@@ -50,24 +50,6 @@ fn on_usb(path: &Path) -> bool {
     })
 }
 
-// The answer to a rename can get lost with the connection. It was made if the
-// staged name is gone and a file of this length has the final one.
-fn renamed(entry: &Path, dst: &Path, len: u64) -> bool {
-    use rustix::fs::{AtFlags, CWD, StatxFlags, statx};
-    let look = |path| {
-        let flags = AtFlags::SYMLINK_NOFOLLOW | AtFlags::STATX_FORCE_SYNC;
-        statx(CWD, path, flags, StatxFlags::TYPE | StatxFlags::SIZE)
-    };
-    if look(entry).err() != Some(rustix::io::Errno::NOENT) {
-        return false;
-    }
-    // The client remembers for a second that the final name was free.
-    std::thread::sleep(std::time::Duration::from_millis(1100));
-    look(dst).is_ok_and(|stat| {
-        stat.stx_size == len && u32::from(stat.stx_mode) & libc::S_IFMT == libc::S_IFREG
-    })
-}
-
 // The kernel's SMB client keeps a closed file open for a second in case it is
 // used again. The rename that follows would first have to wait for that close,
 // and renames run one at a time. A file that was locked is closed right away.
@@ -144,8 +126,8 @@ impl SmallCopies {
         })
     }
 
-    pub(crate) fn gave_up(&self) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
-        std::sync::Arc::clone(&self.network.gave_up)
+    pub(crate) fn set_share(&mut self, share: std::sync::Arc<crate::activity::ShareWait>) {
+        self.network.share = share;
     }
 
     pub(crate) fn place(
@@ -281,11 +263,7 @@ impl SmallCopies {
             received = true;
             progress.check()?;
             stage.verify_destination_parent(dst)?;
-            if let Err(error) = rename_paths_no_replace(&entry, dst)
-                && !(uploading && renamed(&entry, dst, read.len()))
-            {
-                return Err(error);
-            }
+            rename_paths_no_replace(&entry, dst)?;
             if let Some(removal) = removal {
                 self.removals.push(removal);
             } else if !uploading {
@@ -411,7 +389,7 @@ pub(super) struct NetworkWrites {
     usb: bool,
     // The connection broke, so the rest is downloaded one by one.
     lost: bool,
-    pub(super) gave_up: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub(super) share: std::sync::Arc<crate::activity::ShareWait>,
     jobs: std::collections::VecDeque<Writer>,
     idle: Vec<Writer>,
     described: std::collections::VecDeque<Description>,
@@ -444,7 +422,7 @@ impl Writer {
     fn start(
         download: bool,
         smb: bool,
-        gave_up: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        share: std::sync::Arc<crate::activity::ShareWait>,
     ) -> io::Result<Self> {
         let (send, work) = std::sync::mpsc::channel::<Work>();
         let (done, result) = std::sync::mpsc::channel();
@@ -460,10 +438,10 @@ impl Writer {
                 let mut progress = CopyProgress::new(Some(&ended), &mut tick);
                 progress.from_share = download;
                 progress.waiting = Some(&waits);
-                progress.gave_up = std::sync::Arc::clone(&gave_up);
+                progress.share = std::sync::Arc::clone(&share);
                 let renamed_next = smb && output.is_none();
                 let read = output
-                    .map_or_else(|| new_copy_file(&dst), Ok)
+                    .map_or_else(|| share_wait::create(&dst, &progress), Ok)
                     .and_then(|output| {
                         let staged = renamed_next.then(|| output.try_clone()).transpose()?;
                         let read =
@@ -506,7 +484,7 @@ impl NetworkWrites {
             download: None,
             usb: on_usb(dst),
             lost: false,
-            gave_up: Default::default(),
+            share: Default::default(),
             jobs: Default::default(),
             idle: Vec::new(),
             described: Default::default(),
@@ -638,7 +616,7 @@ impl NetworkWrites {
             None => Writer::start(
                 self.download.is_some(),
                 self.smb,
-                std::sync::Arc::clone(&self.gave_up),
+                std::sync::Arc::clone(&self.share),
             )?,
         };
         worker

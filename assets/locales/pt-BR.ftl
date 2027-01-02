@@ -2016,3 +2016,6 @@ files-torrent-enzimos = O app Arquivos não encontrou o aria2, que vem com o enz
 files-create-link-action = Criar link
 files-agent-opens-folder = O aplicativo Arquivos abrirá esta pasta na janela atual.
 files-agent-opens-file = O aplicativo Arquivos abrirá este arquivo no aplicativo padrão.
+files-share-wait = Aguardando até que “{ $folder }” volte a aceitar arquivos…
+files-share-check = { $error }
+    Não foi possível salvar em “{ $folder }”. Confira a página do servidor e tente novamente.

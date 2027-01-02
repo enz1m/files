@@ -306,6 +306,12 @@ impl App {
         {
             return self.reduce_extensions(Msg::CancelExtensionAction);
         }
+        if control == ActivityControl::Retry
+            && let Some(wait) = self.copy_waits.get(&key)
+        {
+            wait.error().take();
+            return Task::none();
+        }
         if control == ActivityControl::Cancel
             && let Some(cancel) = self.copy_cancellations.get(&key)
         {
