@@ -158,10 +158,21 @@ impl Transfer {
     }
 
     pub(crate) fn performed(&mut self, outcome: &conflict::ItemOutcome) {
-        if outcome.changed_destination()
-            && !matches!(outcome, conflict::ItemOutcome::Cancelled { .. })
-        {
-            self.done = self.done.saturating_add(1).min(self.total);
+        self.performed_many(std::iter::once(outcome));
+    }
+
+    pub(crate) fn performed_many<'a>(
+        &mut self,
+        outcomes: impl Iterator<Item = &'a conflict::ItemOutcome>,
+    ) {
+        let n = outcomes
+            .filter(|outcome| {
+                outcome.changed_destination()
+                    && !matches!(outcome, conflict::ItemOutcome::Cancelled { .. })
+            })
+            .count();
+        if n > 0 {
+            self.done = self.done.saturating_add(n as u64).min(self.total);
             let progress = (self.total > 0).then_some(Progress {
                 done: self.done,
                 total: self.total,

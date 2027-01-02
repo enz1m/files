@@ -360,6 +360,8 @@ pub(crate) fn remove_copied_stage_report(path: &Path) -> String {
     residue_cleanup_report(path, remove_copied_stage(path))
 }
 
+#[path = "replacements.rs"]
+pub(super) mod replacements;
 #[path = "small_files.rs"]
 mod small_files;
 pub(crate) use small_files::SmallCopies;
@@ -769,6 +771,15 @@ fn copy_file_once(
             )));
         }
         return Err(err);
+    }
+    if batch {
+        // CIFS reports delayed write errors on close even without an SMB FLUSH.
+        use std::os::fd::IntoRawFd;
+        #[allow(unsafe_code, reason = "File drops close errors")]
+        // SAFETY: into_raw_fd transfers the sole responsibility to close this fd.
+        if unsafe { libc::close(dst_file.into_raw_fd()) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
     }
     if let Some((links, identity)) = links.zip(identity) {
         links.insert(identity, dst.to_path_buf());

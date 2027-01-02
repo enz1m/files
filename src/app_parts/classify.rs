@@ -939,7 +939,33 @@ pub(crate) fn resolve_conflict(
         enzui_services::process_transport::run_on_lowered_thread(&transfer_scope(), || {
             let cancelled = cancel.as_ref().map(|_| &is_cancelled as &dyn Fn() -> bool);
             let gave_up = std::sync::Arc::default();
+            let mut steps = 0usize;
+            let mut last = std::time::Instant::now();
+            let completed = queue.completed_items();
+            let mut report = || {
+                steps += 1;
+                if let Some(status) = &status
+                    && last.elapsed() >= std::time::Duration::from_millis(125)
+                {
+                    // Staging and publication each contribute half. Only the final flush finishes the group.
+                    let fraction =
+                        (completed as f32 + steps as f32 * 0.5) / queue.planned.max(1) as f32;
+                    status.copy_progress(fraction.min(0.999));
+                    last = std::time::Instant::now();
+                }
+            };
+            let mut batch = services::replace_batch(
+                &queue,
+                choice,
+                &mut services::CopyProgress::new(cancelled, &mut report),
+            );
+            if let Some(status) = &mut status {
+                status.performed_many(batch.iter());
+            }
             queue.resolve(choice, &mut |src, dst, choice, mode| {
+                if let Some(outcome) = batch.pop_front() {
+                    return outcome;
+                }
                 let mut on_entry = || {};
                 let mut progress = services::CopyProgress::new(cancelled, &mut on_entry);
                 progress.gave_up = std::sync::Arc::clone(&gave_up);

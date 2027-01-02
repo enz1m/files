@@ -33,7 +33,7 @@ fn journal() -> Option<&'static SecureRoot> {
 // copy still holds the unfinished part when it comes back.
 pub(crate) fn recover_copy_stages() {
     if let Some(root) = journal() {
-        recover(root);
+        recover(root, None);
     }
 }
 
@@ -75,7 +75,15 @@ fn cleanup(parent: &File, name: &OsStr, stage_id: Option<(u64, u64)>) -> io::Res
         Ok(metadata)
             if metadata.is_dir() && stage_id.is_none_or(|id| identity(&metadata) == id) =>
         {
-            remove_copied_stage(&path)
+            if name
+                .as_encoded_bytes()
+                .starts_with(b".files-app-stage.batch.")
+            {
+                // A share can acquire unrelated entries even inside a private stage.
+                std::fs::remove_dir(&path)
+            } else {
+                remove_copied_stage(&path)
+            }
         }
         Ok(_) => Ok(()),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -84,13 +92,24 @@ fn cleanup(parent: &File, name: &OsStr, stage_id: Option<(u64, u64)>) -> io::Res
 }
 
 // Only a private receipt authorizes recovery, and a live copy holds its lock.
-fn recover(root: &SecureRoot) {
+pub(super) fn visit(parent: &Path) {
+    if let Some(root) = journal() {
+        recover(root, Some(parent));
+    }
+}
+
+fn recover(root: &SecureRoot, visit: Option<&Path>) {
     let Ok(entries) = root.entry_names() else {
         return;
     };
     for entry in entries {
         let name = &entry.name;
-        if !is_stage_name(name) {
+        if !is_stage_name(name)
+            || (visit.is_some()
+                && !name
+                    .as_encoded_bytes()
+                    .starts_with(b".files-app-stage.batch."))
+        {
             continue;
         }
         let Ok(file) = root.open_entry_read(name) else {
@@ -103,19 +122,37 @@ fn recover(root: &SecureRoot) {
             continue;
         }
         let mut bytes = Vec::new();
-        if (&file).take(32 * 1024).read_to_end(&mut bytes).is_err() {
+        if (&file)
+            .take(3 * 1024 * 1024)
+            .read_to_end(&mut bytes)
+            .is_err()
+        {
             continue;
         }
-        let Ok(record) = serde_json::from_slice::<StageRecord>(&bytes) else {
+        let mut lines = bytes.splitn(2, |b| *b == b'\n');
+        let Ok(record) = serde_json::from_slice::<StageRecord>(lines.next().unwrap_or_default())
+        else {
             continue;
         };
         let path = PathBuf::from(OsString::from_vec(record.parent));
-        if !path.is_absolute() {
+        if !path.is_absolute() || visit.is_some_and(|p| p != path) {
             continue;
         }
         let Ok(parent) = directory(&path) else {
             continue;
         };
+        if let Some(plan) = lines.next()
+            && (!name
+                .as_encoded_bytes()
+                .starts_with(b".files-app-stage.batch.")
+                || !parent
+                    .metadata()
+                    .is_ok_and(|m| m.ino() == record.parent_id.1)
+                || super::publish::replacements::recover(&parent, name, record.stage_id.1, plan)
+                    .is_err())
+        {
+            continue;
+        }
         // The recorded name is unique to its copy, so it stands in for a lost number.
         let renumbered = renumbers_files(&parent);
         if (renumbered
@@ -169,6 +206,8 @@ struct StageOwner {
     name: OsString,
     stage_id: (u64, u64),
     receipt: Option<Receipt<'static>>,
+    pending: bool,
+    owned: Vec<(PathBuf, u64)>,
 }
 
 impl CopyStage {
@@ -202,8 +241,47 @@ impl CopyStage {
                 name,
                 stage_id,
                 receipt,
+                pending: false,
+                owned: Vec::new(),
             }),
         })
+    }
+
+    pub(super) fn track(&mut self, path: PathBuf, file: &File) -> io::Result<u64> {
+        let ino = file.metadata()?.ino();
+        let owner = self.owner.as_mut().ok_or(io::ErrorKind::Unsupported)?;
+        owner.owned.push((path, ino));
+        Ok(ino)
+    }
+
+    // A second line protects the stage from ordinary cleanup, including by
+    // older Files versions which expect a single JSON value.
+    pub(super) fn protect(&mut self, plan: &[u8]) -> io::Result<()> {
+        let owner = self.owner.as_mut().ok_or(io::ErrorKind::Unsupported)?;
+        let file = &mut owner
+            .receipt
+            .as_mut()
+            .ok_or(io::ErrorKind::Unsupported)?
+            .file;
+        file.write_all(b"\n")?;
+        file.write_all(plan)?;
+        file.sync_all()?;
+        owner.pending = true;
+        Ok(())
+    }
+
+    pub(super) fn release(&mut self, published: usize) {
+        if let Some(owner) = self.owner.as_mut() {
+            // Numbered files follow the markers in creation order.
+            owner.owned.retain(|(path, _)| {
+                !path
+                    .file_name()
+                    .and_then(OsStr::to_str)
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .is_some_and(|i| i < published)
+            });
+            owner.pending = false;
+        }
     }
 
     pub(super) fn verify_destination_parent(&self, dst: &Path) -> io::Result<()> {
@@ -234,6 +312,33 @@ impl std::ops::Deref for CopyStage {
 
 impl Drop for StageOwner {
     fn drop(&mut self) {
+        if self.pending {
+            return;
+        }
+        if !self.owned.is_empty() {
+            let path = PathBuf::from(format!("/proc/self/fd/{}", self.parent.as_raw_fd()))
+                .join(&self.name);
+            let Ok(handle) = directory(&path) else { return };
+            if !handle
+                .metadata()
+                .is_ok_and(|m| identity(&m) == self.stage_id)
+            {
+                return;
+            }
+            let dir = PathBuf::from(format!("/proc/self/fd/{}", handle.as_raw_fd()));
+            for (file, ino) in &self.owned {
+                let Some(name) = file.file_name() else {
+                    continue;
+                };
+                let path = dir.join(name);
+                if path
+                    .symlink_metadata()
+                    .is_ok_and(|m| m.is_file() && m.ino() == *ino)
+                {
+                    let _ = std::fs::remove_file(path);
+                }
+            }
+        }
         if cleanup(&self.parent, &self.name, Some(self.stage_id)).is_ok()
             && let Some(receipt) = &self.receipt
         {
@@ -279,7 +384,7 @@ mod tests {
         create_private_dir(&parent.join(substituted)).unwrap();
         create_private_dir(&parent.join(unrecorded)).unwrap();
 
-        recover(&authority);
+        recover(&authority, None);
 
         assert!(!parent.join(stale).exists());
         assert_eq!(

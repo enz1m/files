@@ -76,6 +76,7 @@ pub(crate) fn read_directory_with_preview(
     path: &Path,
     preview: impl FnOnce(&[FileEntry]),
 ) -> io::Result<Vec<FileEntry>> {
+    copy_stage::visit(path);
     let mut preview = Some(preview);
     let start = std::time::Instant::now();
     let mut out = Vec::new();
@@ -797,6 +798,7 @@ mod copy_stage;
 #[path = "services_parts/publish.rs"]
 mod publish;
 pub(crate) use copy_stage::recover_copy_stages;
+pub(crate) use publish::replacements::replace_batch;
 #[path = "services_parts/stage.rs"]
 mod stage;
 #[cfg(test)]
