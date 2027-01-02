@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.60 — 2027-01-02
+
+- Files offers Open With when no app is set for a document. It handles moves and replacements on shared folders more reliably, including when a server is slow to respond.
+
 ## 0.1.59 — 2027-01-01
 
 - If a server address is invalid, Files keeps what you typed and shows an example so you can correct it.
